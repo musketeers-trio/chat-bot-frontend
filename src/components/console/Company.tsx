@@ -6,6 +6,7 @@ import { useSession } from "@/lib/auth";
 import {
   activeKeys,
   companyByEmail,
+  createCompany,
   createKey,
   GLOBAL_RULES,
   keysOf,
@@ -41,6 +42,33 @@ const COMPANY_TOUR = [
 ];
 
 
+/** First visit without a company (e.g. signed in with Google): ask its name, then it goes to review. */
+function NameCompany({ email, suggested }: { email: string; suggested: string }) {
+  const [name, setName] = useState(suggested);
+  return (
+    <section className="hero glass rise" aria-label="Tu empresa">
+      <form
+        className="grid max-w-md gap-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (name.trim().length >= 2) createCompany(email, name);
+        }}
+      >
+        <div>
+          <h2 className="text-2xl font-semibold tracking-tight">¿Cómo se llama tu empresa?</h2>
+          <p className="mt-1 text-sm text-muted">La revisamos y te avisamos en este panel cuando esté aprobada.</p>
+        </div>
+        <Field label="Nombre de la empresa">
+          {({ id }) => <input id={id} autoFocus autoComplete="organization" className="input" value={name} onChange={(e) => setName(e.target.value)} />}
+        </Field>
+        <button type="submit" className="cbtn cbtn--primary glass-pill justify-self-start !h-11" disabled={name.trim().length < 2}>
+          Solicitar acceso
+        </button>
+      </form>
+    </section>
+  );
+}
+
 export function Company() {
   const p = usePlatform();
   const session = useSession();
@@ -51,7 +79,7 @@ export function Company() {
   if (!c) {
     return (
       <Shell title="Mi panel" subtitle={session.company || "Empresa"}>
-        <p className="text-muted">No encontramos tu empresa. Cierra sesión y vuelve a entrar.</p>
+        <NameCompany email={session.email} suggested={session.company} />
       </Shell>
     );
   }
