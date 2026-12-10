@@ -6,9 +6,6 @@
  * (taken from the encrypted session cookie, never from the request body).
  */
 
-/** Build-time flag shared with the browser: sign-in and registration go through the backend. */
-export const backendAuthEnabled = process.env.NEXT_PUBLIC_BACKEND_AUTH === "1";
-
 type Envelope<T> = { data: T; meta: { request_id: string | null } };
 
 export class BackendError extends Error {
@@ -17,6 +14,7 @@ export class BackendError extends Error {
     readonly code: string,
     message: string,
     readonly requestId: string | null = null,
+    readonly details: unknown = undefined,
   ) {
     super(message);
   }
@@ -61,7 +59,7 @@ export async function backendCall<T>(
   }
   const body = (await res.json().catch(() => null)) as
     | Envelope<T>
-    | { error: { code: string; message: string }; meta?: { request_id?: string | null } }
+    | { error: { code: string; message: string; details?: unknown }; meta?: { request_id?: string | null } }
     | null;
   if (!res.ok || !body || "error" in body) {
     const err = body && "error" in body ? body.error : null;
@@ -70,6 +68,7 @@ export async function backendCall<T>(
       err?.code ?? `http_${res.status}`,
       err?.message ?? "El servidor falló.",
       body && "meta" in body ? (body.meta?.request_id ?? null) : null,
+      err?.details,
     );
   }
   return body.data;

@@ -5,13 +5,12 @@
  * BACKEND_API_KEY on the server, creates the backend conversation, posts the message,
  * reads the run's event stream and answers with the whole reply (the UI animates it).
  *
- * With NEXT_PUBLIC_BACKEND_AUTH=1 the caller must be signed in, and the conversation is saved
- * under that person (`X-User-Id` comes from the encrypted session, never from the request).
+The caller must be signed in, and the conversation is saved under that person (`X-User-Id` comes from the encrypted session, never from the request).
  *
  * Backend contract: chat-bot repo, docs/frontend-integration.md.
  */
 import { auth } from "@/auth";
-import { BackendError, backendAuthEnabled, backendBase, backendCall, backendHeaders } from "@/lib/backend";
+import { BackendError, backendBase, backendCall, backendHeaders } from "@/lib/backend";
 
 const REPLY_TIMEOUT_MS = 120_000;
 
@@ -62,11 +61,8 @@ export async function POST(request: Request) {
   const base = backendBase();
   if (!process.env.BACKEND_API_KEY) return fail(501, "chat_backend_disabled", "BACKEND_API_KEY is not configured.");
 
-  let userId: string | undefined;
-  if (backendAuthEnabled) {
-    userId = (await auth())?.user?.id || undefined;
-    if (!userId) return fail(401, "unauthenticated", "Inicia sesión para continuar.");
-  }
+  const userId = (await auth())?.user?.id;
+  if (!userId) return fail(401, "unauthenticated", "Inicia sesión para continuar.");
 
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   const message = typeof body?.message === "string" ? body.message.trim() : "";
@@ -88,15 +84,8 @@ export async function POST(request: Request) {
       ).run.id;
 
     if (!conversationId) conversationId = await createConversation();
-    try {
-      runId = await post();
-    } catch (err) {
-      // The saved id is stale (backend data was reset): start a fresh conversation once.
-      if (err instanceof BackendError && err.status === 404) {
-        conversationId = await createConversation();
-        runId = await post();
-      } else throw err;
-    }
+    // A 404 here means the thread is gone or not this person's: it is not silently replaced.
+    runId = await post();
 
     const { text, error } = await readReply(base, userId, runId, signal);
     if (error) return fail(502, error.code, error.message);

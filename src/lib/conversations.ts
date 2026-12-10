@@ -19,47 +19,118 @@ export type Conversation = {
   createdAt: number;
   updatedAt: number;
   messages: Message[];
+  /** Backend mode: the list arrives without messages; they are read when the thread is opened. */
+  messagesLoaded?: boolean;
 };
 
-const KEY = "cb.conversations.v1";
 const EMPTY: Conversation[] = [];
 
+/*
+ * The person's conversations live in the backend database: the list comes from
+ * /api/backend/conversations, messages are read when a thread is opened, and the backend saves
+ * each message itself while the bot answers. Only an in-memory copy is kept here.
+ * What the backend does not keep: whether a turn was spoken ("via") and the suggestion chips.
+ */
+const API = "/api/backend/conversations";
+
 let cache: Conversation[] | null = null;
+let listLoaded = false;
 const listeners = new Set<() => void>();
 
-function read(): Conversation[] {
-  if (cache) return cache;
-  try {
-    const raw = localStorage.getItem(KEY);
-    cache = raw ? (JSON.parse(raw) as Conversation[]) : [];
-  } catch {
-    cache = [];
-  }
-  return cache;
-}
+const read = (): Conversation[] => cache ?? EMPTY;
 
 function write(next: Conversation[]) {
   cache = next;
-  try {
-    localStorage.setItem(KEY, JSON.stringify(next));
-  } catch {
-    // storage full or blocked: keep working in memory
-  }
   listeners.forEach((l) => l());
+}
+
+type BackendConversation = { id: string; title: string | null; created_at: string; updated_at: string };
+type BackendMessage = { id: string; role: "user" | "assistant"; parts: { text?: unknown }[]; created_at: string };
+
+async function api<T>(path: string, init?: RequestInit): Promise<T | undefined> {
+  try {
+    const res = await fetch(`${API}${path}`, {
+      ...init,
+      headers: { Accept: "application/json", ...(init?.body ? { "Content-Type": "application/json" } : {}) },
+      cache: "no-store",
+    });
+    if (!res.ok) return undefined;
+    return ((await res.json()) as { data: T }).data;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Reads the person's list. Threads already open keep the messages they have. */
+async function loadList() {
+  const rows = await api<BackendConversation[]>("");
+  if (!rows) {
+    listLoaded = false; // signed out or server down: try again on the next subscription
+    return;
+  }
+  const have = new Map(read().map((c) => [c.id, c]));
+  write(
+    rows.map((r) => {
+      const open = have.get(r.id);
+      return {
+        id: r.id,
+        title: r.title ?? "Nueva conversación",
+        createdAt: Date.parse(r.created_at),
+        updatedAt: Date.parse(r.updated_at),
+        messages: open?.messages ?? [],
+        messagesLoaded: open?.messagesLoaded ?? false,
+      };
+    }),
+  );
+}
+
+/** Reads the messages of a thread the first time it is opened. */
+export async function loadMessages(id: string): Promise<void> {
+  const found = read().find((c) => c.id === id);
+  if (!found || found.messagesLoaded) return;
+  const rows = await api<BackendMessage[]>(`/${id}/messages`);
+  if (!rows) return;
+  const messages: Message[] = rows.map((m) => ({
+    id: m.id,
+    role: m.role,
+    content: m.parts.map((p) => (typeof p.text === "string" ? p.text : "")).join(""),
+    createdAt: Date.parse(m.created_at),
+    via: "text",
+  }));
+  const current = read().find((c) => c.id === id);
+  if (!current || current.messagesLoaded) return;
+  // Anything sent while this request was in flight is newer than what the backend returned.
+  const newest = messages.at(-1)?.createdAt ?? 0;
+  const sinceOpen = current.messages.filter((m) => m.createdAt > newest);
+  write(read().map((c) => (c.id === id ? { ...c, messages: [...messages, ...sinceOpen], messagesLoaded: true } : c)));
+}
+
+/** Starts the thread in the database and returns its id (the id used from then on). */
+export async function createRemoteConversation(title: string): Promise<string> {
+  const created = await api<{ id: string }>("", { method: "POST" });
+  if (!created) throw new Error("No pude crear la conversación. Inténtalo de nuevo.");
+  void api(`/${created.id}`, { method: "PATCH", body: JSON.stringify({ title }) });
+  return created.id;
+}
+
+/** Forget what was read for the previous person (sign-out, or signing in as someone else). */
+export function resetConversations() {
+  listLoaded = false;
+  write([]);
+  if (listeners.size > 0) {
+    listLoaded = true;
+    void loadList();
+  }
 }
 
 function subscribe(cb: () => void) {
   listeners.add(cb);
-  const onStorage = (e: StorageEvent) => {
-    if (e.key === KEY) {
-      cache = null;
-      cb();
-    }
-  };
-  window.addEventListener("storage", onStorage);
+  if (!listLoaded) {
+    listLoaded = true;
+    void loadList();
+  }
   return () => {
     listeners.delete(cb);
-    window.removeEventListener("storage", onStorage);
   };
 }
 
@@ -70,7 +141,7 @@ export function titleFrom(text: string) {
   return t.length > 42 ? `${t.slice(0, 42)}…` : t || "Nueva conversación";
 }
 
-/** Conversations persisted in localStorage, newest first. */
+/** The person's conversations, newest first (in the backend database). */
 export function useConversations() {
   const list = useSyncExternalStore(subscribe, read, () => EMPTY);
 
@@ -81,6 +152,8 @@ export function useConversations() {
 
   const remove = useCallback((id: string) => {
     write(read().filter((c) => c.id !== id));
+    // If the backend refused (or was unreachable) the thread is still there: show it again.
+    void api(`/${id}`, { method: "DELETE" }).then((done) => (done ? undefined : loadList()));
   }, []);
 
   const get = useCallback((id: string | null) => (id ? read().find((c) => c.id === id) ?? null : null), []);

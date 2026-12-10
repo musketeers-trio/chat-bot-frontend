@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import { logout, useSession } from "@/lib/auth";
+import { clearPlatformError, usePlatformError } from "@/lib/platform";
 import { useApplyLook } from "@/lib/settings";
 import { BotAvatar } from "../character/Character";
 import { IconChat, IconHelp, IconLogout } from "../icons";
 import { startTour, Tour, type TourStep } from "../Tour";
 import { ThemeToggle } from "../ThemeToggle";
+import { ChangePassword } from "./ChangePassword";
 import "@/app/console.css";
 
 export type NavItem<T extends string = string> = {
@@ -45,6 +47,7 @@ export function Shell<T extends string>({
 }) {
   useApplyLook();
   const session = useSession();
+  const platformError = usePlatformError();
   const initial = (session?.company || session?.email || "?").trim().charAt(0).toUpperCase();
 
   return (
@@ -92,6 +95,7 @@ export function Shell<T extends string>({
               <IconChat />
             </Link>
             <ThemeToggle />
+            <ChangePassword />
             <span className="avatar" data-tip={session?.email ? `Sesión: ${session.email}` : undefined} data-tip-pos="bottom" data-tip-align="end" aria-label={session?.email}>
               {initial}
             </span>
@@ -104,6 +108,14 @@ export function Shell<T extends string>({
 
         <main className="console__main">
           <h1 className="rise text-[28px] leading-tight font-semibold tracking-tight sm:text-[34px]">{title}</h1>
+          {platformError && (
+            <div role="alert" className="rise mt-3 flex items-start justify-between gap-3 rounded-2xl border border-[var(--danger,#e5484d)] bg-[var(--glass-solid)] p-3 text-sm">
+              <p>{platformError}</p>
+              <button className="cbtn !h-8" onClick={clearPlatformError}>
+                Entendido
+              </button>
+            </div>
+          )}
           {children}
         </main>
 

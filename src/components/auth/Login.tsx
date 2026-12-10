@@ -102,7 +102,7 @@ export function Login({ mode = "login", google = false }: { mode?: "login" | "re
     setGaze(null);
     abort.current = new AbortController();
     try {
-      const s = signup ? await register({ company: name, email, password }, abort.current.signal) : await login({ email, password }, abort.current.signal);
+      const s = signup ? await register({ company: name, email, password }, abort.current.signal) : await login({ email, password });
       setCompany(s.company);
       setPhase("ok");
       // let the apps light up one by one before entering
