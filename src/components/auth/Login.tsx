@@ -4,7 +4,7 @@ import "@/app/login.css";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ApiError } from "@/lib/api";
-import { login, useSession } from "@/lib/auth";
+import { homeFor, login, useSession } from "@/lib/auth";
 import { useApplyLook } from "@/lib/settings";
 import { LightBars } from "../LightBars";
 import { ThemeToggle } from "../ThemeToggle";
@@ -81,7 +81,7 @@ export function Login() {
 
   // Already signed in: nothing to do here
   useEffect(() => {
-    if (session && phase !== "ok" && phase !== "loading") router.replace("/");
+    if (session && phase !== "ok" && phase !== "loading") router.replace(homeFor(session.role));
   }, [session, phase, router]);
 
   // Desktop: start typing right away. On phones the keyboard would cover the screen.
@@ -121,7 +121,7 @@ export function Login() {
       setCompany(s.company);
       setPhase("ok");
       // let the apps light up one by one before entering
-      setTimeout(() => router.replace("/"), isDesktop() ? 1500 : 800);
+      setTimeout(() => router.replace(homeFor(s.role)), isDesktop() ? 1500 : 800);
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") return;
       setFormErr(err instanceof ApiError ? err.message : "No pudimos conectar. Inténtalo de nuevo.");

@@ -6,7 +6,7 @@ export default function Home() {
     <>
       <div className="ambient" aria-hidden />
       <div className="top-wash" aria-hidden />
-      <RequireSession>
+      <RequireSession needsActive>
         <ChatApp />
       </RequireSession>
     </>

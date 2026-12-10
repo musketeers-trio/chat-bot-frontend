@@ -10,7 +10,7 @@ export default function PersonalizarPage() {
       <div className="ambient" aria-hidden />
       <div className="top-wash" aria-hidden />
       <div className="h-dvh overflow-y-auto">
-        <RequireSession>
+        <RequireSession needsActive>
           <Studio />
         </RequireSession>
       </div>
