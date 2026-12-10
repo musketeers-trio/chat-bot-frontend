@@ -114,7 +114,8 @@ export function VoiceMode({ send, onClose, suggestions, greet: greetProp = false
     if (greet) {
       // wake-up entrance, then say hi, then listen
       t = setTimeout(() => {
-        const hi = GREETING[getSettings().tone];
+        const { tone, userName } = getSettings();
+        const hi = userName ? GREETING[tone].replace(/^(¡?Hola+)([!…,]?)/, `$1, ${userName}$2`) : GREETING[tone];
         setPhase("speaking");
         const words = hi.split(" ");
         const s = speak(hi, {
@@ -168,7 +169,7 @@ export function VoiceMode({ send, onClose, suggestions, greet: greetProp = false
         <div className="relative origin-center scale-[0.78] sm:scale-100">
           {greet && <WakeLens />}
           <Character
-            className={greet ? "bot--wake" : ""}
+            className={greet ? "orb--wake" : ""}
             state={phase}
             size={240} mood={phase === "idle" && said ? "happy" : "neutral"} onClick={toggleMic} label="Musk. Toca para hablar o interrumpir" />
         </div>

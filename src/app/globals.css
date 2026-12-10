@@ -2,7 +2,6 @@
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
-/* ---------- Tokens ---------- */
 /* Character skin (overridden at runtime from settings) */
 :root {
   --c1: #38bdf8;
@@ -281,26 +280,7 @@ body {
   color: transparent;
 }
 
-/* ---------- Character ---------- */
-.bot {
-  --size: 160px;
-  --level: 0; /* 0..1 voice amplitude, set from JS */
-  --look-x: 0px;
-  --look-y: 0px;
-  --tilt-x: 0deg;
-  --tilt-y: 0deg;
-  position: relative;
-  width: var(--size);
-  height: var(--size);
-  flex-shrink: 0;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.bot__float {
-  position: absolute;
-  inset: 0;
-  animation: bot-float 5s ease-in-out infinite;
-}
+/* ---------- Character (see orb.css) ---------- */
 
 @keyframes bot-float {
   50% {
@@ -308,56 +288,8 @@ body {
   }
 }
 
-/* Glow behind the body, breathes with the voice */
-/* No `filter: blur` here: blurred layers get clipped to a hard rectangle in
-   Chrome. Soft-edged gradients give the same glow, cheaper. */
-.bot__aura {
-  position: absolute;
-  inset: -55%;
-  pointer-events: none;
-  background:
-    radial-gradient(closest-side at 42% 45%, color-mix(in oklab, var(--c1) 45%, transparent), color-mix(in oklab, var(--c1) 12%, transparent) 55%, transparent),
-    radial-gradient(closest-side at 58% 58%, color-mix(in oklab, var(--c2) 55%, transparent), color-mix(in oklab, var(--c2) 14%, transparent) 55%, transparent);
-  opacity: calc(0.55 + var(--level) * 0.45);
-  transform: scale(calc(0.9 + var(--level) * 0.35));
-  transition:
-    opacity 0.12s linear,
-    transform 0.12s linear;
-}
-
 /* Ripples: always running inside a layer that fades in while talking or
    listening and fades out after, so a ripple never gets cut mid-way */
-.bot__rings {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.9s ease;
-}
-.bot[data-state="speaking"] .bot__rings,
-.bot[data-state="listening"] .bot__rings {
-  opacity: 1;
-  transition-duration: 0.35s;
-}
-.bot__ring {
-  position: absolute;
-  inset: 0;
-  border-radius: 42%;
-  border: 1.5px solid color-mix(in oklab, var(--accent-2) 70%, white);
-  opacity: 0;
-  pointer-events: none;
-  animation: bot-ripple 2.4s cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
-  transition: border-color 0.4s ease;
-}
-.bot[data-state="listening"] .bot__ring {
-  border-color: color-mix(in oklab, var(--accent) 70%, white);
-}
-.bot__ring:nth-child(2) {
-  animation-delay: 0.8s;
-}
-.bot__ring:nth-child(3) {
-  animation-delay: 1.6s;
-}
 
 @keyframes bot-ripple {
   0% {
@@ -370,335 +302,6 @@ body {
   }
 }
 
-.bot__react {
-  position: absolute;
-  inset: 0;
-}
-.bot__body {
-  position: absolute;
-  inset: 0;
-  border-radius: 42%;
-  overflow: hidden;
-  transform: translate(var(--lean-x, 0px), var(--lean-y, 0px))
-    perspective(calc(var(--size) * 3)) rotateX(var(--tilt-x)) rotateY(var(--tilt-y));
-  box-shadow:
-    inset 0 calc(var(--size) * -0.06) calc(var(--size) * 0.14) color-mix(in oklab, var(--c3) 60%, black 20%),
-    inset 0 calc(var(--size) * 0.04) calc(var(--size) * 0.08) rgba(255, 255, 255, 0.35),
-    0 calc(var(--size) * 0.14) calc(var(--size) * 0.3) calc(var(--size) * -0.1) color-mix(in oklab, var(--c3) 55%, transparent);
-  background: var(--c2);
-  transition: background-color 0.5s ease;
-}
-
-/* Living mesh gradient: one rotating conic layer, blurred */
-.bot__mesh {
-  position: absolute;
-  inset: -35%;
-  background: conic-gradient(
-    from 0deg,
-    var(--c1),
-    var(--c2),
-    var(--c4),
-    var(--c3),
-    var(--c2),
-    color-mix(in oklab, var(--c1) 50%, white),
-    var(--c1)
-  );
-  filter: blur(calc(var(--size) * 0.1));
-  animation: bot-spin 9s linear infinite;
-}
-.bot[data-state="thinking"] .bot__mesh {
-  animation-duration: 2.5s;
-}
-.bot[data-state="speaking"] .bot__mesh {
-  animation-duration: 4.5s;
-}
-
-@keyframes bot-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-/* Glass highlight on top */
-.bot__shine {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background:
-    radial-gradient(60% 40% at var(--shine-x, 30%) var(--shine-y, 18%), rgba(255, 255, 255, 0.55), transparent 70%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.12), transparent 40%);
-  mix-blend-mode: soft-light;
-}
-
-.bot__face {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: calc(var(--size) * 0.07);
-  transform: translate(var(--look-x), var(--look-y));
-}
-
-.bot__eyes {
-  position: relative; /* glasses center on the eyes, not the whole face */
-  display: flex;
-  gap: calc(var(--size) * 0.14);
-}
-
-/* Each eye holds three shapes (pill, "> <", happy arc). Moods cross-fade
-   between them, so expressions change smoothly instead of snapping. */
-.bot__eye {
-  position: relative;
-  width: calc(var(--size) * 0.085);
-  height: calc(var(--size) * 0.17);
-  transform-origin: center;
-  transform: scaleX(var(--eye-squash, 1));
-  transition: transform 0.2s ease;
-}
-.bot__eye > i {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  translate: -50% -50%;
-  transition:
-    opacity 0.22s ease,
-    transform 0.32s cubic-bezier(0.3, 1.4, 0.5, 1);
-}
-.eye-pill {
-  width: 100%;
-  height: 100%;
-  border-radius: 999px;
-  background: #fff;
-  box-shadow:
-    0 0 calc(var(--size) * 0.05) rgba(255, 255, 255, 0.95),
-    0 0 calc(var(--size) * 0.12) rgba(180, 220, 255, 0.8);
-}
-.eye-ouch,
-.eye-happy {
-  opacity: 0;
-  filter: drop-shadow(0 0 calc(var(--size) * 0.03) #fff);
-}
-.eye-ouch {
-  width: calc(var(--size) * 0.1);
-  height: calc(var(--size) * 0.1);
-  border: solid #fff;
-  border-width: 0 calc(var(--size) * 0.03) calc(var(--size) * 0.03) 0;
-  border-radius: calc(var(--size) * 0.01);
-  transform: rotate(-45deg) scale(0.4);
-}
-.bot__eye + .bot__eye .eye-ouch {
-  transform: rotate(135deg) scale(0.4);
-}
-.eye-happy {
-  width: calc(var(--size) * 0.12);
-  height: calc(var(--size) * 0.065);
-  border: calc(var(--size) * 0.024) solid #fff;
-  border-bottom: none;
-  border-radius: 999px 999px 0 0;
-  transform: translateY(20%) scale(0.5);
-}
-
-.bot[data-blink="true"] .bot__eye {
-  transform: scaleX(var(--eye-squash, 1)) scaleY(0.1);
-  transition-duration: 0.07s;
-}
-.bot[data-state="listening"] .bot__eye {
-  transform: scale(1.12);
-}
-.bot[data-state="thinking"] .bot__eyes {
-  animation: bot-scan 1.6s ease-in-out infinite;
-}
-
-/* ouch: pills squeeze away, chevrons pop in */
-.bot[data-mood="ouch"] .eye-pill {
-  opacity: 0;
-  transform: scale(0.5, 0.2);
-}
-.bot[data-mood="ouch"] .eye-ouch {
-  opacity: 1;
-  transform: rotate(-45deg) scale(1);
-}
-.bot[data-mood="ouch"] .bot__eye + .bot__eye .eye-ouch {
-  transform: rotate(135deg) scale(1);
-}
-/* happy: pills melt into smiling arcs */
-.bot[data-mood="happy"] .eye-pill {
-  opacity: 0;
-  transform: scale(0.7, 0.3) translateY(30%);
-}
-.bot[data-mood="happy"] .eye-happy {
-  opacity: 1;
-  transform: none;
-}
-
-@keyframes bot-scan {
-  0%,
-  100% {
-    transform: translate(calc(var(--size) * -0.03), calc(var(--size) * -0.02));
-  }
-  50% {
-    transform: translate(calc(var(--size) * 0.03), calc(var(--size) * -0.02));
-  }
-}
-
-/* Mouth: a smile at rest, an opening pill that follows the voice */
-.bot__mouth {
-  position: relative;
-  width: calc(var(--size) * 0.3);
-  height: calc(var(--size) * 0.12);
-}
-.bot__smile,
-.bot__talk {
-  position: absolute;
-  left: 50%;
-  top: 0;
-  translate: -50% 0;
-  transition: opacity 0.22s ease;
-}
-.bot__smile {
-  width: calc(var(--size) * 0.14);
-  height: calc(var(--size) * 0.07);
-  border: calc(var(--size) * 0.018) solid rgba(255, 255, 255, 0.9);
-  border-top: none;
-  border-radius: 0 0 999px 999px;
-  filter: drop-shadow(0 0 calc(var(--size) * 0.02) #fff);
-}
-/* Talking mouth: glowing white like the eyes. Nearly closed it is a soft
-   line; it opens into a rounded shape. Size follows --level only. */
-.bot__talk {
-  width: calc(var(--size) * (0.13 + var(--level) * 0.03));
-  height: calc(var(--size) * (0.024 + var(--level) * 0.085));
-  border-radius: calc(var(--size) * 0.06) calc(var(--size) * 0.06) calc(var(--size) * 0.09) calc(var(--size) * 0.09);
-  background: #fff;
-  box-shadow:
-    0 0 calc(var(--size) * 0.05) rgba(255, 255, 255, 0.95),
-    0 0 calc(var(--size) * 0.12) rgba(180, 220, 255, 0.7);
-  opacity: 0;
-  transition: opacity 0.2s ease;
-}
-.bot[data-state="speaking"] .bot__smile,
-.bot[data-state="thinking"] .bot__smile {
-  opacity: 0;
-}
-.bot[data-state="speaking"] .bot__talk {
-  opacity: 1;
-}
-/* thinking "mmm": small closed mouth that hums */
-.bot[data-state="thinking"] .bot__talk {
-  opacity: 1;
-  width: calc(var(--size) * 0.07);
-  height: calc(var(--size) * (0.024 + var(--level) * 0.02));
-  border-radius: 999px;
-}
-
-/* Talking face: eyes bounce on accents and squint a bit on loud syllables */
-
-
-/* Accessory (emoji): rides along with the body's lean, tilt and voice bounce */
-.bot__acc {
-  position: absolute;
-  z-index: 3;
-  line-height: 1;
-  pointer-events: none;
-  filter: drop-shadow(0 calc(var(--size) * 0.02) calc(var(--size) * 0.03) rgba(0, 0, 0, 0.3));
-  animation: acc-pop 0.6s cubic-bezier(0.3, 1.6, 0.5, 1) both;
-}
-.bot__acc[data-spot="top"] {
-  left: 50%;
-  top: calc(var(--size) * -0.3);
-  font-size: calc(var(--size) * 0.46);
-  translate: -50% 0;
-  transform: translate(var(--lean-x, 0px), var(--lean-y, 0px)) rotate(calc(var(--tilt-y, 0deg) * 0.5 - 8deg));
-}
-.bot__acc[data-spot="side"] {
-  right: calc(var(--size) * -0.06);
-  top: calc(var(--size) * -0.08);
-  font-size: calc(var(--size) * 0.32);
-  transform: translate(var(--lean-x, 0px), var(--lean-y, 0px)) rotate(calc(18deg + var(--tilt-y, 0deg) * 0.4));
-}
-.bot__acc[data-spot="ear"] {
-  left: 50%;
-  top: calc(var(--size) * -0.12);
-  font-size: calc(var(--size) * 0.62);
-  translate: -50% 0;
-  opacity: 0.95;
-  transform: translate(var(--lean-x, 0px), var(--lean-y, 0px)) rotate(calc(var(--tilt-y, 0deg) * 0.4));
-}
-.bot__acc[data-spot="eyes"] {
-  left: 50%;
-  top: 50%;
-  font-size: calc(var(--size) * 0.5);
-  translate: -50% -50%;
-}
-@keyframes acc-pop {
-  from {
-    opacity: 0;
-    scale: 0.2;
-  }
-}
-
-/* Silhouettes: a mask cuts the body; face, mouth and animations are untouched */
-.bot[data-shape]:not([data-shape="clasico"]) .bot__body {
-  border-radius: 0;
-  -webkit-mask: var(--shape-mask) center / 100% 100% no-repeat;
-  mask: var(--shape-mask) center / 100% 100% no-repeat;
-}
-.bot[data-shape]:not([data-shape="clasico"]) .bot__ring {
-  border-radius: 50%;
-}
-.bot[data-shape="esfera"] .bot__body {
-  border-radius: 50%;
-}
-/* the jelly's head sits lower, under the ears */
-.bot[data-shape="gatito"] .bot__face {
-  padding-top: calc(var(--size) * 0.1);
-}
-/* furry: a soft inner glow along the edge reads as fluff */
-.bot[data-shape="peludito"] .bot__shine {
-  background:
-    radial-gradient(60% 40% at var(--shine-x, 30%) var(--shine-y, 18%), rgba(255, 255, 255, 0.45), transparent 70%),
-    radial-gradient(closest-side, transparent 78%, rgba(255, 255, 255, 0.35) 92%, rgba(255, 255, 255, 0.6));
-}
-.bot[data-shape="nube"] .bot__shine,
-.bot[data-shape="gatito"] .bot__shine {
-  background:
-    radial-gradient(55% 35% at var(--shine-x, 30%) var(--shine-y, 22%), rgba(255, 255, 255, 0.6), transparent 70%),
-    radial-gradient(closest-side, transparent 80%, rgba(255, 255, 255, 0.22));
-}
-
-/* Poke reactions --------------------------------------------------- */
-/* "ouch": the body shakes */
-.bot[data-mood="ouch"] .bot__react {
-  animation: bot-ouch 0.45s cubic-bezier(0.3, 1.5, 0.5, 1);
-}
-@keyframes bot-ouch {
-  15% {
-    transform: translateX(-6%) rotate(-5deg) scale(0.94, 1.05);
-  }
-  35% {
-    transform: translateX(5%) rotate(4deg);
-  }
-  55% {
-    transform: translateX(-3%) rotate(-2deg);
-  }
-  75% {
-    transform: translateX(1.5%) rotate(1deg);
-  }
-}
-/* laughing: happy eyes + little hops while it talks */
-.bot[data-mood="happy"][data-state="speaking"] .bot__react {
-  animation: bot-laugh 0.32s ease-in-out infinite alternate;
-}
-@keyframes bot-laugh {
-  from {
-    transform: translateY(0) scale(1, 1);
-  }
-  to {
-    transform: translateY(-4%) scale(1.02, 0.98);
-  }
-}
 /* the line it says, floating above its head */
 .poke-bubble {
   position: absolute;
@@ -708,6 +311,29 @@ body {
   white-space: nowrap;
   z-index: 30;
   animation: poke-bubble 1.9s cubic-bezier(0.2, 0.9, 0.2, 1) both;
+}
+/* Greeting stays until the voice finishes (no timed fade-out) */
+.poke-bubble--hello {
+  animation: hello-bubble 0.55s cubic-bezier(0.2, 0.9, 0.2, 1) both;
+}
+.poke-bubble--hello[data-leaving="true"] {
+  animation: hello-bubble-out 0.45s ease both;
+}
+@keyframes hello-bubble-out {
+  to {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.96);
+  }
+}
+@keyframes hello-bubble {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.9);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
 }
 @keyframes poke-bubble {
   0% {
@@ -722,19 +348,6 @@ body {
   100% {
     opacity: 0;
     transform: translateY(-6px);
-  }
-}
-
-/* Boop on click */
-.bot[data-boop="true"] .bot__body {
-  animation: bot-boop 0.5s cubic-bezier(0.3, 1.6, 0.5, 1);
-}
-@keyframes bot-boop {
-  30% {
-    transform: scale(1.12, 0.88);
-  }
-  60% {
-    transform: scale(0.94, 1.06);
   }
 }
 
@@ -780,50 +393,7 @@ body {
     opacity: 1;
   }
 }
-/* eyes start closed and wake up */
-.bot--intro .bot__eye {
-  /* backwards: hold the first frame before it starts, then let go, so later
-     expressions (poke, blink) can transform the eyes */
-  animation: bot-wake 1.3s ease backwards;
-}
-@keyframes bot-wake {
-  0%,
-  45% {
-    transform: scaleY(0.08);
-  }
-  60% {
-    transform: scaleY(1.1);
-  }
-  70% {
-    transform: scaleY(0.1);
-  }
-  85%,
-  100% {
-    transform: scaleY(1);
-  }
-}
-.bot--intro .bot__smile {
-  animation: bot-smile-in 0.6s 0.9s ease backwards;
-}
-@keyframes bot-smile-in {
-  from {
-    opacity: 0;
-    transform: scaleX(0.2);
-  }
-}
 /* one "hello" burst of waves */
-.bot--intro .bot__rings {
-  opacity: 1;
-}
-.bot--intro[data-state="idle"] .bot__ring {
-  animation: bot-ripple 1.6s 0.55s cubic-bezier(0.2, 0.6, 0.3, 1) 1 both;
-}
-.bot--intro[data-state="idle"] .bot__ring:nth-child(2) {
-  animation-delay: 0.85s;
-}
-.bot--intro[data-state="idle"] .bot__ring:nth-child(3) {
-  animation-delay: 1.15s;
-}
 
 .reveal {
   animation: reveal 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both;
@@ -864,7 +434,6 @@ body {
   }
 }
 
-/* ---------- Wake ("Hola Musk") ---------- */
 /* light burst from the center */
 .wake-burst {
   position: fixed;
@@ -891,10 +460,7 @@ body {
 }
 /* Wake entrance: the glass lens (WakeLens) rises and shrinks into place;
    the character materializes inside it as it arrives. */
-.bot--wake .bot__float {
-  will-change: transform, opacity;
-  animation: bot-wake-in 0.8s 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
+
 @keyframes bot-wake-in {
   0% {
     opacity: 0;
@@ -910,12 +476,7 @@ body {
     transform: none;
   }
 }
-.bot--wake .bot__eye {
-  animation: bot-wake 1.3s 0.4s ease backwards;
-}
-.bot--wake .bot__aura {
-  animation: wake-aura 1.1s 0.55s ease-out both;
-}
+
 @keyframes wake-aura {
   0% {
     opacity: 0;
@@ -1000,12 +561,6 @@ body {
   background:
     radial-gradient(35% 22% at 32% 18%, rgba(255, 255, 255, 0.85), transparent 70%),
     radial-gradient(50% 18% at 50% 92%, rgba(255, 255, 255, 0.35), transparent 70%);
-}
-.bot--wake .bot__rings {
-  opacity: 1;
-}
-.bot--wake .bot__ring {
-  animation: bot-ripple 1.5s 0.9s cubic-bezier(0.2, 0.6, 0.3, 1) 1 both !important;
 }
 
 /* "Escuchando «Hola Musk»" indicator */

@@ -1,62 +1,43 @@
 "use client";
 
 import { useCallback, useEffect, useSyncExternalStore } from "react";
-import type { Shape } from "./shapes";
+import { COSTUMES, type Costume } from "./costumes";
 
-export type Skin = "accent" | "ocean" | "aurora" | "violet" | "sunset" | "mint";
 export type Tone = "cercano" | "profesional" | "divertido" | "calmado";
 export type HeaderStyle = "gradient" | "solid" | "none";
 
 export type Settings = {
-  /** Assistant identity and copy */
+  /** Assistant name: fixed, it's the product ("Musk") */
   name: string;
+  /** How the assistant calls you ("Pablo"); "" = no name */
+  userName: string;
   subtitle: string;
   starters: string[];
   /** Brand color (hex) that drives buttons, bubbles and the top wash */
   accent: string;
   /** Top of the screen: Device-Key-like gradient wash, flat tint, or neutral */
   header: HeaderStyle;
-  /** Character colors; "accent" follows the brand color */
-  skin: Skin;
   tone: Tone;
   /** "" = server default; "browser:<name>" = a browser voice; else a provider voice id */
   voiceId: string;
   /** Listen in the background for "Hola <name>" */
   wakeWord: boolean;
-  /** Emoji worn by the character ("" = none) */
-  accessory: string;
-  /** Body silhouette; eyes, mouth and animations stay the same */
-  shape: Shape;
+  /** Orbe's outfit */
+  costume: Costume;
 };
 
 export const DEFAULTS: Settings = {
   name: "Musk",
+  userName: "",
   subtitle: "Escríbeme o háblame con el botón de voz. Guardo cada conversación para que la retomes cuando quieras.",
   starters: ["¿Qué puedes hacer?", "Dame una idea creativa", "Ayúdame a escribir un correo", "Resume un texto por mí"],
   accent: "#1951fc",
   header: "gradient",
-  skin: "accent",
   tone: "cercano",
   voiceId: "",
   wakeWord: false,
-  accessory: "",
-  shape: "clasico",
+  costume: "burbuja",
 };
-
-/** Where each accessory sits: on the head, on the side of the head, or over the eyes */
-export const ACCESSORIES: { emoji: string; label: string; spot: "top" | "side" | "eyes" | "ear" }[] = [
-  { emoji: "🎩", label: "Sombrero", spot: "top" },
-  { emoji: "👑", label: "Corona", spot: "top" },
-  { emoji: "🧢", label: "Gorra", spot: "top" },
-  { emoji: "🎉", label: "Fiesta", spot: "top" },
-  { emoji: "🌸", label: "Flor", spot: "side" },
-  { emoji: "🌻", label: "Girasol", spot: "side" },
-  { emoji: "🎀", label: "Moño", spot: "side" },
-  { emoji: "⭐", label: "Estrella", spot: "side" },
-  { emoji: "🎄", label: "Navidad", spot: "side" },
-  { emoji: "🕶️", label: "Gafas", spot: "eyes" },
-  { emoji: "🎧", label: "Audífonos", spot: "ear" },
-];
 
 export const ACCENTS: { label: string; hex: string }[] = [
   { label: "Azul", hex: "#1951fc" },
@@ -79,14 +60,6 @@ export const HEADERS: Record<HeaderStyle, { label: string; hint: string }> = {
 };
 
 /** Character colors: [highlight, main, deep, accent] */
-export const SKINS: Record<Exclude<Skin, "accent">, { label: string; colors: [string, string, string, string] }> = {
-  ocean: { label: "Océano", colors: ["#38bdf8", "#1951fc", "#0b2cb1", "#7c6bff"] },
-  aurora: { label: "Aurora", colors: ["#5eead4", "#0ea5e9", "#0f766e", "#a3e635"] },
-  violet: { label: "Violeta", colors: ["#f0abfc", "#8b5cf6", "#4c1d95", "#38bdf8"] },
-  sunset: { label: "Atardecer", colors: ["#fdba74", "#f97316", "#be123c", "#facc15"] },
-  mint: { label: "Menta", colors: ["#bbf7d0", "#22c55e", "#15803d", "#2dd4bf"] },
-};
-
 export const TONES: Record<Tone, { label: string; hint: string }> = {
   cercano: { label: "Cercano", hint: "Cálido, como un amigo" },
   profesional: { label: "Profesional", hint: "Claro y directo" },
@@ -102,7 +75,9 @@ const HEX = /^#[0-9a-f]{6}$/i;
 function sanitize(raw: Partial<Settings>): Settings {
   const s = { ...DEFAULTS, ...raw };
   if (!HEX.test(s.accent)) s.accent = DEFAULTS.accent;
-  if (!s.name.trim()) s.name = DEFAULTS.name;
+  s.name = DEFAULTS.name;
+  if (!COSTUMES.some((c) => c.id === s.costume)) s.costume = DEFAULTS.costume; // the app's name can't be changed
+  s.userName = typeof s.userName === "string" ? s.userName.replace(/\s+/g, " ").trim().slice(0, 30) : "";
   // old default said "tócame para hablar": tapping now makes it react instead
   if (s.subtitle.startsWith("Escríbeme o tócame para hablar por voz")) s.subtitle = DEFAULTS.subtitle;
   if (!Array.isArray(s.starters)) s.starters = DEFAULTS.starters;
@@ -185,18 +160,14 @@ export function shade(hex: string, dh: number, dl: number) {
   return hslToHex(h + dh, s, Math.max(0.05, Math.min(0.92, l + dl)));
 }
 
-/** CSS variables for the character colors. "accent" derives them from the brand color. */
-export function skinVars(skin: Skin, accent: string): Record<string, string> {
-  if (skin === "accent") {
-    return {
-      "--c1": `color-mix(in oklab, ${accent} 45%, white)`,
-      "--c2": accent,
-      "--c3": `color-mix(in oklab, ${accent} 55%, black)`,
-      "--c4": shade(accent, 40, 0.06),
-    };
-  }
-  const [c1, c2, c3, c4] = SKINS[skin].colors;
-  return { "--c1": c1, "--c2": c2, "--c3": c3, "--c4": c4 };
+/** Supporting tones derived from the brand color (glows, light bars). */
+function toneVars(accent: string): Record<string, string> {
+  return {
+    "--c1": `color-mix(in oklab, ${accent} 45%, white)`,
+    "--c2": accent,
+    "--c3": `color-mix(in oklab, ${accent} 55%, black)`,
+    "--c4": shade(accent, 40, 0.06),
+  };
 }
 
 /** Brand variables derived from one accent color. */
@@ -214,9 +185,9 @@ export function useApplyLook() {
   const [s] = useSettings();
   useEffect(() => {
     const root = document.documentElement;
-    for (const [k, v] of Object.entries({ ...accentVars(s.accent), ...skinVars(s.skin, s.accent) })) {
+    for (const [k, v] of Object.entries({ ...accentVars(s.accent), ...toneVars(s.accent) })) {
       root.style.setProperty(k, v);
     }
     root.dataset.header = s.header;
-  }, [s.accent, s.skin, s.header]);
+  }, [s.accent, s.header]);
 }
