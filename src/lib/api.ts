@@ -33,6 +33,50 @@ export class ApiError extends Error {
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 // TODO(backend): confirm path and payload with the backend team.
 const CHAT_PATH = "/api/v1/chat/messages";
+// When "1", chat goes through this app's /api/chat route, which holds the backend key on the server.
+const VIA_BFF = process.env.NEXT_PUBLIC_CHAT_VIA_BFF === "1";
+const BACKEND_CONV_KEY = "cb.backend-conversations.v1";
+
+function backendConversationId(id: string): string | undefined {
+  try {
+    return (JSON.parse(localStorage.getItem(BACKEND_CONV_KEY) ?? "{}") as Record<string, string>)[id];
+  } catch {
+    return undefined;
+  }
+}
+
+function rememberBackendConversation(id: string, backendId: string) {
+  try {
+    const map = JSON.parse(localStorage.getItem(BACKEND_CONV_KEY) ?? "{}") as Record<string, string>;
+    map[id] = backendId;
+    localStorage.setItem(BACKEND_CONV_KEY, JSON.stringify(map));
+  } catch {}
+}
+
+async function sendViaBff(
+  input: { conversationId: string; message: string },
+  signal?: AbortSignal,
+): Promise<ChatReply> {
+  const res = await fetch("/api/chat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({
+      message: input.message,
+      backend_conversation_id: backendConversationId(input.conversationId),
+    }),
+    signal,
+  });
+  const body = (await res.json().catch(() => null)) as
+    | (ApiSuccess<ChatReply & { backend_conversation_id?: string }>)
+    | ApiFailure
+    | null;
+  if (!res.ok || !body || "error" in body) {
+    const err = body && "error" in body ? body.error : null;
+    throw new ApiError(err?.code ?? `http_${res.status}`, err?.message ?? "No pude conectar con el asistente.");
+  }
+  if (body.data.backend_conversation_id) rememberBackendConversation(input.conversationId, body.data.backend_conversation_id);
+  return { reply: body.data.reply, suggestions: body.data.suggestions ?? [] };
+}
 
 export type Tone = "cercano" | "profesional" | "divertido" | "calmado";
 
@@ -40,6 +84,7 @@ export async function sendMessage(
   input: { conversationId: string; message: string; history: ChatTurn[]; tone: Tone; userName?: string },
   signal?: AbortSignal,
 ): Promise<ChatReply> {
+  if (VIA_BFF) return sendViaBff(input, signal);
   if (!API_URL) return mockReply(input.message, input.tone, input.userName ?? "", signal);
 
   const res = await fetch(`${API_URL}${CHAT_PATH}`, {
