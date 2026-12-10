@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Costume } from "@/lib/costumes";
+import { useSeason } from "@/lib/season";
 import { useBlink, useBotMotion } from "./motion";
 import type { BotState } from "./Character";
 
@@ -43,6 +44,7 @@ export function Orb({
   }, [gaze]);
   useBotMotion(ref, interactive, size, gazeRef);
   const blink = useBlink();
+  const season = useSeason();
   const [boop, setBoop] = useState(false);
   const [introOn, setIntroOn] = useState(intro);
   useEffect(() => {
@@ -139,11 +141,35 @@ export function Orb({
           </div>
           <div key={`f-${shown}`} className="orb__decor orb__decor--front" aria-hidden>
             <FrontDecor costume={shown} />
+            {season === "navidad" && BARE_HEAD.has(shown) && <SantaHat />}
           </div>
           <div className="orb__flash" />
         </div>
       </div>
     </div>
+  );
+}
+
+/** Costumes with nothing on the head can wear the seasonal hat */
+const BARE_HEAD = new Set<Costume>(["burbuja", "heroe", "dino"]);
+
+function SantaHat() {
+  return (
+    <span className="od-santa">
+      <svg viewBox="0 0 90 70">
+        <defs>
+          <linearGradient id="orb-santa" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#ff5a5f" />
+            <stop offset="1" stopColor="#b5121b" />
+          </linearGradient>
+        </defs>
+        <path d="M14 50C20 26 38 8 60 8c10 0 18 6 22 16-6-3-12-3-16 1 6 6 8 15 6 25H14Z" fill="url(#orb-santa)" />
+        <path d="M60 8c10 0 18 6 22 16-5-2-9-2-12 0" fill="none" stroke="#fff" strokeOpacity=".35" strokeWidth="2" />
+        <rect x="6" y="46" width="76" height="16" rx="8" fill="#fbfbff" />
+        <rect x="6" y="46" width="76" height="6" rx="3" fill="#fff" opacity=".9" />
+        <circle cx="80" cy="26" r="8" fill="#fff" />
+      </svg>
+    </span>
   );
 }
 

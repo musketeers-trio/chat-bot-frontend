@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { apiBaseUrl, apiIsLive, testConnection } from "@/lib/api";
 import { useSession } from "@/lib/auth";
+import { usePanelNav } from "@/lib/panel-nav";
 import {
   activeKeys,
   companyByEmail,
@@ -23,7 +24,8 @@ import {
   type Rules,
 } from "@/lib/platform";
 import { Character } from "../character/Character";
-import { IconBrain, IconChevron, IconGrid, IconKey, IconRules } from "../icons";
+import Link from "next/link";
+import { IconBrain, IconCheck, IconChevron, IconGrid, IconKey, IconRules, IconX } from "../icons";
 import { VBars } from "./charts";
 import { Shell } from "./Shell";
 import { Field, fmtDate, fmtNum, SecretBanner, StatusPill, Switch } from "./ui";
@@ -45,6 +47,11 @@ export function Company() {
   const p = usePlatform();
   const session = useSession();
   const [section, setSection] = useState<Section>("resumen");
+  usePanelNav(
+    useCallback(({ s }: { s: string }) => {
+      if (s === "resumen" || s === "keys" || s === "ia" || s === "reglas") setSection(s);
+    }, []),
+  );
   if (!p || !session) return null;
   const c = companyByEmail(p, session.email);
 
@@ -173,52 +180,49 @@ function Approved({ c, p, section, go }: { c: CompanyT; p: Platform; section: Se
 
       {section === "resumen" && <>
       {c.notice && (
-        <section className="hero welcome glass rise" aria-label="Aviso">
-          <div className="hero__orb" aria-hidden>
-            <Character state="idle" mood="happy" size={132} interactive={false} />
+        <div className="notice rise" role="status">
+          <span className="notice__icon" aria-hidden>
+            <IconCheck size={16} />
+          </span>
+          <div className="notice__text">
+            <b>{c.notice === "approved" ? "¡Fuiste aprobado!" : "Tu cuenta está activa otra vez."}</b>{" "}
+            <span>
+              Tu tope: {fmtNum(c.cap.rpm)} req/min y {fmtNum(c.cap.monthlyTokens)} tokens/mes.
+              {issued.length > 0 && ` El equipo de Musk te emitió ${issued.length === 1 ? "la key" : "las keys"} ${issued.map((k) => `«${k.label}» (…${k.last4})`).join(", ")}; te la entregan aparte.`}
+            </span>
           </div>
-          <div className="hero__body">
-            <p className="text-sm text-subtle">{c.notice === "approved" ? "Solicitud aprobada" : "Cuenta reactivada"}</p>
-            <h2 className="hero__title mt-1">{c.notice === "approved" ? "¡Fuiste aprobado!" : "Tu cuenta está activa otra vez."}</h2>
-            <p className="mt-2 max-w-xl text-[15px] text-muted">
-              Ya puedes crear tus keys, conectar tu proveedor de IA y abrir el chat. Tu tope es de {fmtNum(c.cap.rpm)} requests por minuto y {fmtNum(c.cap.monthlyTokens)} tokens al mes.
-            </p>
-            {issued.length > 0 && (
-              <p className="mt-3 max-w-xl rounded-2xl border border-line bg-[var(--glass-solid)] px-4 py-3 text-[15px]">
-                El equipo de Musk te emitió {issued.length === 1 ? "la key" : "las keys"} {issued.map((k) => `«${k.label}» (…${k.last4})`).join(", ")}. Te la entregan completa aparte; también puedes crear las tuyas.
-              </p>
-            )}
-            <button className="cbtn cbtn--primary glass-pill mt-5 !h-11" onClick={() => ackCompany()}>
-              Empezar
-            </button>
-          </div>
-        </section>
+          <button className="notice__close" onClick={() => ackCompany()} aria-label="Entendido, cerrar aviso" data-tip="Entendido" data-tip-pos="top" data-tip-align="end">
+            <IconX size={16} />
+          </button>
+        </div>
       )}
 
-      <section className="hero glass rise" aria-label="Estado de tu conexión" data-tour="connection">
-        <div className="hero__orb" aria-hidden>
-          <Character state="idle" mood={live ? "happy" : "neutral"} size={132} interactive={false} />
+      <section className="conn glass rise" aria-label="Estado de tu conexión" data-tour="connection">
+        <div className="conn__state" data-live={live}>
+          <span className="conn__musk" aria-hidden>
+            <Character state="idle" mood={live ? "happy" : "neutral"} size={64} interactive={false} />
+          </span>
+          <span className="conn__say">
+            <b>{live ? "En vivo" : "Casi listo"}</b>
+            <small>{live ? "Tu asistente está conectado" : `Te ${missing === 1 ? "falta 1 paso" : "faltan 2 pasos"} para salir en vivo`}</small>
+          </span>
         </div>
-        <div className="hero__body">
-          <p className="text-sm text-subtle">{live ? "En vivo" : "Casi listo"}</p>
-          <h2 className="hero__title mt-1">
-            {live ? "Tu asistente está conectado." : `Te ${missing === 1 ? "falta 1 paso" : "faltan 2 pasos"} para salir en vivo.`}
-          </h2>
-
-          <div className="pipe mt-6" aria-label="Cómo está conectado">
-            <PipeNode name="Tu app" status={hasKey ? "Con key" : "Sin key"} on={hasKey} />
-            <span className="pipe__line" data-on={hasKey} aria-hidden />
-            <PipeNode name="Musk" status="Activo" on />
-            <span className="pipe__line" data-on={hasAi} aria-hidden />
-            <PipeNode name="Tu IA" status={c.byok ? PROVIDERS[c.byok.provider].label : "Sin conectar"} on={hasAi} />
-          </div>
-
-          {next && (
-            <button className="cbtn cbtn--primary glass-pill mt-6 !h-11" onClick={() => go(next.id)}>
-              {next.label}
-            </button>
-          )}
+        <div className="pipe" aria-label="Cómo está conectado">
+          <PipeNode name="Tu app" status={hasKey ? "Con key" : "Sin key"} on={hasKey} />
+          <span className="pipe__line" data-on={hasKey} aria-hidden />
+          <PipeNode name="Musk" status="Activo" on />
+          <span className="pipe__line" data-on={hasAi} aria-hidden />
+          <PipeNode name="Tu IA" status={c.byok ? PROVIDERS[c.byok.provider].label : "Sin conectar"} on={hasAi} />
         </div>
+        {next ? (
+          <button className="cbtn cbtn--primary glass-pill conn__cta" onClick={() => go(next.id)}>
+            {next.label}
+          </button>
+        ) : (
+          <Link href="/" className="cbtn cbtn--primary glass-pill conn__cta">
+            Ir al chat
+          </Link>
+        )}
       </section>
 
       <section className="ov" aria-label="Resumen">

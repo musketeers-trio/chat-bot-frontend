@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { COSTUMES, type Costume } from "./costumes";
+import type { SeasonPref } from "./season";
 
 export type Tone = "cercano" | "profesional" | "divertido" | "calmado";
 export type HeaderStyle = "gradient" | "solid" | "none";
@@ -24,6 +25,8 @@ export type Settings = {
   wakeWord: boolean;
   /** Orbe's outfit */
   costume: Costume;
+  /** Seasonal decoration (Christmas…). "auto" follows the calendar */
+  season: SeasonPref;
   /** Small on/off preferences of the interface (sound, collapsed sidebar, tours seen...), by key */
   prefs: Record<string, boolean>;
   theme: "dark" | "light";
@@ -40,6 +43,7 @@ export const DEFAULTS: Settings = {
   voiceId: "",
   wakeWord: false,
   costume: "burbuja",
+  season: "auto",
   prefs: {},
   theme: "dark",
 };
@@ -80,6 +84,7 @@ function sanitize(raw: Partial<Settings>): Settings {
   const s = { ...DEFAULTS, ...raw };
   if (!HEX.test(s.accent)) s.accent = DEFAULTS.accent;
   s.name = DEFAULTS.name;
+  if (!["auto", "navidad", "off"].includes(s.season)) s.season = DEFAULTS.season;
   if (!COSTUMES.some((c) => c.id === s.costume)) s.costume = DEFAULTS.costume; // the app's name can't be changed
   s.userName = typeof s.userName === "string" ? s.userName.replace(/\s+/g, " ").trim().slice(0, 30) : "";
   // old default said "tócame para hablar": tapping now makes it react instead

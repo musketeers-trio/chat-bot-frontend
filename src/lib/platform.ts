@@ -166,6 +166,19 @@ function onVisible() {
 const remoteRead = () => remote;
 
 /** Forget everything read for the previous person (sign-out, or signing in as someone else). */
+/**
+ * Where a company lands after signing in: the chat once it is approved (notices wait in the
+ * bell); its panel while it is in review, rejected or suspended, or if the state can't be read.
+ */
+export async function companyLanding(email: string): Promise<"/" | "/empresa"> {
+  try {
+    const p = await callConsole<Platform>("GET", "state");
+    return companyByEmail(p, email)?.status === "approved" ? "/" : "/empresa";
+  } catch {
+    return "/empresa";
+  }
+}
+
 export function resetPlatform() {
   remote = undefined;
   remoteJson = "";

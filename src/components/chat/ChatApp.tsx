@@ -19,6 +19,8 @@ import { Messages } from "./Messages";
 import { Sidebar } from "./Sidebar";
 import { VoiceMode } from "../voice/VoiceMode";
 import { Tour, type TourStep } from "../Tour";
+import { Notifications } from "../Notifications";
+import { activeSeason } from "@/lib/season";
 
 const STARTER_ICONS = [IconSparkle, IconBulb, IconMail, IconList];
 
@@ -37,6 +39,7 @@ function chatTour(name: string, superAdmin: boolean): TourStep[] {
     { target: ['[data-tour="starters"]'], title: "Ideas para empezar", body: "¿No sabes qué preguntar? Toca una de estas." },
     { target: ['aside[data-tour="history"]', 'button[data-tour="history"]'], title: "Tus conversaciones", body: "Aquí quedan todas, para que las retomes cuando quieras." },
     { target: ['[data-tour="sound"]'], title: "Mi voz", body: "Activa o silencia la voz con la que leo mis respuestas." },
+    { target: ['[data-tour="bell"]'], title: "Notificaciones", body: "Aquí te aviso lo importante: aprobaciones y lo que te falta configurar." },
     { target: ['[data-tour="personalize"]'], title: "Personalízame", body: "Cambia mi nombre, mi voz y mi forma de hablar." },
     {
       target: ['[data-tour="panel"]'],
@@ -99,7 +102,7 @@ export function ChatApp() {
       if (helloDone.current) return; // strict mode runs effects twice
       helloDone.current = true;
       const { tone, userName, name } = getSettings();
-      setPoke((p) => p ?? { id: Date.now(), line: helloLine(tone, userName, name), mood: "happy", talking: false, hello: true });
+      setPoke((p) => p ?? { id: Date.now(), line: helloLine(tone, userName, name, !!activeSeason(getSettings().season)), mood: "happy", talking: false, hello: true });
       setTimeout(() => setPoke((p) => (p?.hello ? { ...p, leaving: true } : p)), 3200);
       setTimeout(() => setPoke((p) => (p?.hello && p.leaving ? null : p)), 3650);
     }, 900);
@@ -221,6 +224,7 @@ export function ChatApp() {
             <ThemeToggle />
             {session && (
               <>
+                <Notifications className="glass glass-hover" />
                 <Link
                   href={homeFor(session.role)}
                   data-tour="panel"
