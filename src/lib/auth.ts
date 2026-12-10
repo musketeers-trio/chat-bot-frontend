@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { getSession, signIn, signOut, useSession as useAuthSession } from "next-auth/react";
 import { ApiError, type ApiFailure, type ApiSuccess } from "./api";
-import { accountExists, createCompany } from "./platform";
+import { accountExists, createCompany, companyLanding } from "./platform";
 
 /**
  * Sign-in for the company console.
@@ -21,7 +21,10 @@ export type Role = "super" | "company";
 export type Session = { email: string; company: string; role: Role };
 
 /** Where each role lands after signing in. */
+/** The role's panel */
 export const homeFor = (role: Role) => (role === "super" ? "/admin" : "/empresa");
+/** Where to go after signing in: super admins to their panel, live companies straight to the chat */
+export const landingFor = (s: { role: Role; email: string }) => (s.role === "super" ? "/admin" : companyLanding(s.email));
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 

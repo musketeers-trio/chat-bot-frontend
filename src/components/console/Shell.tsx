@@ -6,6 +6,7 @@ import { useApplyLook } from "@/lib/settings";
 import { BotAvatar } from "../character/Character";
 import { IconChat, IconHelp, IconLogout } from "../icons";
 import { startTour, Tour, type TourStep } from "../Tour";
+import { Notifications } from "../Notifications";
 import { ThemeToggle } from "../ThemeToggle";
 import "@/app/console.css";
 
@@ -87,6 +88,7 @@ export function Shell<T extends string>({
                 <IconHelp />
               </button>
             )}
+            <Notifications className="tool" />
             <span className="flex items-center gap-2" data-tour="tools">
             <Link href="/" className="tool" aria-label="Ir al chat" data-tip="Ir al chat" data-tip-pos="bottom">
               <IconChat />

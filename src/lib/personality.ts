@@ -12,8 +12,9 @@ export const POKE: Record<Tone, string> = {
 };
 
 /** Greeting bubble when the app opens; uses your name when you gave one. */
-export function helloLine(tone: Tone, user: string, bot: string) {
+export function helloLine(tone: Tone, user: string, bot: string, christmas = false) {
   const you = user ? `, ${user}` : "";
+  if (christmas) return `¡Felices fiestas${you}! Soy ${bot}`;
   return {
     cercano: `¡Holaaa${you}! Soy ${bot}`,
     divertido: `¡Holaaa${you}! Soy ${bot} 👋`,

@@ -1016,3 +1016,22 @@
 .orb--wake .orb__rings > span {
   animation: bot-ripple 1.5s 0.9s cubic-bezier(0.2, 0.6, 0.3, 1) 1 both !important;
 }
+
+/* seasonal: Santa hat on bare-headed costumes */
+.od-santa {
+  top: -24%;
+  left: 50%;
+  width: calc(var(--size) * 0.72);
+  height: calc(var(--size) * 0.56);
+  translate: -50% 0;
+  rotate: -8deg;
+  filter: drop-shadow(0 calc(var(--size) * 0.015) calc(var(--size) * 0.03) rgba(120, 10, 20, 0.35));
+}
+.od-santa > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.intro-pop:has(.od-santa) .poke-bubble {
+  bottom: calc(100% + 30px);
+}

@@ -203,6 +203,14 @@ function patchCompany(id: string, fn: (c: Company) => Company, logText?: string)
 /** One admin per company for now: the account is the exact email. */
 export const companyByEmail = (p: Platform, email: string) => p.companies.find((c) => c.adminEmail.toLowerCase() === email.toLowerCase());
 /** Used by the local sign-in stand-in. The real backend answers this on its own. */
+/**
+ * Where a company lands after signing in: the chat once it is approved (notices wait in the
+ * bell); its panel while it is in review, rejected or suspended.
+ */
+export function companyLanding(email: string): "/" | "/empresa" {
+  const c = companyByEmail(read(), email);
+  return c?.status === "approved" ? "/" : "/empresa";
+}
 export const accountExists = (email: string) => companyByEmail(read(), email) !== undefined;
 export const keysOf = (p: Platform, companyId: string) => p.keys.filter((k) => k.companyId === companyId);
 export const activeKeys = (ks: ApiKey[]) => ks.filter((k) => !k.revokedAt);

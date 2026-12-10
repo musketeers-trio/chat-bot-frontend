@@ -2,6 +2,7 @@
 
 import { SessionProvider } from "next-auth/react";
 import { useEffect } from "react";
+import { Season } from "./Season";
 
 export function Providers({ children }: { children: React.ReactNode }) {
   useEffect(() => {
@@ -10,5 +11,10 @@ export function Providers({ children }: { children: React.ReactNode }) {
       localStorage.removeItem("cb.session.v1");
     } catch {}
   }, []);
-  return <SessionProvider refetchOnWindowFocus>{children}</SessionProvider>;
+  return (
+    <SessionProvider refetchOnWindowFocus>
+      {children}
+      <Season />
+    </SessionProvider>
+  );
 }

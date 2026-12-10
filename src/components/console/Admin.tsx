@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { usePanelNav } from "@/lib/panel-nav";
 import { ask, SUGGESTIONS, type Reply } from "@/lib/admin-agent";
 import {
   activeKeys,
@@ -48,6 +49,13 @@ export function Admin() {
   const session = useSession();
   const [section, setSection] = useState<Section>("resumen");
   const [filter, setFilter] = useState<Filter>("todas");
+  usePanelNav(
+    useCallback(({ s, f }: { s: string; f?: string }) => {
+      if (s !== "resumen" && s !== "empresas" && s !== "keys" && s !== "actividad") return;
+      setFilter(f === "pending" || f === "approved" || f === "rejected" || f === "suspended" ? f : "todas");
+      setSection(s);
+    }, []),
+  );
   // The secret of a key we just issued is shown once, wherever it was issued from.
   const [secret, setSecret] = useState<Secret | null>(null);
 
