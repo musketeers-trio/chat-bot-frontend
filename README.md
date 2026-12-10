@@ -33,6 +33,14 @@ Without any voice key the browser's voice is used.
 - `src/lib/api.ts` backend client following the team API standard (`/api/v1`, `{ data, meta }` / `{ error, meta }`). **TODO:** confirm the chat endpoint path with the backend team.
 - `src/app/api/tts` prototype voice proxy (keeps provider keys on the server). Production voice should move to the backend.
 
+## Auth (Auth.js / NextAuth v5)
+
+- The session is an **encrypted, signed `httpOnly` cookie** (`src/auth.ts`, route `src/app/api/auth/[...nextauth]`). Nothing about the session is kept in `localStorage`, and page scripts cannot read or edit it.
+- `AUTH_SECRET` is **required** (`openssl rand -base64 32`). Different per environment, never committed. Put it in `.env.local` and in Vercel → Environment Variables.
+- `src/proxy.ts` (Next 16's replacement for `middleware.ts`) sends visitors without a valid cookie to `/login` before the page loads. `RequireSession` adds the role and company-status rules in the UI.
+- With `NEXT_PUBLIC_API_URL`, `authorize` calls `POST /api/v1/auth/login` on the backend and keeps `{email, company, role}` in the cookie. Without it, a local demo stand-in is used (not security).
+- This is only identity. The backend must still check session, role and tenant status on every API call.
+
 ## Notes
 
 - Settings and history are stored per browser. Shared or per-company settings need backend storage.
