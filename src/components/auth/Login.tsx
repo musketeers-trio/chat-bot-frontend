@@ -64,7 +64,7 @@ export function Login({ mode = "login", google = false }: { mode?: "login" | "re
 
   // Already signed in: nothing to do here
   useEffect(() => {
-    if (session && phase !== "ok" && phase !== "loading") router.replace(landingFor(session));
+    if (session && phase !== "ok" && phase !== "loading") void landingFor(session).then((to) => router.replace(to));
   }, [session, phase, router]);
 
   // Desktop: start typing right away. On phones the keyboard would cover the screen.
@@ -102,11 +102,12 @@ export function Login({ mode = "login", google = false }: { mode?: "login" | "re
     setGaze(null);
     abort.current = new AbortController();
     try {
-      const s = signup ? await register({ company: name, email, password }, abort.current.signal) : await login({ email, password }, abort.current.signal);
+      const s = signup ? await register({ company: name, email, password }, abort.current.signal) : await login({ email, password });
       setCompany(s.company);
       setPhase("ok");
       // let the apps light up one by one before entering
-      setTimeout(() => router.replace(landingFor(s)), isDesktop() ? 1500 : 800);
+      const to = landingFor(s);
+      setTimeout(() => void to.then((href) => router.replace(href)), isDesktop() ? 1500 : 800);
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") return;
       setFormErr(err instanceof ApiError ? err.message : "No pudimos conectar. Inténtalo de nuevo.");

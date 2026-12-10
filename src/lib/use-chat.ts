@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { sendMessage, type ChatTurn } from "./api";
-import { titleFrom, uid, useConversations, type Conversation, type Message } from "./conversations";
+import { createRemoteConversation, loadMessages, titleFrom, uid, useConversations, type Conversation, type Message } from "./conversations";
 import type { BotState } from "@/components/character/Character";
 import { startTalkingEnvelope } from "./voice-level";
 import { sayFiller, speak, speechSupport } from "./speech";
@@ -34,6 +34,11 @@ export function useChat() {
 
   const active = store.list.find((c) => c.id === activeId) ?? null;
 
+  // Backend accounts: a thread opened from the list brings its messages the first time.
+  useEffect(() => {
+    if (activeId) void loadMessages(activeId);
+  }, [activeId, store.list.length]);
+
   const send = useCallback(
     async (text: string, opts: SendOptions): Promise<string | null> => {
       const content = text.trim();
@@ -46,9 +51,21 @@ export function useChat() {
       const now = Date.now();
       const existing = store.get(activeRef.current);
       const userMsg: Message = { id: uid(), role: "user", content, createdAt: now, via: opts.via };
+      let newId = uid();
+      let createError: Error | null = null;
+      if (!existing) {
+        // The thread is created in the database first: its id is the one used from now on.
+        setBotState("thinking");
+        try {
+          newId = await createRemoteConversation(titleFrom(content));
+        } catch (err) {
+          createError = err as Error; // shown below like any other failed turn
+        }
+        if (ctrl.signal.aborted) return null;
+      }
       let conv: Conversation = existing
         ? { ...existing, updatedAt: now, messages: [...existing.messages, userMsg] }
-        : { id: uid(), title: titleFrom(content), createdAt: now, updatedAt: now, messages: [userMsg] };
+        : { id: newId, title: titleFrom(content), createdAt: now, updatedAt: now, messages: [userMsg], messagesLoaded: true };
       store.upsert(conv);
       setActiveId(conv.id);
       setBotState("thinking");
@@ -62,6 +79,7 @@ export function useChat() {
       if (filler) audioRef.current = filler.cancel;
 
       try {
+        if (createError) throw createError;
         const res = await sendMessage({ conversationId: conv.id, message: content, history, tone: getSettings().tone, userName: getSettings().userName }, ctrl.signal);
         if (filler) await filler.promise;
         if (ctrl.signal.aborted) throw new DOMException("Aborted", "AbortError");

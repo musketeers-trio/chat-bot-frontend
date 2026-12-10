@@ -22,12 +22,14 @@ import {
 export type Reply = {
   text: string;
   /** A change waiting for the admin's OK. `run` returns what to say afterwards. */
-  confirm?: { label: string; run: () => { text: string; secret?: { secret: string; label: string } } };
+  confirm?: { label: string; run: () => Promise<{ text: string; secret?: { secret: string; label: string }; failed?: boolean }> };
   mood?: "happy" | "neutral";
 };
 
 const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 const names = (cs: Company[]) => cs.map((c) => c.name).join(", ");
+
+const failed = { text: "No pude hacerlo. Mira el aviso rojo de arriba y vuelve a intentarlo.", failed: true } as const;
 
 export const SUGGESTIONS = ["¿Qué hay pendiente?", "Dame el resumen", "Aprueba a Nubex", "Emite una key para Acme"];
 
@@ -47,24 +49,24 @@ export function ask(input: string, p: Platform): Reply {
   if (/(aprueb|aprobar|aprobada)/.test(q)) {
     if (!target) return { text: "¿A qué empresa? Por ejemplo: «Aprueba a Nubex»." };
     if (target.status === "approved") return { text: `${target.name} ya está activa.` };
-    return { text: `Voy a aprobar a ${target.name} (${target.adminEmail}) con el tope por defecto y sin key. Si quieres darle una, dime «emite una key para ${target.name}» después. Para fijar el tope usa «Revisar y aprobar» en su tarjeta.`, confirm: { label: `Aprobar a ${target.name}`, run: () => (approveCompany(target.id), { text: `Listo, ${target.name} ya está activa.` }) }, mood: "happy" };
+    return { text: `Voy a aprobar a ${target.name} (${target.adminEmail}) con el tope por defecto y sin key. Si quieres darle una, dime «emite una key para ${target.name}» después. Para fijar el tope usa «Revisar y aprobar» en su tarjeta.`, confirm: { label: `Aprobar a ${target.name}`, run: async () => ((await approveCompany(target.id)).ok ? { text: `Listo, ${target.name} ya está activa.` } : failed) }, mood: "happy" };
   }
 
   if (/(rechaz)/.test(q)) {
     if (!target) return { text: "¿A qué empresa? Por ejemplo: «Rechaza a Lumo porque el dominio no existe»." };
     if (!reason) return { text: `Dime el motivo para rechazar a ${target.name}: «Rechaza a ${target.name} porque …». Ella lo verá.` };
-    return { text: `Voy a rechazar a ${target.name} con este motivo: ${reason}`, confirm: { label: `Rechazar a ${target.name}`, run: () => (rejectCompany(target.id, reason), { text: `${target.name} quedó rechazada.` }) } };
+    return { text: `Voy a rechazar a ${target.name} con este motivo: ${reason}`, confirm: { label: `Rechazar a ${target.name}`, run: async () => ((await rejectCompany(target.id, reason)) ? { text: `${target.name} quedó rechazada.` } : failed) } };
   }
 
   if (/(suspend)/.test(q)) {
     if (!target) return { text: "¿A qué empresa? Por ejemplo: «Suspende a Pixel porque excedió el límite»." };
     if (!reason) return { text: `Dime el motivo para suspender a ${target.name}: «Suspende a ${target.name} porque …».` };
-    return { text: `Voy a suspender a ${target.name}: ${reason}`, confirm: { label: `Suspender a ${target.name}`, run: () => (suspendCompany(target.id, reason), { text: `${target.name} quedó suspendida y sus keys dejan de funcionar.` }) } };
+    return { text: `Voy a suspender a ${target.name}: ${reason}`, confirm: { label: `Suspender a ${target.name}`, run: async () => ((await suspendCompany(target.id, reason)) ? { text: `${target.name} quedó suspendida y sus keys dejan de funcionar.` } : failed) } };
   }
 
   if (/(reactiv)/.test(q)) {
     if (!target) return { text: "¿A qué empresa quieres reactivar?" };
-    return { text: `Voy a reactivar a ${target.name}.`, confirm: { label: `Reactivar a ${target.name}`, run: () => (reactivateCompany(target.id), { text: `${target.name} está activa otra vez.` }) } };
+    return { text: `Voy a reactivar a ${target.name}.`, confirm: { label: `Reactivar a ${target.name}`, run: async () => ((await reactivateCompany(target.id)) ? { text: `${target.name} está activa otra vez.` } : failed) } };
   }
 
   if (/(emite|emitir|crea|crear|genera|generar|nueva).*key|key.*(nueva|para)/.test(q)) {
@@ -74,9 +76,9 @@ export function ask(input: string, p: Platform): Reply {
       text: `Voy a emitir una key nueva para ${target.name}.`,
       confirm: {
         label: `Emitir key para ${target.name}`,
-        run: () => {
-          const r = createKey(target.id, "Emitida desde el chat", "super");
-          return { text: `Hecha. Cópiala ahora: no se vuelve a mostrar.`, secret: { secret: r.secret, label: r.key.label } };
+        run: async () => {
+          const r = await createKey(target.id, "Emitida desde el chat");
+          return r ? { text: `Hecha. Cópiala ahora: no se vuelve a mostrar.`, secret: { secret: r.secret, label: r.key.label } } : failed;
         },
       },
     };

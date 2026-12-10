@@ -27,7 +27,7 @@ function notesFor(p: Platform, email: string, role: "super" | "company"): Note[]
       go: { s: "resumen" },
       tone: "ok",
       unread: true,
-      onRead: () => ackCompany(c.id),
+      onRead: () => void ackCompany(),
     });
   if (c.status === "approved" && activeKeys(keysOf(p, c.id)).length === 0)
     out.push({ id: "key", title: "Crea tu primera key", body: "Sin key tu app no puede conectarse a Musk.", href: panelHref("/empresa", { s: "keys" }), go: { s: "keys" }, tone: "warn" });

@@ -7,7 +7,6 @@ import { usePanelNav } from "@/lib/panel-nav";
 import {
   activeKeys,
   companyByEmail,
-  createCompany,
   createKey,
   GLOBAL_RULES,
   keysOf,
@@ -44,33 +43,6 @@ const COMPANY_TOUR = [
 ];
 
 
-/** First visit without a company (e.g. signed in with Google): ask its name, then it goes to review. */
-function NameCompany({ email, suggested }: { email: string; suggested: string }) {
-  const [name, setName] = useState(suggested);
-  return (
-    <section className="hero glass rise" aria-label="Tu empresa">
-      <form
-        className="grid max-w-md gap-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (name.trim().length >= 2) createCompany(email, name);
-        }}
-      >
-        <div>
-          <h2 className="text-2xl font-semibold tracking-tight">¿Cómo se llama tu empresa?</h2>
-          <p className="mt-1 text-sm text-muted">La revisamos y te avisamos en este panel cuando esté aprobada.</p>
-        </div>
-        <Field label="Nombre de la empresa">
-          {({ id }) => <input id={id} autoFocus autoComplete="organization" className="input" value={name} onChange={(e) => setName(e.target.value)} />}
-        </Field>
-        <button type="submit" className="cbtn cbtn--primary glass-pill justify-self-start !h-11" disabled={name.trim().length < 2}>
-          Solicitar acceso
-        </button>
-      </form>
-    </section>
-  );
-}
-
 export function Company() {
   const p = usePlatform();
   const session = useSession();
@@ -86,7 +58,10 @@ export function Company() {
   if (!c) {
     return (
       <Shell title="Mi panel" subtitle={session.company || "Empresa"}>
-        <NameCompany email={session.email} suggested={session.company} />
+        <section className="hero glass rise" aria-label="Tu empresa">
+          <h2 className="text-2xl font-semibold tracking-tight">No encontramos los datos de tu empresa</h2>
+          <p className="mt-1 text-sm text-muted">Recarga la página. Si sigue igual, cierra sesión y vuelve a entrar.</p>
+        </section>
       </Shell>
     );
   }
@@ -164,7 +139,7 @@ function NotApproved({ c }: { c: CompanyT }) {
           </ol>
         )}
         {c.status === "rejected" && (
-          <button className="cbtn cbtn--primary glass-pill mt-6" onClick={() => resubmitCompany(c.id)}>
+          <button className="cbtn cbtn--primary glass-pill mt-6" onClick={() => resubmitCompany()}>
             Pedir revisión otra vez
           </button>
         )}
@@ -216,7 +191,7 @@ function Approved({ c, p, section, go }: { c: CompanyT; p: Platform; section: Se
               {issued.length > 0 && ` El equipo de Musk te emitió ${issued.length === 1 ? "la key" : "las keys"} ${issued.map((k) => `«${k.label}» (…${k.last4})`).join(", ")}; te la entregan aparte.`}
             </span>
           </div>
-          <button className="notice__close" onClick={() => ackCompany(c.id)} aria-label="Entendido, cerrar aviso" data-tip="Entendido" data-tip-pos="top" data-tip-align="end">
+          <button className="notice__close" onClick={() => ackCompany()} aria-label="Entendido, cerrar aviso" data-tip="Entendido" data-tip-pos="top" data-tip-align="end">
             <IconX size={16} />
           </button>
         </div>
@@ -341,9 +316,11 @@ function KeysTab({ c, p, onSecret }: { c: CompanyT; p: Platform; onSecret: (s: {
           onSubmit={(e) => {
             e.preventDefault();
             if (!label.trim()) return;
-            const r = createKey(c.id, label, "company");
-            onSecret({ secret: r.secret, label: r.key.label });
-            setLabel("");
+            void createKey(c.id, label).then((r) => {
+              if (!r) return;
+              onSecret({ secret: r.secret, label: r.key.label });
+              setLabel("");
+            });
           }}
         >
           <input aria-label="Nombre de la nueva key" placeholder="Nombre, por ejemplo Producción" className="input !py-2.5 flex-1" value={label} onChange={(e) => setLabel(e.target.value)} />
@@ -368,7 +345,7 @@ function KeysTab({ c, p, onSecret }: { c: CompanyT; p: Platform; onSecret: (s: {
               ) : sureId === k.id ? (
                 <span className="flex items-center gap-2 text-sm">
                   ¿Revocar?
-                  <button className="cbtn cbtn--danger !h-8" onClick={() => (revokeKey(k.id, "company"), setSureId(null))}>
+                  <button className="cbtn cbtn--danger !h-8" onClick={() => (revokeKey(k.id), setSureId(null))}>
                     Sí
                   </button>
                   <button className="cbtn !h-8" onClick={() => setSureId(null)}>
@@ -443,10 +420,12 @@ function ProviderTab({ c }: { c: CompanyT }) {
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (secret.trim().length < 20) return setErr("Esa key parece incompleta. Cópiala completa desde tu proveedor.");
-    saveByok(c.id, { provider, model, secret });
-    setSecret("");
-    setErr("");
-    setShow(false);
+    void saveByok({ provider, model, secret }).then((ok) => {
+      if (!ok) return;
+      setSecret("");
+      setErr("");
+      setShow(false);
+    });
   };
 
   return (
@@ -462,7 +441,7 @@ function ProviderTab({ c }: { c: CompanyT }) {
             </p>
             <p className="secret text-[13px] text-muted">••••••••{c.byok.last4} · conectada {fmtDate(c.byok.updatedAt)}</p>
           </div>
-          <button className="cbtn cbtn--danger !h-8" onClick={() => removeByok(c.id)}>
+          <button className="cbtn cbtn--danger !h-8" onClick={() => removeByok()}>
             Quitar
           </button>
         </div>
@@ -591,8 +570,7 @@ function RulesTab({ c }: { c: CompanyT }) {
             className="cbtn cbtn--primary glass-pill"
             disabled={!!rpmErr || !!tokErr}
             onClick={() => {
-              saveRules(c.id, rules, { rpm: rpmN, monthlyTokens: tokN });
-              setSaved(true);
+              void saveRules(rules, { rpm: rpmN, monthlyTokens: tokN }).then(setSaved);
             }}
           >
             Guardar cambios
