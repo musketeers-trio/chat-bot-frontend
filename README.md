@@ -1,36 +1,39 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# chat-bot-frontend
 
-## Getting Started
+Frontend prototype of the chatbot: an animated assistant character ("Musk") you can talk to by text or voice. Next.js 16 (App Router), React 19, Tailwind 4. No UI libraries: the character and effects are CSS + a single animation loop.
 
-First, run the development server:
+The backend lives in [`musketeers-trio/chat-bot`](https://github.com/musketeers-trio/chat-bot). Until it is connected, replies come from a local mock.
+
+## Run it
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+cp .env.example .env.local   # optional, see below
+npm run dev                  # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Use Chrome or Edge for voice (speech recognition and the glass lens effect).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Environment
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Variable | Purpose |
+| --- | --- |
+| `NEXT_PUBLIC_API_URL` | Backend base URL. Empty = mock replies. |
+| `ELEVENLABS_API_KEY` | Neural voice (server-side only). Needs "Text to speech" and "Voices: read". |
+| `ELEVENLABS_VOICE_ID` | Optional default voice. Free plans can't use library voices via API; the app falls back to an account voice. |
+| `OPENAI_API_KEY` | Alternative voice provider (`gpt-4o-mini-tts`, announced shutdown 2027-01-06). |
 
-## Learn More
+Without any voice key the browser's voice is used.
 
-To learn more about Next.js, take a look at the following resources:
+## What's inside
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- `/` chat: text and hands-free voice mode, streaming replies, suggestions, local history (localStorage), light/dark.
+- `/personalizar` studio: name, texts, suggested questions, accent color, header style, character shape/color/accessory, speaking style, voice, "Hola Musk" wake word.
+- `src/components/character` the character (eyes follow the pointer, mouth follows the real audio level, moods).
+- `src/lib/api.ts` backend client following the team API standard (`/api/v1`, `{ data, meta }` / `{ error, meta }`). **TODO:** confirm the chat endpoint path with the backend team.
+- `src/app/api/tts` prototype voice proxy (keeps provider keys on the server). Production voice should move to the backend.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Notes
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Settings and history are stored per browser. Shared or per-company settings need backend storage.
+- The wake word uses the browser's speech recognition (in Chrome, audio is processed by Google). It is opt-in and shows an indicator while listening.
