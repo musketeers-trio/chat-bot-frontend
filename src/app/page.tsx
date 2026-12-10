@@ -1,3 +1,4 @@
+import { RequireSession } from "@/components/auth/RequireSession";
 import { ChatApp } from "@/components/chat/ChatApp";
 
 export default function Home() {
@@ -5,7 +6,9 @@ export default function Home() {
     <>
       <div className="ambient" aria-hidden />
       <div className="top-wash" aria-hidden />
-      <ChatApp />
+      <RequireSession>
+        <ChatApp />
+      </RequireSession>
     </>
   );
 }
