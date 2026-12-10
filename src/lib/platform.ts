@@ -200,23 +200,22 @@ function patchCompany(id: string, fn: (c: Company) => Company, logText?: string)
 
 /* ---------- selectors ---------- */
 
-export const companyByEmail = (p: Platform, email: string) => {
-  const e = email.toLowerCase();
-  return p.companies.find((c) => c.adminEmail.toLowerCase() === e) ?? p.companies.find((c) => c.domain === e.split("@")[1]);
-};
+/** One admin per company for now: the account is the exact email. */
+export const companyByEmail = (p: Platform, email: string) => p.companies.find((c) => c.adminEmail.toLowerCase() === email.toLowerCase());
+/** Used by the local sign-in stand-in. The real backend answers this on its own. */
+export const accountExists = (email: string) => companyByEmail(read(), email) !== undefined;
 export const keysOf = (p: Platform, companyId: string) => p.keys.filter((k) => k.companyId === companyId);
 export const activeKeys = (ks: ApiKey[]) => ks.filter((k) => !k.revokedAt);
 
 /* ---------- company registration ---------- */
 
-/** First sign-in of a company admin: creates the company as "pending" if it does not exist. */
-export function ensureCompany(email: string, name: string) {
+/** Registration: creates the company as "pending" review. */
+export function createCompany(email: string, name: string): Company {
   const p = read();
-  if (companyByEmail(p, email)) return;
   const domain = email.split("@")[1]?.toLowerCase() ?? "";
   const c: Company = {
     id: uid("c"),
-    name: name || email,
+    name: name.trim(),
     domain,
     adminEmail: email,
     status: "pending",
@@ -227,6 +226,7 @@ export function ensureCompany(email: string, name: string) {
     byok: null,
   };
   commit({ ...p, companies: [c, ...p.companies], log: withLog(p, `${c.name} pidió acceso`) });
+  return c;
 }
 
 /* ---------- super admin actions ---------- */

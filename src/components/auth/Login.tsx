@@ -1,10 +1,11 @@
 "use client";
 
 import "@/app/login.css";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ApiError } from "@/lib/api";
-import { homeFor, login, useSession } from "@/lib/auth";
+import { homeFor, login, register, useSession } from "@/lib/auth";
 import { useApplyLook } from "@/lib/settings";
 import { LightBars } from "../LightBars";
 import { ThemeToggle } from "../ThemeToggle";
@@ -41,21 +42,24 @@ const isDesktop = () => window.matchMedia("(min-width: 1024px)").matches;
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export function Login() {
+export function Login({ mode = "login" }: { mode?: "login" | "register" }) {
+  const signup = mode === "register";
   useApplyLook();
   const router = useRouter();
   const session = useSession();
-  const ids = { email: useId(), password: useId(), error: useId() };
+  const ids = { name: useId(), email: useId(), password: useId(), error: useId() };
 
+  const nameRef = useRef<HTMLInputElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
   const passRef = useRef<HTMLInputElement>(null);
   const abort = useRef<AbortController | null>(null);
 
+  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
   const [phase, setPhase] = useState<Phase>("idle");
-  const [fieldErr, setFieldErr] = useState<{ email?: string; password?: string }>({});
+  const [fieldErr, setFieldErr] = useState<{ name?: string; email?: string; password?: string }>({});
   const [formErr, setFormErr] = useState("");
   const [shake, setShake] = useState(false);
   const [company, setCompany] = useState("");
@@ -67,6 +71,7 @@ export function Login() {
   if (session !== prevSession) {
     setPrevSession(session);
     if (session === null) {
+      setName("");
       setEmail("");
       setPassword("");
       setShow(false);
@@ -86,17 +91,19 @@ export function Login() {
 
   // Desktop: start typing right away. On phones the keyboard would cover the screen.
   useEffect(() => {
-    if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) emailRef.current?.focus();
+    if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) (signup ? nameRef : emailRef).current?.focus();
     return () => abort.current?.abort();
-  }, []);
+  }, [signup]);
 
   const busy = phase === "loading" || phase === "ok";
 
   const validate = () => {
-    const next: { email?: string; password?: string } = {};
+    const next: { name?: string; email?: string; password?: string } = {};
+    if (signup && name.trim().length < 2) next.name = "Escribe el nombre de tu empresa.";
     if (!email.trim()) next.email = "Escribe tu correo de trabajo.";
     else if (!EMAIL_RE.test(email.trim())) next.email = "Revisa el correo: parece incompleto.";
     if (!password) next.password = "Escribe tu contraseña.";
+    else if (signup && password.length < 8) next.password = "Usa al menos 8 caracteres.";
     setFieldErr(next);
     return next;
   };
@@ -106,18 +113,18 @@ export function Login() {
     if (busy) return;
     setFormErr("");
     const errs = validate();
-    if (errs.email || errs.password) {
+    if (errs.name || errs.email || errs.password) {
       setPhase("error");
       setShake(true);
       setTimeout(() => setShake(false), 520);
-      (errs.email ? emailRef : passRef).current?.focus();
+      (errs.name ? nameRef : errs.email ? emailRef : passRef).current?.focus();
       return;
     }
     setPhase("loading");
     setGaze(null);
     abort.current = new AbortController();
     try {
-      const s = await login({ email, password }, abort.current.signal);
+      const s = signup ? await register({ company: name, email, password }, abort.current.signal) : await login({ email, password }, abort.current.signal);
       setCompany(s.company);
       setPhase("ok");
       // let the apps light up one by one before entering
@@ -146,13 +153,14 @@ export function Login() {
       case "loading":
         return "Verificando…";
       case "ok":
+        if (signup) return company ? `¡Gracias, ${company}! Ya tenemos tu solicitud` : "¡Gracias! Ya tenemos tu solicitud";
         return company ? `¡Listo, ${company}! Conectando tus apps` : "¡Listo! Conectando tus apps";
       case "error":
         return "Uy, revisa los datos";
       default:
-        return "¡Hola! Entra para conectar tus apps";
+        return signup ? "¡Hola! Cuéntame de tu empresa" : "¡Hola! Entra para conectar tus apps";
     }
-  }, [phase, show, company]);
+  }, [phase, show, company, signup]);
 
   const focusField = (which: "email" | "password") => {
     if (busy) return;
@@ -237,11 +245,41 @@ export function Login() {
       {/* Card */}
       <section className="login__side">
         <div className="login-card glass rise" data-shake={shake} style={{ animationDelay: "0.1s" }}>
-          <p className="login__eyebrow">Consola de empresa</p>
-          <h1 className="mt-2 text-[28px] leading-tight font-semibold tracking-tight">Inicia sesión</h1>
-          <p className="mt-1.5 text-[15px] text-muted">Entra para conectar tus apps y configurar a Musk.</p>
+          <h1 className="mt-2 text-[28px] leading-tight font-semibold tracking-tight">{signup ? "Solicita acceso" : "Inicia sesión"}</h1>
+          <p className="mt-1.5 text-[15px] text-muted">
+            {signup ? "Cuéntanos de tu empresa. El equipo de Musk la revisa y te abre la consola." : "Entra para conectar tus apps y configurar a Musk."}
+          </p>
 
           <form onSubmit={onSubmit} noValidate className="mt-7 space-y-4">
+            {signup && (
+              <div>
+                <label htmlFor={ids.name} className="mb-1.5 block text-sm font-medium">
+                  Nombre de la empresa
+                </label>
+                <input
+                  ref={nameRef}
+                  id={ids.name}
+                  autoComplete="organization"
+                  placeholder="Mi empresa"
+                  value={name}
+                  disabled={busy}
+                  onChange={(e) => {
+                    setName(e.target.value);
+                    if (fieldErr.name) setFieldErr((f) => ({ ...f, name: undefined }));
+                  }}
+                  onFocus={() => focusField("email")}
+                  onBlur={blurField}
+                  aria-invalid={fieldErr.name ? true : undefined}
+                  aria-describedby={fieldErr.name ? `${ids.name}-err` : undefined}
+                  className="input !py-3 !text-[15px]"
+                />
+                {fieldErr.name && (
+                  <p id={`${ids.name}-err`} className="field-error">
+                    {fieldErr.name}
+                  </p>
+                )}
+              </div>
+            )}
             <div>
               <label htmlFor={ids.email} className="mb-1.5 block text-sm font-medium">
                 Correo de trabajo
@@ -283,8 +321,8 @@ export function Login() {
                   ref={passRef}
                   id={ids.password}
                   type={show ? "text" : "password"}
-                  autoComplete="current-password"
-                  placeholder="Tu contraseña"
+                  autoComplete={signup ? "new-password" : "current-password"}
+                  placeholder={signup ? "Mínimo 8 caracteres" : "Tu contraseña"}
                   value={password}
                   disabled={busy}
                   onChange={(e) => {
@@ -295,7 +333,7 @@ export function Login() {
                   onBlur={blurField}
                   aria-invalid={fieldErr.password ? true : undefined}
                   aria-describedby={[fieldErr.password ? `${ids.password}-err` : "", formErr ? ids.error : ""].filter(Boolean).join(" ") || undefined}
-                  className="input !py-3 !pr-20 !text-[15px]"
+                  className="input !py-3 !pr-12 !text-[15px]"
                 />
                 <button
                   type="button"
@@ -305,11 +343,16 @@ export function Login() {
                     passRef.current?.focus();
                   }}
                   aria-pressed={show}
+                  aria-label={show ? "Ocultar contraseña" : "Mostrar contraseña"}
                   aria-controls={ids.password}
                   disabled={busy}
-                  className="absolute top-1/2 right-2 -translate-y-1/2 rounded-lg px-2.5 py-1.5 text-[13px] font-medium text-muted transition hover:text-fg"
+                  className="absolute top-1/2 right-2 -translate-y-1/2 rounded-lg p-2 text-muted transition hover:text-fg"
                 >
-                  {show ? "Ocultar" : "Ver"}
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                    <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
+                    <circle cx="12" cy="12" r="3" />
+                    {show && <path d="M4 20 20 4" />}
+                  </svg>
                 </button>
               </div>
               {fieldErr.password && (
@@ -338,13 +381,20 @@ export function Login() {
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                     <path d="m5 12.5 4.5 4.5L19 7.5" />
                   </svg>
-                  Entrando
+                  {signup ? "Enviado" : "Entrando"}
                 </span>
               ) : (
-                "Entrar"
+                signup ? "Solicitar acceso" : "Entrar"
               )}
             </button>
           </form>
+
+          <p className="mt-6 text-center text-[14.5px] text-muted">
+            {signup ? "¿Ya tienes cuenta? " : "¿Tu empresa aún no está? "}
+            <Link href={signup ? "/login" : "/registro"} className="font-medium text-fg underline decoration-[var(--accent)] underline-offset-4 hover:text-[var(--accent)]">
+              {signup ? "Inicia sesión" : "Solicita acceso"}
+            </Link>
+          </p>
         </div>
       </section>
 

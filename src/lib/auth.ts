@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { ApiError, type ApiFailure, type ApiSuccess } from "./api";
-import { ensureCompany } from "./platform";
+import { accountExists, createCompany } from "./platform";
 
 /**
  * Sign-in for the company console.
@@ -86,10 +86,38 @@ export function logout() {
 export async function login(input: { email: string; password: string }, signal?: AbortSignal): Promise<Session> {
   const email = input.email.trim();
   const session = API_URL ? await remoteLogin({ ...input, email }, signal) : await localLogin({ ...input, email }, signal);
-  // Local stand-in only: a first sign-in from a new company registers it as "pending" review.
-  if (!API_URL && session.role === "company") ensureCompany(session.email, session.company);
   save(session);
   return session;
+}
+
+/**
+ * Registration ("Solicitar acceso"): creates the company admin account. The company
+ * then waits for the Musk team's approval. Signs the person in so they see their status.
+ * TODO(backend): confirm path and payload; decide if the email must be verified first.
+ */
+const REGISTER_PATH = "/api/v1/auth/register";
+
+export async function register(input: { company: string; email: string; password: string }, signal?: AbortSignal): Promise<Session> {
+  const data = { ...input, email: input.email.trim(), company: input.company.trim() };
+  const session = API_URL ? await remoteRegister(data, signal) : await localRegister(data, signal);
+  save(session);
+  return session;
+}
+
+async function remoteRegister(input: { company: string; email: string; password: string }, signal?: AbortSignal): Promise<Session> {
+  const res = await fetch(`${API_URL}${REGISTER_PATH}`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify(input),
+    signal,
+  });
+  const body = (await res.json().catch(() => null)) as ApiSuccess<{ user: { email: string }; tenant?: { name?: string } }> | ApiFailure | null;
+  if (!res.ok || !body || "error" in body) {
+    const err = body && "error" in body ? body.error : null;
+    throw new ApiError(err?.code ?? `http_${res.status}`, res.status === 409 ? "Ese correo ya tiene una cuenta. Inicia sesión." : (err?.message ?? "No pudimos enviar tu solicitud. Inténtalo de nuevo."));
+  }
+  return { email: body.data.user.email, company: body.data.tenant?.name ?? input.company, role: "company" };
 }
 
 async function remoteLogin(input: { email: string; password: string }, signal?: AbortSignal): Promise<Session> {
@@ -128,7 +156,9 @@ async function localLogin(input: { email: string; password: string }, signal?: A
       reject(new DOMException("Aborted", "AbortError"));
     });
   });
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email) || input.password.length < 8) {
+  const isTeam = /@musk\.ai$/i.test(input.email);
+  // Same message whether the account does not exist or the password is wrong (never reveal which emails exist).
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email) || input.password.length < 8 || (!isTeam && !accountExists(input.email))) {
     throw new ApiError("invalid_credentials", "Correo o contraseña incorrectos.");
   }
   const domain = input.email.split("@")[1].split(".")[0];
@@ -136,4 +166,22 @@ async function localLogin(input: { email: string; password: string }, signal?: A
   // Stand-in rule: the Musk team signs in with an @musk.ai address.
   const role: Role = /@musk\.ai$/i.test(input.email) ? "super" : "company";
   return { email: input.email, company: role === "super" ? "Musk" : company, role };
+}
+
+async function localRegister(input: { company: string; email: string; password: string }, signal?: AbortSignal): Promise<Session> {
+  await new Promise<void>((resolve, reject) => {
+    const t = setTimeout(resolve, 1100);
+    signal?.addEventListener("abort", () => {
+      clearTimeout(t);
+      reject(new DOMException("Aborted", "AbortError"));
+    });
+  });
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email) || input.company.length < 2 || input.password.length < 8) {
+    throw new ApiError("invalid_input", "Revisa los datos: la contraseña necesita al menos 8 caracteres.");
+  }
+  if (/@musk\.ai$/i.test(input.email)) throw new ApiError("reserved", "Ese correo es del equipo de Musk. Usa el correo de tu empresa.");
+  if (accountExists(input.email)) throw new ApiError("exists", "Ese correo ya tiene una cuenta. Inicia sesión.");
+  // The password is never stored (prototype): a real account keeps only a hash, in the backend.
+  createCompany(input.email, input.company);
+  return { email: input.email, company: input.company, role: "company" };
 }
