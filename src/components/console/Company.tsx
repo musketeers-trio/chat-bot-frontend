@@ -23,32 +23,60 @@ import {
   type Rules,
 } from "@/lib/platform";
 import { Character } from "../character/Character";
-import { Field, fmtDate, fmtNum, SecretBanner, StatusPill, Switch, Tabs } from "./ui";
+import { IconBrain, IconChevron, IconGrid, IconKey, IconRules } from "../icons";
+import { VBars } from "./charts";
 import { Shell } from "./Shell";
+import { Field, fmtDate, fmtNum, SecretBanner, StatusPill, Switch } from "./ui";
 
-type Section = "keys" | "ia" | "reglas";
+type Section = "resumen" | "keys" | "ia" | "reglas";
+
+const COMPANY_TOUR = [
+  { title: "Bienvenido a tu panel", body: "Aquí conectas tu app con Musk y decides cómo se comporta tu asistente. Te lo muestro en 30 segundos." },
+  { target: ['[data-tour="nav"]'], title: "Secciones", body: "Resumen, Keys, Tu IA y Reglas. Si a una sección le falta algo, verás un aviso." },
+  { target: ['[data-tour="connection"]'], title: "Estado de la conexión", body: "Tu app → Musk → tu IA. Cada punto en verde es una parte que ya funciona." },
+  { target: ['[data-tour="kpis"]'], title: "Tus números", body: "Keys activas, tu proveedor de IA y cuántas solicitudes por minuto puede hacer tu app." },
+  { target: ['[data-tour="steps"]'], title: "Siguientes pasos", body: "Lo que te falta para dejar tu asistente listo. Toca uno y te llevo." },
+  { target: ['[data-tour="tools"]'], title: "Atajos", body: "Ir al chat para probar tu asistente, cambiar el tema y cerrar sesión." },
+  { target: ['[data-tour="help"]'], title: "¿Te perdiste?", body: "Toca aquí y te repito este recorrido cuando quieras." },
+];
+
 
 export function Company() {
   const p = usePlatform();
   const session = useSession();
+  const [section, setSection] = useState<Section>("resumen");
   if (!p || !session) return null;
   const c = companyByEmail(p, session.email);
-  const links = [
-    { href: "/", label: "Probar a Musk" },
-    { href: "/personalizar", label: "Personalizar" },
-  ];
 
   if (!c) {
     return (
-      <Shell title="Consola de empresa" subtitle={session.company || "Empresa"} links={links}>
+      <Shell title="Mi panel" subtitle={session.company || "Empresa"}>
         <p className="text-muted">No encontramos tu empresa. Cierra sesión y vuelve a entrar.</p>
       </Shell>
     );
   }
 
+  const live = c.status === "approved";
+  const missingAi = live && !c.byok;
   return (
-    <Shell title={c.name} subtitle="Consola de empresa" links={c.status === "approved" ? links : []}>
-      {c.status === "approved" ? <Approved c={c} p={p} /> : <NotApproved c={c} />}
+    <Shell
+      title={section === "resumen" || !live ? c.name : { keys: "Keys y conexión", ia: "Proveedor de IA", reglas: "Reglas y límites" }[section]}
+      subtitle="Mi panel"
+      tour={live ? { id: `empresa.${session.email}`, steps: COMPANY_TOUR } : undefined}
+      active={section}
+      onNav={setSection}
+      nav={
+        live
+          ? [
+              { id: "resumen", label: "Resumen", icon: <IconGrid size={19} />, tip: "Estado de tu asistente y siguientes pasos" },
+              { id: "keys", label: "Keys", icon: <IconKey size={19} />, badge: activeKeys(keysOf(p, c.id)).length || undefined, tip: "Crea las keys con las que tu app se conecta a Musk" },
+              { id: "ia", label: "Tu IA", icon: <IconBrain size={19} />, badge: missingAi ? "!" : undefined, hot: missingAi, tip: "Conecta tu proveedor de IA (tu propia key)" },
+              { id: "reglas", label: "Reglas", icon: <IconRules size={19} />, tip: "Qué puede decir tu asistente y tus límites de uso" },
+            ]
+          : undefined
+      }
+    >
+      {live ? <Approved c={c} p={p} section={section} go={setSection} /> : <NotApproved c={c} />}
     </Shell>
   );
 }
@@ -112,8 +140,7 @@ function NotApproved({ c }: { c: CompanyT }) {
 
 /* ---------- live ---------- */
 
-function Approved({ c, p }: { c: CompanyT; p: Platform }) {
-  const [section, setSection] = useState<Section>("keys");
+function Approved({ c, p, section, go }: { c: CompanyT; p: Platform; section: Section; go: (s: Section) => void }) {
   const [secret, setSecret] = useState<{ secret: string; label: string } | null>(null);
   const hasKey = activeKeys(keysOf(p, c.id)).length > 0;
   const hasAi = !!c.byok;
@@ -130,8 +157,18 @@ function Approved({ c, p }: { c: CompanyT; p: Platform }) {
 
   const issued = keysOf(p, c.id).filter((k) => k.createdBy === "super" && !k.revokedAt);
 
+  const steps: { id: string; title: string; sub: string; tag: string; color: string; to: Section }[] = [];
+  if (!hasKey) steps.push({ id: "k", title: "Crea tu primera key", sub: "Es lo que conecta tu app con Musk", tag: "Paso 1", color: "#6366f1", to: "keys" });
+  if (!hasAi) steps.push({ id: "i", title: "Conecta tu proveedor de IA", sub: "Musk usa tu propia key, sin intermediarios", tag: hasKey ? "Paso 2" : "Pendiente", color: "#f59e0b", to: "ia" });
+  if (!hasRules) steps.push({ id: "r", title: "Define tus reglas", sub: "Qué puede y qué no puede decir tu asistente", tag: "Recomendado", color: "#10b981", to: "reglas" });
+  if (hasKey && hasAi) steps.push({ id: "t", title: "Prueba la conexión", sub: "Confirma que tu servidor llega a Musk", tag: "Listo", color: "#10b981", to: "keys" });
+  const pct = (a: number, b: number) => Math.round((a / Math.max(1, b)) * 100);
+
   return (
     <>
+      {secret && <SecretBanner secret={secret.secret} label={secret.label} onDone={() => setSecret(null)} />}
+
+      {section === "resumen" && <>
       {c.notice && (
         <section className="hero welcome glass rise" aria-label="Aviso">
           <div className="hero__orb" aria-hidden>
@@ -155,7 +192,7 @@ function Approved({ c, p }: { c: CompanyT; p: Platform }) {
         </section>
       )}
 
-      <section className="hero glass rise" aria-label="Estado de tu conexión">
+      <section className="hero glass rise" aria-label="Estado de tu conexión" data-tour="connection">
         <div className="hero__orb" aria-hidden>
           <Character state="idle" mood={live ? "happy" : "neutral"} size={132} interactive={false} />
         </div>
@@ -174,25 +211,68 @@ function Approved({ c, p }: { c: CompanyT; p: Platform }) {
           </div>
 
           {next && (
-            <button className="cbtn cbtn--primary glass-pill mt-6 !h-11" onClick={() => setSection(next.id)}>
+            <button className="cbtn cbtn--primary glass-pill mt-6 !h-11" onClick={() => go(next.id)}>
               {next.label}
             </button>
           )}
         </div>
       </section>
 
-      <Tabs
-        label="Secciones"
-        value={section}
-        onChange={setSection}
-        tabs={[
-          { id: "keys", label: "Keys y conexión", badge: activeKeys(keysOf(p, c.id)).length },
-          { id: "ia", label: "Proveedor de IA", badge: hasAi ? "Conectado" : "Falta", hot: !hasAi },
-          { id: "reglas", label: "Reglas y límites" },
-        ]}
-      />
+      <section className="ov" aria-label="Resumen">
+        <div className="tile glass c4" data-tour="kpis" data-hot={!hasKey} data-tip="Keys vigentes que conectan tu app con Musk" data-tip-pos="bottom">
+          <p className="tile__label">Keys activas</p>
+          <p className="tile__n">{fmtNum(activeKeys(keysOf(p, c.id)).length)}</p>
+          <p className="tile__hint">{hasKey ? "listas para conectar tu app" : "crea la primera para conectar tu app"}</p>
+        </div>
+        <div className="tile glass c4" data-tip="Proveedor de IA que usa tu asistente" data-tip-pos="bottom">
+          <p className="tile__label">Tu IA</p>
+          <p className="tile__n tile__n--sm">{c.byok ? PROVIDERS[c.byok.provider].label : "Sin conectar"}</p>
+          <p className="tile__hint">{c.byok ? "tu propia key, sin intermediarios" : "conecta tu proveedor"}</p>
+        </div>
+        <div className="tile glass c4" data-tip="Solicitudes por minuto que puede hacer tu app" data-tip-pos="bottom">
+          <p className="tile__label">Límite</p>
+          <p className="tile__n tile__n--sm">{fmtNum(c.limits.rpm)} / min</p>
+          <p className="tile__hint">tope de Musk: {fmtNum(c.cap.rpm)}</p>
+        </div>
 
-      {secret && <SecretBanner secret={secret.secret} label={secret.label} onDone={() => setSecret(null)} />}
+        <div className="tile glass c7" data-tour="steps">
+          <div className="tile__head">
+            <h2 className="tile__title">Siguientes pasos</h2>
+            <span className="text-xs text-subtle">{steps.length === 0 ? "" : `${steps.length}`}</span>
+          </div>
+          {steps.length === 0 ? (
+            <p className="py-6 text-sm text-muted">Todo configurado.</p>
+          ) : (
+            <div className="todo">
+              {steps.map((t) => (
+                <button key={t.id} className="todo__item" onClick={() => go(t.to)}>
+                  <span className="todo__t">
+                    <b>{t.title}</b>
+                    <small>{t.sub}</small>
+                  </span>
+                  <span className="todo__tag" style={{ ["--c" as string]: t.color }}>
+                    {t.tag}
+                  </span>
+                  <IconChevron size={16} className="todo__go" />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="tile glass c5">
+          <div className="tile__head">
+            <h2 className="tile__title">Tu límite vs. el tope</h2>
+          </div>
+          <VBars
+            items={[
+              { label: "Req/min", pct: pct(c.limits.rpm, c.cap.rpm), value: `${pct(c.limits.rpm, c.cap.rpm)}%` },
+              { label: "Tokens/mes", pct: pct(c.limits.monthlyTokens, c.cap.monthlyTokens), value: `${pct(c.limits.monthlyTokens, c.cap.monthlyTokens)}%` },
+            ]}
+          />
+        </div>
+      </section>
+      </>}
 
       {section === "keys" && <KeysTab c={c} p={p} onSecret={setSecret} />}
       {section === "ia" && <ProviderTab c={c} />}

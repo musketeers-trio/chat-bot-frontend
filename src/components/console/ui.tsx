@@ -12,9 +12,16 @@ const STATUS: Record<CompanyStatus, string> = {
   suspended: "Suspendida",
 };
 
+const TIP: Record<CompanyStatus, string> = {
+  pending: "Pidió acceso y espera aprobación",
+  approved: "Puede usar Musk con sus keys",
+  rejected: "Se le negó el acceso",
+  suspended: "Acceso pausado; se puede reactivar",
+};
+
 export function StatusPill({ status }: { status: CompanyStatus }) {
   return (
-    <span className="pill" data-s={status}>
+    <span className="pill" data-s={status} data-tip={TIP[status]} data-tip-pos="top">
       {STATUS[status]}
     </span>
   );

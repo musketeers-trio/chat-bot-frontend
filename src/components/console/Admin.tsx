@@ -15,49 +15,208 @@ import {
   suspendCompany,
   usePlatform,
   type Company,
+  type CompanyStatus,
   type Platform,
 } from "@/lib/platform";
 import { Character, type BotState } from "../character/Character";
-import { Field, fmtAgo, fmtDate, fmtNum, fmtShort, SecretBanner, StatusPill, Switch, Tabs } from "./ui";
+import { IconBuilding, IconChevron, IconGrid, IconKey, IconPulse } from "../icons";
+import { Donut, DotWeek, VBars } from "./charts";
+import { useSession } from "@/lib/auth";
 import { Shell } from "./Shell";
+import { Field, fmtAgo, fmtDate, fmtNum, fmtShort, SecretBanner, StatusPill, Switch } from "./ui";
 
-type Section = "empresas" | "keys" | "actividad";
+type Section = "resumen" | "empresas" | "keys" | "actividad";
+type Filter = "todas" | CompanyStatus;
 type Secret = { secret: string; label: string };
+
+const ADMIN_TOUR = [
+  { title: "Bienvenido a Administración", body: "Te muestro en 30 segundos cómo funciona el panel. Puedes saltarlo cuando quieras." },
+  { target: ['[data-tour="nav"]'], title: "Secciones", body: "Resumen, Empresas, Keys y Actividad. El número te avisa cuando algo espera por ti." },
+  { target: ['[data-tour="copilot"]'], title: "Musk, tu copiloto", body: "Escríbele con tus palabras: “¿qué hay pendiente?” o “aprueba a Nubex”. Antes de actuar te pide confirmación." },
+  { target: ['[data-tour="kpis"]'], title: "Los números clave", body: "Empresas por aprobar, activas y keys vigentes. El punto naranja significa que algo te espera." },
+  { target: ['[data-tour="todo"]'], title: "Por hacer", body: "Tus pendientes en orden. Toca uno y te llevo directo a resolverlo." },
+  { target: ['[data-tour="tools"]'], title: "Atajos", body: "Ir al chat, cambiar entre tema claro y oscuro, y cerrar sesión." },
+  { target: ['[data-tour="help"]'], title: "¿Te perdiste?", body: "Toca aquí y te repito este recorrido cuando quieras." },
+];
+
 
 const FREE_MAIL = /^(gmail|hotmail|outlook|yahoo|icloud|live|proton|protonmail)\./i;
 const hue = (s: string) => `${(Array.from(s).reduce((a, c) => a + c.charCodeAt(0), 0) * 37) % 360}deg`;
 
 export function Admin() {
   const p = usePlatform();
-  const [section, setSection] = useState<Section>("empresas");
+  const session = useSession();
+  const [section, setSection] = useState<Section>("resumen");
+  const [filter, setFilter] = useState<Filter>("todas");
   // The secret of a key we just issued is shown once, wherever it was issued from.
   const [secret, setSecret] = useState<Secret | null>(null);
 
   if (!p) return null;
   const pending = p.companies.filter((c) => c.status === "pending");
+  const go = (s: Section, f: Filter = "todas") => {
+    setFilter(f);
+    setSection(s);
+  };
 
   return (
-    <Shell title="Plataforma" subtitle="Super admin" links={[{ href: "/", label: "Chat" }]}>
-      <Copilot p={p} pending={pending.length} onSecret={setSecret} />
-
+    <Shell
+      title={{ resumen: "Plataforma", empresas: "Empresas", keys: "Keys", actividad: "Actividad" }[section]}
+      subtitle="Administración"
+      tour={session ? { id: `admin.${session.email}`, steps: ADMIN_TOUR } : undefined}
+      active={section}
+      onNav={(id) => go(id)}
+      nav={[
+        { id: "resumen", label: "Resumen", icon: <IconGrid size={19} />, tip: "Lo que necesita tu atención y cómo va la plataforma" },
+        { id: "empresas", label: "Empresas", icon: <IconBuilding size={19} />, badge: pending.length || undefined, hot: pending.length > 0, tip: "Aprueba, suspende y revisa cada empresa" },
+        { id: "keys", label: "Keys", icon: <IconKey size={19} />, tip: "Emite y revoca las keys que conectan apps con Musk" },
+        { id: "actividad", label: "Actividad", icon: <IconPulse size={19} />, tip: "Historial de todo lo que pasó en la plataforma" },
+      ]}
+    >
       {secret && <SecretBanner secret={secret.secret} label={secret.label} onDone={() => setSecret(null)} />}
 
-      <Queue list={pending} onSecret={setSecret} />
-
-      <Tabs
-        label="Secciones"
-        value={section}
-        onChange={setSection}
-        tabs={[
-          { id: "empresas", label: "Empresas", badge: pending.length > 0 ? `${pending.length} por aprobar` : p.companies.length, hot: pending.length > 0 },
-          { id: "keys", label: "Keys", badge: activeKeys(p.keys).length },
-          { id: "actividad", label: "Actividad", badge: p.log.length > 99 ? "99+" : p.log.length },
-        ]}
-      />
-      {section === "empresas" && <Companies p={p} onSecret={setSecret} />}
+      {section === "resumen" && (
+        <>
+          <Copilot p={p} pending={pending.length} onSecret={setSecret} />
+          <Overview p={p} pending={pending.length} go={go} />
+        </>
+      )}
+      {section === "empresas" && (
+        <>
+          <FilterChips p={p} value={filter} onChange={setFilter} />
+          <Companies p={p} filter={filter} onSecret={setSecret} />
+        </>
+      )}
       {section === "keys" && <Keys p={p} onSecret={setSecret} />}
       {section === "actividad" && <Activity p={p} />}
     </Shell>
+  );
+}
+
+/* ---------- Overview: what needs you, and how the platform looks ---------- */
+
+const STATUS_COLOR: Record<CompanyStatus, string> = { approved: "#10b981", pending: "#f59e0b", rejected: "var(--danger)", suspended: "#94a3b8" };
+const STATUS_NAME: Record<CompanyStatus, string> = { approved: "Activas", pending: "En revisión", rejected: "Rechazadas", suspended: "Suspendidas" };
+
+type Todo = { id: string; title: string; sub: string; tag: string; color: string; to: Section; filter: Filter; hint: string };
+
+function todosOf(p: Platform): Todo[] {
+  const out: Todo[] = [];
+  for (const c of p.companies) {
+    if (c.status === "pending") out.push({ id: `p-${c.id}`, title: `Revisar a ${c.name}`, sub: `Pidió acceso ${fmtAgo(c.createdAt)}`, tag: "Nueva", color: "#f59e0b", to: "empresas", filter: "pending", hint: "Abre la lista de empresas en revisión" });
+  }
+  for (const c of p.companies) {
+    if (c.status !== "approved") continue;
+    if (activeKeys(keysOf(p, c.id)).length === 0) out.push({ id: `k-${c.id}`, title: `${c.name} no tiene key`, sub: "No puede conectar su app todavía", tag: "Sin key", color: "#6366f1", to: "keys", filter: "todas", hint: "Ve a Keys para emitirle una" });
+    else if (!c.byok) out.push({ id: `i-${c.id}`, title: `${c.name} no conectó su IA`, sub: "Aún sin proveedor de IA propio", tag: "Sin IA", color: "#94a3b8", to: "empresas", filter: "approved", hint: "Ve a la empresa; ella debe conectar su proveedor" });
+  }
+  return out.slice(0, 6);
+}
+
+function Overview({ p, pending, go }: { p: Platform; pending: number; go: (s: Section, f?: Filter) => void }) {
+  const count = (s: CompanyStatus) => p.companies.filter((c) => c.status === s).length;
+  const segs = (Object.keys(STATUS_NAME) as CompanyStatus[]).map((s) => ({ label: STATUS_NAME[s], value: count(s), color: STATUS_COLOR[s] }));
+  const approved = p.companies.filter((c) => c.status === "approved");
+  const bars = approved.slice(0, 6).map((c) => ({ label: c.name, pct: Math.round((c.limits.rpm / c.cap.rpm) * 100), value: `${Math.round((c.limits.rpm / c.cap.rpm) * 100)}%`, tip: `${c.name} eligió ${fmtNum(c.limits.rpm)} de ${fmtNum(c.cap.rpm)} req/min` }));
+  const todos = todosOf(p);
+
+  // events per day, last 7 days (real log)
+  const DAY = 86_400_000;
+  const startOfToday = new Date().setHours(0, 0, 0, 0);
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const from = startOfToday - (6 - i) * DAY;
+    const label = new Intl.DateTimeFormat("es", { weekday: "short" }).format(from).replace(".", "").slice(0, 2);
+    return { label: label.charAt(0).toUpperCase() + label.slice(1), n: p.log.filter((l) => l.at >= from && l.at < from + DAY).length };
+  });
+
+  return (
+    <section className="ov" aria-label="Resumen de la plataforma">
+      <div className="tile glass c4" data-tour="kpis" data-hot={pending > 0} data-tip="Empresas que pidieron acceso y esperan tu aprobación" data-tip-pos="bottom">
+        <p className="tile__label">Por aprobar</p>
+        <p className="tile__n">{fmtNum(pending)}</p>
+        <p className="tile__hint">{pending === 0 ? "Todo al día" : pending === 1 ? "empresa espera tu visto bueno" : "empresas esperan tu visto bueno"}</p>
+      </div>
+      <div className="tile glass c4" data-tip="Empresas aprobadas que ya pueden usar Musk" data-tip-pos="bottom">
+        <p className="tile__label">Empresas activas</p>
+        <p className="tile__n">{fmtNum(count("approved"))}</p>
+        <p className="tile__hint">de {p.companies.length} registradas</p>
+      </div>
+      <div className="tile glass c4" data-tip="Keys vigentes (no revocadas) entre todas las empresas" data-tip-pos="bottom">
+        <p className="tile__label">Keys activas</p>
+        <p className="tile__n">{fmtNum(p.keys.filter((k) => !k.revokedAt).length)}</p>
+        <p className="tile__hint">conectan apps con Musk</p>
+      </div>
+
+      <div className="tile glass c7" data-tour="todo">
+        <div className="tile__head">
+          <h2 className="tile__title">Por hacer</h2>
+          <span className="text-xs text-subtle">{todos.length === 0 ? "" : `${todos.length} pendientes`}</span>
+        </div>
+        {todos.length === 0 ? (
+          <p className="py-6 text-sm text-muted">Todo al día. Nada requiere tu atención.</p>
+        ) : (
+          <div className="todo">
+            {todos.map((t) => (
+              <button key={t.id} className="todo__item" onClick={() => go(t.to, t.filter)} data-tip={t.hint} data-tip-pos="top">
+                <span className="todo__t">
+                  <b>{t.title}</b>
+                  <small>{t.sub}</small>
+                </span>
+                <span className="todo__tag" style={{ ["--c" as string]: t.color }}>
+                  {t.tag}
+                </span>
+                <IconChevron size={16} className="todo__go" />
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="tile glass c5">
+        <div className="tile__head">
+          <h2 className="tile__title">Empresas</h2>
+          <span className="text-xs text-subtle">por estado</span>
+        </div>
+        <Donut segments={segs} centerN={p.companies.length} centerLabel="registradas" />
+      </div>
+
+      <div className="tile glass c7">
+        <div className="tile__head">
+          <h2 className="tile__title">Límite vs. tope</h2>
+          <span className="text-xs text-subtle" data-tip="Qué parte del tope de Musk eligió cada empresa para sus req/min" data-tip-pos="top" data-tip-align="end">
+            por empresa activa
+          </span>
+        </div>
+        {bars.length === 0 ? <p className="py-6 text-sm text-muted">Aún no hay empresas activas.</p> : <VBars items={bars} />}
+      </div>
+
+      <div className="tile glass c5">
+        <div className="tile__head">
+          <h2 className="tile__title">Actividad</h2>
+          <span className="text-xs text-subtle">últimos 7 días</span>
+        </div>
+        <DotWeek days={days} />
+      </div>
+    </section>
+  );
+}
+
+function FilterChips({ p, value, onChange }: { p: Platform; value: Filter; onChange: (f: Filter) => void }) {
+  const opts: { id: Filter; label: string }[] = [
+    { id: "todas", label: "Todas" },
+    { id: "pending", label: "En revisión" },
+    { id: "approved", label: "Activas" },
+    { id: "rejected", label: "Rechazadas" },
+    { id: "suspended", label: "Suspendidas" },
+  ];
+  const n = (f: Filter) => (f === "todas" ? p.companies.length : p.companies.filter((c) => c.status === f).length);
+  return (
+    <div className="chips" role="group" aria-label="Filtrar empresas">
+      {opts.map((o) => (
+        <button key={o.id} className="chip2" data-on={value === o.id} aria-pressed={value === o.id} onClick={() => onChange(o.id)}>
+          {o.label} <b>{n(o.id)}</b>
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -113,7 +272,7 @@ function Copilot({ p, pending, onSecret }: { p: Platform; pending: number; onSec
     pending > 0 ? `Tienes ${pending} ${pending === 1 ? "empresa esperando" : "empresas esperando"} tu visto bueno.` : "Todo al día. No hay nadie esperando.";
 
   return (
-    <section className="hero glass rise" aria-label="Musk, tu copiloto">
+    <section className="hero glass rise" aria-label="Musk, tu copiloto" data-tour="copilot">
       <div className="hero__orb" aria-hidden>
         <Character state={state} mood={pending === 0 && msgs.length === 0 ? "happy" : mood} size={132} interactive={false} />
       </div>
@@ -184,56 +343,37 @@ function Copilot({ p, pending, onSecret }: { p: Platform; pending: number; onSec
   );
 }
 
-/* ---------- review queue: one big card per company ---------- */
+/* ---------- review a pending company: signals, then approve or reject ---------- */
 
-function Queue({ list, onSecret }: { list: Company[]; onSecret: (s: Secret) => void }) {
-  if (list.length === 0) return null;
-  return (
-    <section aria-label="Por revisar" className="grid gap-3">
-      <h2 className="text-lg font-semibold">Por revisar</h2>
-      <div className="queue">
-        {list.map((c) => (
-          <QueueCard key={c.id} c={c} onSecret={onSecret} />
-        ))}
-      </div>
-    </section>
-  );
-}
-
-function QueueCard({ c, onSecret }: { c: Company; onSecret: (s: Secret) => void }) {
-  const [mode, setMode] = useState<"idle" | "reject" | "approve">("idle");
+function ReviewPanel({ c, onSecret, onCancel }: { c: Company; onSecret: (s: Secret) => void; onCancel: () => void }) {
+  const [mode, setMode] = useState<"approve" | "reject">("approve");
   const [reason, setReason] = useState("");
   const corporate = !FREE_MAIL.test(c.adminEmail.split("@")[1] ?? "");
   const nameMatches = c.domain.toLowerCase().includes(c.name.toLowerCase().replace(/\s+/g, ""));
 
   return (
-    <article className="qcard glass rise">
-      <div className="relative flex items-center gap-4">
-        <span className="blob" style={{ ["--h" as string]: hue(c.name) }}>
-          {c.name.charAt(0).toUpperCase()}
-        </span>
-        <div className="min-w-0">
-          <h3 className="truncate text-xl font-semibold tracking-tight">{c.name}</h3>
-          <p className="truncate text-sm text-muted">{c.adminEmail}</p>
-        </div>
-      </div>
-      <div className="relative grid gap-2">
-        <p className="check" data-ok={corporate}>
-          <i /> {corporate ? "Correo de empresa" : "Correo personal, no corporativo"}
+    <div className="rise grid gap-3">
+      <div className="flex flex-wrap gap-x-5 gap-y-2 px-1 text-sm">
+        <span className="text-muted">{c.adminEmail}</span>
+        <p className="check" data-ok={corporate} data-tip={corporate ? "El correo es de un dominio propio" : "Gmail, Outlook u otro correo gratuito: verifica que sea una empresa real"} data-tip-pos="top">
+          <i /> {corporate ? "Correo de empresa" : "Correo personal"}
         </p>
-        <p className="check" data-ok={nameMatches}>
-          <i /> {nameMatches ? "El dominio coincide con el nombre" : "El dominio no coincide con el nombre"}
+        <p className="check" data-ok={nameMatches} data-tip="Comparamos el nombre que escribió con el dominio de su correo" data-tip-pos="top">
+          <i /> {nameMatches ? "Dominio coincide con el nombre" : "Dominio no coincide con el nombre"}
         </p>
         <p className="check" data-ok>
           <i /> Pidió acceso {fmtAgo(c.createdAt)}
         </p>
       </div>
       {mode === "approve" ? (
-        <div className="relative">
-          <ApproveSheet c={c} onSecret={onSecret} onCancel={() => setMode("idle")} />
-        </div>
-      ) : mode === "reject" ? (
-        <div className="relative grid gap-2">
+        <>
+          <ApproveSheet c={c} onSecret={onSecret} onCancel={onCancel} />
+          <button className="cbtn cbtn--danger justify-self-start" onClick={() => setMode("reject")} data-tip="Le niegas el acceso; te pedimos un motivo" data-tip-pos="top">
+            Rechazar en su lugar
+          </button>
+        </>
+      ) : (
+        <div className="rise grid gap-2 rounded-2xl border border-line bg-[var(--glass-solid)] p-4">
           <Field label="Motivo del rechazo" hint="La empresa verá este mensaje.">
             {({ id, describedBy }) => (
               <textarea id={id} aria-describedby={describedBy} autoFocus rows={2} className="input !py-2.5 !text-[15px]" value={reason} onChange={(e) => setReason(e.target.value)} />
@@ -243,26 +383,15 @@ function QueueCard({ c, onSecret }: { c: Company; onSecret: (s: Secret) => void 
             <button className="cbtn cbtn--danger" disabled={!reason.trim()} onClick={() => rejectCompany(c.id, reason)}>
               Confirmar rechazo
             </button>
-            <button className="cbtn" onClick={() => setMode("idle")}>
-              Cancelar
+            <button className="cbtn" onClick={() => setMode("approve")}>
+              Volver
             </button>
           </div>
         </div>
-      ) : (
-        <div className="relative mt-auto flex gap-2">
-          <button className="cbtn cbtn--primary glass-pill flex-1 !h-11" onClick={() => setMode("approve")}>
-            Revisar y aprobar
-          </button>
-          <button className="cbtn cbtn--danger !h-11" onClick={() => setMode("reject")}>
-            Rechazar
-          </button>
-        </div>
       )}
-    </article>
+    </div>
   );
 }
-
-/* ---------- approval: set the ceiling and, if you want, issue the first key ---------- */
 
 function ApproveSheet({ c, onSecret, onCancel }: { c: Company; onSecret: (s: Secret) => void; onCancel: () => void }) {
   const [rpm, setRpm] = useState(String(c.cap.rpm));
@@ -313,117 +442,131 @@ function ApproveSheet({ c, onSecret, onCancel }: { c: Company; onSecret: (s: Sec
 
 /* ---------- companies as cards ---------- */
 
-function Companies({ p, onSecret }: { p: Platform; onSecret: (s: Secret) => void }) {
+function Companies({ p, filter, onSecret }: { p: Platform; filter: Filter; onSecret: (s: Secret) => void }) {
   const [open, setOpen] = useState<string | null>(null);
-  const [asking, setAsking] = useState<{ id: string; kind: "suspend" | "approve" } | null>(null);
+  const [asking, setAsking] = useState<{ id: string; kind: "suspend" | "approve"; from: CompanyStatus } | null>(null);
   const [reason, setReason] = useState("");
-  const list = [...p.companies].sort((a, b) => b.createdAt - a.createdAt);
+  const list = [...p.companies].filter((c) => filter === "todas" || c.status === filter).sort((a, b) => b.createdAt - a.createdAt);
   // a sheet belongs to the company state it was opened in: close it once that state changed
   const askedCompany = asking && p.companies.find((c) => c.id === asking.id);
-  if (asking && askedCompany && ((asking.kind === "approve" && askedCompany.status === "approved") || (asking.kind === "suspend" && askedCompany.status === "suspended"))) setAsking(null);
+  if (asking && askedCompany && askedCompany.status !== asking.from) setAsking(null);
 
   return (
     <section aria-label="Empresas" className="grid gap-4">
-      <div className="cgrid">
+      <div className="ctable" role="table" aria-label="Empresas">
+        <div className="ctable__head" role="row">
+          <span role="columnheader">Empresa</span>
+          <span role="columnheader">Estado</span>
+          <span role="columnheader" data-tip="Keys activas de la empresa" data-tip-pos="top">
+            Keys
+          </span>
+          <span role="columnheader" data-tip="Proveedor de IA que conectó la empresa" data-tip-pos="top">
+            IA
+          </span>
+          <span role="columnheader" data-tip="Límite elegido por la empresa frente al tope que fijas tú" data-tip-pos="top">
+            Límite / tope
+          </span>
+          <span role="columnheader">Desde</span>
+          <span role="columnheader" className="sr-only">
+            Acciones
+          </span>
+        </div>
+        {list.length === 0 && <p className="ctable__empty">No hay empresas en este estado.</p>}
         {list.map((c) => {
           const ks = activeKeys(keysOf(p, c.id)).length;
           const used = Math.min(100, Math.round((c.limits.rpm / c.cap.rpm) * 100));
           const expanded = open === c.id;
+          const action =
+            c.status === "pending"
+              ? { label: "Revisar", tip: "Revisa los datos y aprueba la empresa", primary: true, run: () => setAsking({ id: c.id, kind: "approve", from: c.status }) }
+              : c.status === "approved"
+                ? { label: "Suspender", tip: "Bloquea el acceso de la empresa (te pedimos un motivo)", primary: false, run: () => setAsking({ id: c.id, kind: "suspend", from: c.status }) }
+                : c.status === "rejected"
+                  ? { label: "Aprobar", tip: "Aprueba aunque antes se rechazó", primary: false, run: () => setAsking({ id: c.id, kind: "approve", from: c.status }) }
+                  : { label: "Reactivar", tip: "Devuelve el acceso a la empresa", primary: false, run: () => reactivateCompany(c.id) };
           return (
-            <div key={c.id} className={`ccard glass ${expanded ? "col-span-full" : ""}`}>
-              <div className="flex items-start justify-between gap-3">
-                <button className="flex min-w-0 items-center gap-3 text-left" onClick={() => setOpen(expanded ? null : c.id)} aria-expanded={expanded} aria-controls={`co-${c.id}`}>
-                  <span className="blob !size-11 !text-base" style={{ ["--h" as string]: hue(c.name) }}>
+            <div key={c.id} className="crow-wrap" data-open={expanded} role="rowgroup">
+              <div className="crow" role="row">
+                <button className="crow__who" onClick={() => setOpen(expanded ? null : c.id)} aria-expanded={expanded} aria-controls={`co-${c.id}`} data-tip="Ver detalle de la empresa" data-tip-pos="top">
+                  <span className="blob" style={{ ["--h" as string]: hue(c.name) }}>
                     {c.name.charAt(0).toUpperCase()}
                   </span>
                   <span className="min-w-0">
-                    <span className="block truncate text-[17px] font-semibold">{c.name}</span>
-                    <span className="block truncate text-sm text-muted">{c.domain}</span>
+                    <span className="block truncate text-[15px] font-semibold">{c.name}</span>
+                    <span className="block truncate text-[13px] text-muted">{c.domain}</span>
                   </span>
                 </button>
-                <StatusPill status={c.status} />
+                <span className="crow__status" role="cell">
+                  <StatusPill status={c.status} />
+                </span>
+                <span className="crow__num" role="cell" data-label="Keys">
+                  {ks}
+                </span>
+                <span className="crow__ia" role="cell" data-label="IA">
+                  {c.byok ? PROVIDERS[c.byok.provider].label : "—"}
+                </span>
+                <span className="crow__limit" role="cell" data-tip={`Eligió ${fmtNum(c.limits.rpm)} de ${fmtNum(c.cap.rpm)} req/min`} data-tip-pos="top">
+                  <span className="meter" role="img" aria-label={`Usa ${used}% de su tope`}>
+                    <i style={{ width: `${used}%` }} />
+                  </span>
+                  <b>{used}%</b>
+                </span>
+                <span className="crow__date" role="cell" data-label="Desde">
+                  {fmtShort(c.createdAt)}
+                </span>
+                <span className="crow__act" role="cell">
+                  <button className={`cbtn ${action.primary ? "cbtn--primary glass-pill" : ""} !h-9 !px-4 !text-sm`} onClick={action.run} data-tip={action.tip} data-tip-pos="top" data-tip-align="end">
+                    {action.label}
+                  </button>
+                  <button className="crow__more" onClick={() => setOpen(expanded ? null : c.id)} aria-label={expanded ? "Cerrar detalle" : "Ver detalle"} data-tip={expanded ? "Cerrar detalle" : "Ver detalle"} data-tip-pos="top" data-tip-align="end">
+                    <IconChevron size={18} />
+                  </button>
+                </span>
               </div>
 
-              <dl className="grid grid-cols-3 gap-2 text-sm">
-                <div>
-                  <dt className="text-subtle">Keys</dt>
-                  <dd className="font-medium">{ks}</dd>
+              {asking?.id === c.id && asking.kind === "approve" && (
+                <div className="crow__panel">
+                  {c.status === "pending" ? (
+                    <ReviewPanel c={c} onSecret={onSecret} onCancel={() => setAsking(null)} />
+                  ) : (
+                    <ApproveSheet c={c} onSecret={onSecret} onCancel={() => setAsking(null)} />
+                  )}
                 </div>
-                <div>
-                  <dt className="text-subtle">IA</dt>
-                  <dd className="truncate font-medium">{c.byok ? PROVIDERS[c.byok.provider].label : "—"}</dd>
-                </div>
-                <div>
-                  <dt className="text-subtle">Desde</dt>
-                  <dd className="font-medium whitespace-nowrap">{fmtShort(c.createdAt)}</dd>
-                </div>
-              </dl>
-
-              <div>
-                <div className="mb-1.5 flex justify-between text-xs text-subtle">
-                  <span>Límite elegido vs. tope</span>
-                  <span>{used}%</span>
-                </div>
-                <div className="meter" role="img" aria-label={`Usa ${used}% de su tope`}>
-                  <i style={{ width: `${used}%` }} />
-                </div>
-              </div>
-
-              <div className="flex flex-wrap gap-2">
-                {c.status === "pending" && (
-                  <button className="cbtn cbtn--primary glass-pill" onClick={() => setAsking({ id: c.id, kind: "approve" })}>
-                    Revisar y aprobar
-                  </button>
-                )}
-                {c.status === "approved" && (
-                  <button className="cbtn" onClick={() => setAsking({ id: c.id, kind: "suspend" })}>
-                    Suspender
-                  </button>
-                )}
-                {c.status === "rejected" && (
-                  <button className="cbtn" onClick={() => setAsking({ id: c.id, kind: "approve" })}>
-                    Aprobar de todos modos
-                  </button>
-                )}
-                {c.status === "suspended" && (
-                  <button className="cbtn" onClick={() => reactivateCompany(c.id)}>
-                    Reactivar
-                  </button>
-                )}
-                <button className="cbtn" onClick={() => setOpen(expanded ? null : c.id)}>
-                  {expanded ? "Cerrar" : "Ver detalle"}
-                </button>
-              </div>
-
-              {asking?.id === c.id && asking.kind === "approve" && <ApproveSheet c={c} onSecret={onSecret} onCancel={() => setAsking(null)} />}
+              )}
 
               {asking?.id === c.id && asking.kind === "suspend" && (
-                <div className="rise grid gap-2 rounded-2xl border border-line bg-[var(--glass-solid)] p-4">
-                  <Field label="Motivo de la suspensión" hint="La empresa verá este mensaje.">
-                    {({ id, describedBy }) => (
-                      <textarea id={id} aria-describedby={describedBy} autoFocus rows={2} className="input !py-2.5 !text-[15px]" value={reason} onChange={(e) => setReason(e.target.value)} />
-                    )}
-                  </Field>
-                  <div className="flex gap-2">
-                    <button
-                      className="cbtn cbtn--danger"
-                      disabled={!reason.trim()}
-                      onClick={() => {
-                        suspendCompany(c.id, reason);
-                        setAsking(null);
-                        setReason("");
-                      }}
-                    >
-                      Confirmar suspensión
-                    </button>
-                    <button className="cbtn" onClick={() => setAsking(null)}>
-                      Cancelar
-                    </button>
+                <div className="crow__panel">
+                  <div className="rise grid gap-2 rounded-2xl border border-line bg-[var(--glass-solid)] p-4">
+                    <Field label="Motivo de la suspensión" hint="La empresa verá este mensaje.">
+                      {({ id, describedBy }) => (
+                        <textarea id={id} aria-describedby={describedBy} autoFocus rows={2} className="input !py-2.5 !text-[15px]" value={reason} onChange={(e) => setReason(e.target.value)} />
+                      )}
+                    </Field>
+                    <div className="flex gap-2">
+                      <button
+                        className="cbtn cbtn--danger"
+                        disabled={!reason.trim()}
+                        onClick={() => {
+                          suspendCompany(c.id, reason);
+                          setAsking(null);
+                          setReason("");
+                        }}
+                      >
+                        Confirmar suspensión
+                      </button>
+                      <button className="cbtn" onClick={() => setAsking(null)}>
+                        Cancelar
+                      </button>
+                    </div>
                   </div>
                 </div>
               )}
 
-              {expanded && <CompanyDetail id={`co-${c.id}`} c={c} p={p} onSecret={onSecret} />}
+              {expanded && (
+                <div className="crow__panel">
+                  <CompanyDetail id={`co-${c.id}`} c={c} p={p} onSecret={onSecret} />
+                </div>
+              )}
             </div>
           );
         })}

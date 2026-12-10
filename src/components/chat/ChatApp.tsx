@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { speak, warmUpClips, warmUpVoice, type SpeakHandle } from "@/lib/speech";
 import { helloLine, POKE } from "@/lib/personality";
 import { getSettings, useApplyLook, useSettings } from "@/lib/settings";
@@ -11,12 +11,14 @@ import { LightBars } from "../LightBars";
 import { useChat } from "@/lib/use-chat";
 import { Character } from "../character/Character";
 import { ThemeToggle } from "../ThemeToggle";
-import { IconBulb, IconList, IconMail, IconMenu, IconPlus, IconSliders, IconSparkle, IconVolume, IconVolumeOff } from "../icons";
+import { homeFor, logout, useSession } from "@/lib/auth";
+import { IconBulb, IconGrid, IconList, IconLogout, IconMail, IconMenu, IconPlus, IconShield, IconSliders, IconSparkle, IconVolume, IconVolumeOff } from "../icons";
 import { usePref } from "@/lib/prefs";
 import { Composer } from "./Composer";
 import { Messages } from "./Messages";
 import { Sidebar } from "./Sidebar";
 import { VoiceMode } from "../voice/VoiceMode";
+import { Tour, type TourStep } from "../Tour";
 
 const STARTER_ICONS = [IconSparkle, IconBulb, IconMail, IconList];
 
@@ -27,12 +29,33 @@ function greeting() {
   return h < 12 ? "Buenos días" : h < 19 ? "Buenas tardes" : "Buenas noches";
 }
 
+function chatTour(name: string, superAdmin: boolean): TourStep[] {
+  return [
+    { title: `Hola, soy ${name}`, body: "Te muestro en 20 segundos cómo hablar conmigo. Puedes saltarlo cuando quieras." },
+    { target: ['[data-tour="composer"] form'], title: "Escríbeme", body: "Pregunta lo que quieras y envíalo con la flecha. Guardo cada conversación." },
+    { target: ['[data-tour="voice"]'], title: "O háblame", body: "Toca Voz y conversamos en voz alta, como en una llamada." },
+    { target: ['[data-tour="starters"]'], title: "Ideas para empezar", body: "¿No sabes qué preguntar? Toca una de estas." },
+    { target: ['aside[data-tour="history"]', 'button[data-tour="history"]'], title: "Tus conversaciones", body: "Aquí quedan todas, para que las retomes cuando quieras." },
+    { target: ['[data-tour="sound"]'], title: "Mi voz", body: "Activa o silencia la voz con la que leo mis respuestas." },
+    { target: ['[data-tour="personalize"]'], title: "Personalízame", body: "Cambia mi nombre, mi voz y mi forma de hablar." },
+    {
+      target: ['[data-tour="panel"]'],
+      title: superAdmin ? "Administración" : "Tu panel",
+      body: superAdmin ? "Aprueba empresas, emite keys y revisa la actividad de la plataforma." : "Crea tus keys, conecta tu IA y define las reglas de tu asistente.",
+    },
+    { target: ['[data-tour="help"]', 'button[data-tour="history"]'], title: "¿Te perdiste?", body: "En el menú de conversaciones puedes repetir este recorrido cuando quieras." },
+  ];
+}
+
 export function ChatApp() {
+  const session = useSession();
+  const isSuper = session?.role === "super";
   const chat = useChat();
   const [menuOpen, setMenuOpen] = useState(false);
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [sound, toggleSoundPref] = usePref("cb.sound", true);
   const [settings] = useSettings();
+  const tourSteps = useMemo(() => chatTour(settings.name, isSuper), [settings.name, isSuper]);
   const [greet, setGreet] = useState(false);
 
   // Brand color, character colors and header style, everywhere
@@ -136,6 +159,7 @@ export function ChatApp() {
               onClick={() => setMenuOpen(true)}
               className="glass glass-hover grid size-10 place-items-center rounded-full text-muted hover:text-fg lg:hidden"
               aria-label="Abrir historial"
+              data-tour="history"
             >
               <IconMenu />
             </button>
@@ -162,7 +186,7 @@ export function ChatApp() {
             {wakeActive && (
               <span
                 className="glass hidden items-center gap-2 rounded-full px-3 py-2 text-xs text-muted md:flex"
-                title="Solo escucha para oír su nombre"
+                data-tip="Solo escucha para oír su nombre" data-tip-pos="bottom"
               >
                 <span className="wake-dot" /> Di “Hola {settings.name}”
               </span>
@@ -180,19 +204,42 @@ export function ChatApp() {
               className="glass glass-hover grid size-10 place-items-center rounded-full text-muted hover:text-fg"
               aria-label={sound ? `Silenciar la voz de ${settings.name}` : `Activar la voz de ${settings.name}`}
               aria-pressed={sound}
-              title={sound ? "Voz activada" : "Voz silenciada"}
+              data-tour="sound"
+              data-tip={sound ? "Voz activada: Musk lee sus respuestas" : "Voz silenciada"} data-tip-pos="bottom"
             >
               {sound ? <IconVolume /> : <IconVolumeOff />}
             </button>
             <Link
               href="/personalizar"
+              data-tour="personalize"
               className="glass glass-hover grid size-10 place-items-center rounded-full text-muted hover:text-fg"
               aria-label={`Personalizar a ${settings.name}`}
-              title="Personalizar"
+              data-tip="Personaliza nombre, voz y estilo" data-tip-pos="bottom"
             >
               <IconSliders />
             </Link>
             <ThemeToggle />
+            {session && (
+              <>
+                <Link
+                  href={homeFor(session.role)}
+                  data-tour="panel"
+                  className="glass glass-hover grid size-10 place-items-center rounded-full text-muted hover:text-fg"
+                  aria-label={session.role === "super" ? "Ir a Administración" : "Ir a mi panel"}
+                  data-tip={session.role === "super" ? "Administración: empresas, keys y actividad" : "Mi panel: keys, IA y reglas"} data-tip-pos="bottom" data-tip-align="end"
+                >
+                  {session.role === "super" ? <IconShield /> : <IconGrid />}
+                </Link>
+                <button
+                  onClick={logout}
+                  className="glass glass-hover grid size-10 place-items-center rounded-full text-muted hover:text-fg"
+                  aria-label="Cerrar sesión"
+                  data-tip="Cerrar sesión" data-tip-pos="bottom" data-tip-align="end"
+                >
+                  <IconLogout />
+                </button>
+              </>
+            )}
           </div>
         </header>
 
@@ -230,7 +277,7 @@ export function ChatApp() {
                 {settings.subtitle}
               </p>
 
-              <div className="mt-7 grid w-full grid-cols-2 gap-2.5 sm:grid-cols-4">
+              <div className="mt-7 grid w-full grid-cols-2 gap-2.5 sm:grid-cols-4" data-tour="starters">
                 {settings.starters.filter(Boolean).map((q, i) => {
                   const Icon = STARTER_ICONS[i % STARTER_ICONS.length];
                   return (
@@ -261,7 +308,7 @@ export function ChatApp() {
         </div>
 
         <LightBars mood={chat.botState} />
-        <div style={{ animationDelay: "1.1s" }} className="rise relative z-10 mx-auto w-full max-w-3xl px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 sm:pb-5">
+        <div data-tour="composer" style={{ animationDelay: "1.1s" }} className="rise relative z-10 mx-auto w-full max-w-3xl px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 sm:pb-5">
           <Composer
             busy={chat.busy}
             onSend={sendText}
@@ -272,6 +319,14 @@ export function ChatApp() {
         </div>
       </main>
 
+      {session && (
+        <Tour
+          id={`chat.${session.email}`}
+          delay={1800}
+          steps={tourSteps}
+        />
+      )}
+      
       {voiceOpen && (
         <VoiceMode
           send={(t) => chat.send(t, { via: "voice", speakAloud: false })}
