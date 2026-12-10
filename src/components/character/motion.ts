@@ -8,7 +8,13 @@ import { voiceLevel } from "@/lib/voice-level";
  * the smoothed voice level. One rAF loop writes CSS variables straight to the
  * DOM, so the animation never triggers React renders.
  */
-export function useBotMotion(ref: RefObject<HTMLElement | null>, interactive: boolean, size: number) {
+export function useBotMotion(
+  ref: RefObject<HTMLElement | null>,
+  interactive: boolean,
+  size: number,
+  /** Optional fixed gaze (-1..1 on each axis), e.g. looking at the field being filled in. */
+  gaze?: RefObject<[number, number] | null>,
+) {
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -32,8 +38,19 @@ export function useBotMotion(ref: RefObject<HTMLElement | null>, interactive: bo
     };
     if (interactive) window.addEventListener("pointermove", onMove, { passive: true });
 
+    let hadGaze = false;
     const tick = () => {
       idleT += 1;
+      const g = gaze?.current;
+      if (g) {
+        px = g[0];
+        py = g[1];
+        idleT = 0;
+        hadGaze = true;
+      } else if (hadGaze) {
+        hadGaze = false;
+        if (!interactive) px = py = 0;
+      }
       // after ~4s without pointer moves, drift the gaze softly on its own
       if (idleT > 240) {
         px = Math.sin(idleT / 90) * 0.5;
@@ -63,7 +80,7 @@ export function useBotMotion(ref: RefObject<HTMLElement | null>, interactive: bo
       cancelAnimationFrame(raf);
       window.removeEventListener("pointermove", onMove);
     };
-  }, [ref, interactive, size]);
+  }, [ref, interactive, size, gaze]);
 }
 
 /** Natural blinking at random intervals */

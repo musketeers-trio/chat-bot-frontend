@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { groupByDay, type Conversation } from "@/lib/conversations";
+import { logout, useSession } from "@/lib/auth";
 import { useSettings } from "@/lib/settings";
 import { BotAvatar } from "../character/Character";
 import { IconPanel, IconPlus, IconTrash, IconX } from "../icons";
@@ -36,6 +37,7 @@ export function Sidebar({
 }: Props) {
   const now = useSyncExternalStore(noop, startOfToday, () => 0);
   const [{ name }] = useSettings();
+  const session = useSession();
   const groups = groupByDay(conversations, now);
 
   return (
@@ -145,9 +147,20 @@ export function Sidebar({
           ))}
         </nav>
 
-        <p className="truncate px-3 pt-2 text-[11px] text-subtle lg:group-data-[mini=true]/side:hidden">
-          Prototipo · historial local
-        </p>
+        {session && (
+          <div className="mt-2 flex items-center justify-between gap-2 border-t border-line px-3 pt-3 lg:group-data-[mini=true]/side:hidden">
+            <div className="min-w-0">
+              <p className="truncate text-[13px] font-medium">{session.company || "Mi cuenta"}</p>
+              <p className="truncate text-[11px] text-subtle">{session.email}</p>
+            </div>
+            <button
+              onClick={logout}
+              className="shrink-0 rounded-lg px-2.5 py-1.5 text-[13px] font-medium text-muted transition hover:bg-[var(--glass-solid)] hover:text-fg"
+            >
+              Salir
+            </button>
+          </div>
+        )}
       </aside>
     </>
   );

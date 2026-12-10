@@ -15,6 +15,8 @@ type Props = {
   label?: string;
   intro?: boolean;
   costume: Costume;
+  /** Look at a fixed point instead of drifting (-1..1 on each axis) */
+  gaze?: [number, number] | null;
 };
 
 /**
@@ -32,9 +34,14 @@ export function Orb({
   label = "Asistente",
   intro = false,
   costume,
+  gaze = null,
 }: Props) {
   const ref = useRef<HTMLDivElement>(null);
-  useBotMotion(ref, interactive, size);
+  const gazeRef = useRef<[number, number] | null>(null);
+  useEffect(() => {
+    gazeRef.current = gaze;
+  }, [gaze]);
+  useBotMotion(ref, interactive, size, gazeRef);
   const blink = useBlink();
   const [boop, setBoop] = useState(false);
   const [introOn, setIntroOn] = useState(intro);
