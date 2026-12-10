@@ -8,9 +8,9 @@ import { accountExists, createCompany } from "./platform";
 /**
  * Sign-in for the company console.
  *
- * Follows the backend API standard (`/api/v1`, `{ data, meta }` / `{ error, meta }`).
- * While the backend has no auth yet, NEXT_PUBLIC_API_URL is unset and `login`
- * runs against a local stand-in so the flow can be designed and tested.
+ * With NEXT_PUBLIC_BACKEND_AUTH=1 accounts live in the backend database: Auth.js checks the
+ * credentials server-side (src/auth.ts) and sign-up goes through /api/register. Without it,
+ * `login` and `register` run against a local stand-in so the flow can be designed and tested.
  *
  * The session is an encrypted httpOnly cookie handled by Auth.js (see src/auth.ts):
  * nothing about it is stored in localStorage and the browser's JavaScript cannot read it.
@@ -23,7 +23,7 @@ export type Session = { email: string; company: string; role: Role };
 /** Where each role lands after signing in. */
 export const homeFor = (role: Role) => (role === "super" ? "/admin" : "/empresa");
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL;
+const BACKEND_AUTH = process.env.NEXT_PUBLIC_BACKEND_AUTH === "1";
 
 /* ---------- session (encrypted cookie, read through Auth.js) ---------- */
 
@@ -60,7 +60,9 @@ async function startSession(input: { email: string; password: string; company?: 
     // `code` is "invalid_credentials" for a wrong login; anything else means the server could not decide.
     throw res?.code === "invalid_credentials"
       ? new ApiError("invalid_credentials", "Correo o contraseña incorrectos.")
-      : new ApiError("unavailable", "No pudimos conectar. Inténtalo de nuevo.");
+      : res?.code === "rate_limited"
+        ? new ApiError("rate_limited", "Demasiados intentos. Espera unos minutos e inténtalo de nuevo.")
+        : new ApiError("unavailable", "No pudimos conectar. Inténtalo de nuevo.");
   }
   const s = await getSession();
   if (!s?.user?.email) throw new ApiError("unavailable", "No pudimos conectar. Inténtalo de nuevo.");
@@ -71,7 +73,7 @@ async function startSession(input: { email: string; password: string; company?: 
 
 export async function login(input: { email: string; password: string }, signal?: AbortSignal): Promise<Session> {
   const email = input.email.trim();
-  if (!API_URL) {
+  if (!BACKEND_AUTH) {
     // Demo: the companies live in this browser, so the "does the account exist?" check is here.
     await sleep(1100, signal);
     const isTeam = /@musk\.ai$/i.test(email);
@@ -83,19 +85,18 @@ export async function login(input: { email: string; password: string }, signal?:
 /**
  * Registration ("Solicitar acceso"): creates the company admin account. The company
  * then waits for the Musk team's approval. Signs the person in so they see their status.
- * TODO(backend): confirm path and payload; decide if the email must be verified first.
+ * TODO(backend): decide if the email must be verified first.
  */
-const REGISTER_PATH = "/api/v1/auth/register";
 
 export async function register(input: { company: string; email: string; password: string }, signal?: AbortSignal): Promise<Session> {
   const data = { ...input, email: input.email.trim(), company: input.company.trim() };
-  if (API_URL) await remoteRegister(data, signal);
+  if (BACKEND_AUTH) await remoteRegister(data, signal);
   else await localRegister(data, signal);
   return startSession({ email: data.email, password: data.password, company: data.company });
 }
 
 async function remoteRegister(input: { company: string; email: string; password: string }, signal?: AbortSignal): Promise<void> {
-  const res = await fetch(`${API_URL}${REGISTER_PATH}`, {
+  const res = await fetch("/api/register", {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
     body: JSON.stringify(input),
@@ -104,7 +105,13 @@ async function remoteRegister(input: { company: string; email: string; password:
   const body = (await res.json().catch(() => null)) as ApiSuccess<unknown> | ApiFailure | null;
   if (!res.ok || !body || "error" in body) {
     const err = body && "error" in body ? body.error : null;
-    throw new ApiError(err?.code ?? `http_${res.status}`, res.status === 409 ? "Ese correo ya tiene una cuenta. Inicia sesión." : (err?.message ?? "No pudimos enviar tu solicitud. Inténtalo de nuevo."));
+    const message =
+      res.status === 409
+        ? "Ese correo ya tiene una cuenta. Inicia sesión."
+        : res.status === 422
+          ? "Revisa los datos: la contraseña necesita entre 8 y 128 caracteres y el correo debe ser válido."
+          : "No pudimos enviar tu solicitud. Inténtalo de nuevo.";
+    throw new ApiError(err?.code ?? `http_${res.status}`, message);
   }
 }
 

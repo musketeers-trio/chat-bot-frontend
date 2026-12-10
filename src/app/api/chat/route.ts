@@ -5,8 +5,13 @@
  * BACKEND_API_KEY on the server, creates the backend conversation, posts the message,
  * reads the run's event stream and answers with the whole reply (the UI animates it).
  *
+ * With NEXT_PUBLIC_BACKEND_AUTH=1 the caller must be signed in, and the conversation is saved
+ * under that person (`X-User-Id` comes from the encrypted session, never from the request).
+ *
  * Backend contract: chat-bot repo, docs/frontend-integration.md.
  */
+import { auth } from "@/auth";
+import { BackendError, backendAuthEnabled, backendBase, backendCall, backendHeaders } from "@/lib/backend";
 
 const REPLY_TIMEOUT_MS = 120_000;
 
@@ -15,50 +20,15 @@ type Fail = { error: { code: string; message: string }; meta: { request_id: stri
 const fail = (status: number, code: string, message: string, requestId: string | null = null) =>
   Response.json({ error: { code, message }, meta: { request_id: requestId } } satisfies Fail, { status });
 
-type Envelope<T> = { data: T; meta: { request_id: string } };
-
-class BackendError extends Error {
-  constructor(
-    readonly status: number,
-    readonly code: string,
-    message: string,
-    readonly requestId: string | null,
-  ) {
-    super(message);
-  }
-}
-
-async function call<T>(path: string, init: RequestInit, base: string, key: string): Promise<T> {
-  const res = await fetch(`${base}/api/v1${path}`, {
-    ...init,
-    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", ...init.headers },
-    cache: "no-store",
-  });
-  const body = (await res.json().catch(() => null)) as
-    | Envelope<T>
-    | { error: { code: string; message: string }; meta?: { request_id?: string } }
-    | null;
-  if (!res.ok || !body || "error" in body) {
-    const err = body && "error" in body ? body.error : null;
-    throw new BackendError(
-      res.status,
-      err?.code ?? `http_${res.status}`,
-      err?.message ?? "The assistant backend failed.",
-      body && "meta" in body ? (body.meta?.request_id ?? null) : null,
-    );
-  }
-  return body.data;
-}
-
 /** Reads the run's SSE stream and returns the full assistant text. */
 async function readReply(
   base: string,
-  key: string,
+  userId: string | undefined,
   runId: string,
   signal: AbortSignal,
 ): Promise<{ text: string; error: { code: string; message: string } | null }> {
   const res = await fetch(`${base}/api/v1/runs/${runId}/events`, {
-    headers: { Authorization: `Bearer ${key}` },
+    headers: backendHeaders(userId),
     cache: "no-store",
     signal,
   });
@@ -89,9 +59,14 @@ async function readReply(
 }
 
 export async function POST(request: Request) {
-  const base = (process.env.BACKEND_URL || "http://localhost:3000").replace(/\/$/, "");
-  const key = process.env.BACKEND_API_KEY;
-  if (!key) return fail(501, "chat_backend_disabled", "BACKEND_API_KEY is not configured.");
+  const base = backendBase();
+  if (!process.env.BACKEND_API_KEY) return fail(501, "chat_backend_disabled", "BACKEND_API_KEY is not configured.");
+
+  let userId: string | undefined;
+  if (backendAuthEnabled) {
+    userId = (await auth())?.user?.id || undefined;
+    if (!userId) return fail(401, "unauthenticated", "Inicia sesión para continuar.");
+  }
 
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   const message = typeof body?.message === "string" ? body.message.trim() : "";
@@ -103,15 +78,13 @@ export async function POST(request: Request) {
   let runId = "";
   try {
     const createConversation = async () =>
-      (await call<{ id: string }>("/conversations", { method: "POST" }, base, key)).id;
+      (await backendCall<{ id: string }>("/conversations", { method: "POST", ...(userId ? { userId } : {}) })).id;
     const post = async () =>
       (
-        await call<{ run: { id: string } }>(
-          `/conversations/${conversationId}/messages`,
-          { method: "POST", body: JSON.stringify({ text: message }) },
-          base,
-          key,
-        )
+        await backendCall<{ run: { id: string } }>(`/conversations/${conversationId}/messages`, {
+          body: { text: message },
+          ...(userId ? { userId } : {}),
+        })
       ).run.id;
 
     if (!conversationId) conversationId = await createConversation();
@@ -125,7 +98,7 @@ export async function POST(request: Request) {
       } else throw err;
     }
 
-    const { text, error } = await readReply(base, key, runId, signal);
+    const { text, error } = await readReply(base, userId, runId, signal);
     if (error) return fail(502, error.code, error.message);
     if (!text) return fail(502, "empty_reply", "The assistant sent no answer.");
     return Response.json({
@@ -135,7 +108,7 @@ export async function POST(request: Request) {
   } catch (err) {
     // The user pressed stop, or we ran out of time: an explicit cancel, never just a disconnect.
     if (runId) {
-      void call(`/runs/${runId}/cancel`, { method: "POST" }, base, key).catch(() => undefined);
+      void backendCall(`/runs/${runId}/cancel`, { method: "POST", ...(userId ? { userId } : {}) }).catch(() => undefined);
     }
     if (request.signal.aborted) return fail(499, "aborted", "Request aborted.");
     if (timeout.aborted) return fail(504, "reply_timeout", "The assistant took too long to answer.");
