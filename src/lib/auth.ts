@@ -3,17 +3,18 @@
 import { useMemo } from "react";
 import { getSession, signIn, signOut, useSession as useAuthSession } from "next-auth/react";
 import { ApiError, type ApiFailure, type ApiSuccess } from "./api";
-import { accountExists, createCompany } from "./platform";
+import { resetPlatform } from "./platform";
+import { flushSettings, forgetSettings } from "./settings";
+import { resetConversations } from "./conversations";
 
 /**
  * Sign-in for the company console.
  *
- * With NEXT_PUBLIC_BACKEND_AUTH=1 accounts live in the backend database: Auth.js checks the
- * credentials server-side (src/auth.ts) and sign-up goes through /api/register. Without it,
- * `login` and `register` run against a local stand-in so the flow can be designed and tested.
+ * Accounts live in the backend database: Auth.js checks the credentials server-side
+ * (src/auth.ts) and sign-up goes through /api/register.
  *
  * The session is an encrypted httpOnly cookie handled by Auth.js (see src/auth.ts):
- * nothing about it is stored in localStorage and the browser's JavaScript cannot read it.
+ * nothing about it is stored in the browser and its JavaScript cannot read it.
  * The demo stand-in is NOT security; the backend must check every call.
  */
 
@@ -23,7 +24,6 @@ export type Session = { email: string; company: string; role: Role };
 /** Where each role lands after signing in. */
 export const homeFor = (role: Role) => (role === "super" ? "/admin" : "/empresa");
 
-const BACKEND_AUTH = process.env.NEXT_PUBLIC_BACKEND_AUTH === "1";
 
 /* ---------- session (encrypted cookie, read through Auth.js) ---------- */
 
@@ -41,20 +41,15 @@ export function useSession(): Session | null | undefined {
 
 export async function logout() {
   // TODO(backend): POST /api/v1/auth/logout to end the server session too.
+  await flushSettings();
   await signOut({ redirect: false });
+  resetPlatform();
+  forgetSettings();
+  resetConversations();
 }
 
-const sleep = (ms: number, signal?: AbortSignal) =>
-  new Promise<void>((resolve, reject) => {
-    const t = setTimeout(resolve, ms);
-    signal?.addEventListener("abort", () => {
-      clearTimeout(t);
-      reject(new DOMException("Aborted", "AbortError"));
-    });
-  });
-
 /** Signs in through Auth.js and returns the session the encrypted cookie now holds. */
-async function startSession(input: { email: string; password: string; company?: string }): Promise<Session> {
+async function startSession(input: { email: string; password: string }): Promise<Session> {
   const res = await signIn("credentials", { ...input, redirect: false });
   if (!res || res.error) {
     // `code` is "invalid_credentials" for a wrong login; anything else means the server could not decide.
@@ -66,20 +61,17 @@ async function startSession(input: { email: string; password: string; company?: 
   }
   const s = await getSession();
   if (!s?.user?.email) throw new ApiError("unavailable", "No pudimos conectar. Inténtalo de nuevo.");
+  // nothing read for a previous person may be shown to this one
+  resetPlatform();
+  forgetSettings();
+  resetConversations();
   return { email: s.user.email, company: s.user.company ?? "", role: s.user.role === "super" ? "super" : "company" };
 }
 
 /* ---------- login ---------- */
 
-export async function login(input: { email: string; password: string }, signal?: AbortSignal): Promise<Session> {
-  const email = input.email.trim();
-  if (!BACKEND_AUTH) {
-    // Demo: the companies live in this browser, so the "does the account exist?" check is here.
-    await sleep(1100, signal);
-    const isTeam = /@musk\.ai$/i.test(email);
-    if (!isTeam && !accountExists(email)) throw new ApiError("invalid_credentials", "Correo o contraseña incorrectos.");
-  }
-  return startSession({ email, password: input.password });
+export async function login(input: { email: string; password: string }): Promise<Session> {
+  return startSession({ email: input.email.trim(), password: input.password });
 }
 
 /**
@@ -90,9 +82,8 @@ export async function login(input: { email: string; password: string }, signal?:
 
 export async function register(input: { company: string; email: string; password: string }, signal?: AbortSignal): Promise<Session> {
   const data = { ...input, email: input.email.trim(), company: input.company.trim() };
-  if (BACKEND_AUTH) await remoteRegister(data, signal);
-  else await localRegister(data, signal);
-  return startSession({ email: data.email, password: data.password, company: data.company });
+  await remoteRegister(data, signal);
+  return startSession({ email: data.email, password: data.password });
 }
 
 async function remoteRegister(input: { company: string; email: string; password: string }, signal?: AbortSignal): Promise<void> {
@@ -113,16 +104,4 @@ async function remoteRegister(input: { company: string; email: string; password:
           : "No pudimos enviar tu solicitud. Inténtalo de nuevo.";
     throw new ApiError(err?.code ?? `http_${res.status}`, message);
   }
-}
-
-/* Demo stand-in (prototype only, not security): the company is created in this browser. */
-async function localRegister(input: { company: string; email: string; password: string }, signal?: AbortSignal): Promise<void> {
-  await sleep(1100, signal);
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email) || input.company.length < 2 || input.password.length < 8) {
-    throw new ApiError("invalid_input", "Revisa los datos: la contraseña necesita al menos 8 caracteres.");
-  }
-  if (/@musk\.ai$/i.test(input.email)) throw new ApiError("reserved", "Ese correo es del equipo de Musk. Usa el correo de tu empresa.");
-  if (accountExists(input.email)) throw new ApiError("exists", "Ese correo ya tiene una cuenta. Inicia sesión.");
-  // The password is never stored: a real account keeps only a hash, in the backend.
-  createCompany(input.email, input.company);
 }

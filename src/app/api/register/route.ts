@@ -1,4 +1,4 @@
-import { BackendError, backendAuthEnabled, backendCall } from "@/lib/backend";
+import { BackendError, backendCall } from "@/lib/backend";
 
 /**
  * Sign-up ("Solicitar acceso") for the real backend. The browser cannot call the backend
@@ -6,9 +6,6 @@ import { BackendError, backendAuthEnabled, backendCall } from "@/lib/backend";
  * company (pending review) and its admin; the page then signs the person in through Auth.js.
  */
 export async function POST(request: Request) {
-  if (!backendAuthEnabled) {
-    return Response.json({ error: { code: "disabled", message: "Registration runs against the backend only." } }, { status: 404 });
-  }
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   const text = (v: unknown) => (typeof v === "string" ? v : "");
   try {

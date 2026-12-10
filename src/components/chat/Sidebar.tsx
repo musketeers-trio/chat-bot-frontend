@@ -97,7 +97,7 @@ export function Sidebar({
         <nav className="scrollbar-thin -mr-1 flex-1 overflow-x-hidden overflow-y-auto pr-1 lg:group-data-[mini=true]/side:invisible">
           {groups.length === 0 && (
             <p className="px-3 py-6 text-center text-sm text-subtle lg:group-data-[mini=true]/side:hidden">
-              Aquí aparecerán tus conversaciones. Se guardan en este navegador.
+              Aquí aparecerán tus conversaciones. Se guardan en tu cuenta.
             </p>
           )}
           {groups.map((g) => (

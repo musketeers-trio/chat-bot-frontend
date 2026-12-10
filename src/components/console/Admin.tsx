@@ -19,13 +19,14 @@ import {
   type Platform,
 } from "@/lib/platform";
 import { Character, type BotState } from "../character/Character";
-import { IconBuilding, IconChevron, IconGrid, IconKey, IconPulse } from "../icons";
+import { IconBuilding, IconChevron, IconGrid, IconKey, IconPulse, IconShield } from "../icons";
 import { Donut, DotWeek, VBars } from "./charts";
+import { Users } from "./Users";
 import { useSession } from "@/lib/auth";
 import { Shell } from "./Shell";
 import { Field, fmtAgo, fmtDate, fmtNum, fmtShort, SecretBanner, StatusPill, Switch } from "./ui";
 
-type Section = "resumen" | "empresas" | "keys" | "actividad";
+type Section = "resumen" | "empresas" | "keys" | "usuarios" | "actividad";
 type Filter = "todas" | CompanyStatus;
 type Secret = { secret: string; label: string };
 
@@ -60,7 +61,7 @@ export function Admin() {
 
   return (
     <Shell
-      title={{ resumen: "Plataforma", empresas: "Empresas", keys: "Keys", actividad: "Actividad" }[section]}
+      title={{ resumen: "Plataforma", empresas: "Empresas", keys: "Keys", usuarios: "Usuarios", actividad: "Actividad" }[section]}
       subtitle="Administración"
       tour={session ? { id: `admin.${session.email}`, steps: ADMIN_TOUR } : undefined}
       active={section}
@@ -69,6 +70,7 @@ export function Admin() {
         { id: "resumen", label: "Resumen", icon: <IconGrid size={19} />, tip: "Lo que necesita tu atención y cómo va la plataforma" },
         { id: "empresas", label: "Empresas", icon: <IconBuilding size={19} />, badge: pending.length || undefined, hot: pending.length > 0, tip: "Aprueba, suspende y revisa cada empresa" },
         { id: "keys", label: "Keys", icon: <IconKey size={19} />, tip: "Emite y revoca las keys que conectan apps con Musk" },
+        { id: "usuarios", label: "Usuarios", icon: <IconShield size={19} />, tip: "Cuentas de la plataforma: crea usuarios del equipo, cambia contraseñas y desactiva accesos" },
         { id: "actividad", label: "Actividad", icon: <IconPulse size={19} />, tip: "Historial de todo lo que pasó en la plataforma" },
       ]}
     >
@@ -87,6 +89,7 @@ export function Admin() {
         </>
       )}
       {section === "keys" && <Keys p={p} onSecret={setSecret} />}
+      {section === "usuarios" && <Users />}
       {section === "actividad" && <Activity p={p} />}
     </Shell>
   );
@@ -258,13 +261,13 @@ function Copilot({ p, pending, onSecret }: { p: Platform; pending: number; onSec
     }, 550);
   };
 
-  const confirm = (m: Msg) => {
+  const confirm = async (m: Msg) => {
     if (!m.confirm) return;
-    const r = m.confirm.run();
     setMsgs((l) => l.map((x) => (x.id === m.id ? { ...x, confirm: undefined } : x)));
+    const r = await m.confirm.run();
     say({ who: "musk", text: r.text });
     if (r.secret) onSecret(r.secret);
-    setMood("happy");
+    setMood(r.failed ? "neutral" : "happy");
   };
 
   const state: BotState = busy ? "thinking" : focus ? "listening" : "idle";
@@ -426,8 +429,9 @@ function ApproveSheet({ c, onSecret, onCancel }: { c: Company; onSecret: (s: Sec
           className="cbtn cbtn--primary glass-pill"
           disabled={!valid}
           onClick={() => {
-            const r = approveCompany(c.id, { cap: { rpm: rpmN, monthlyTokens: tokN }, keyLabel: withKey ? label : undefined });
-            if (r) onSecret(r);
+            void approveCompany(c.id, { cap: { rpm: rpmN, monthlyTokens: tokN }, keyLabel: withKey ? label : undefined }).then((r) => {
+              if (r.secret) onSecret(r.secret);
+            });
           }}
         >
           Aprobar {withKey ? "y emitir key" : ""}
@@ -547,9 +551,11 @@ function Companies({ p, filter, onSecret }: { p: Platform; filter: Filter; onSec
                         className="cbtn cbtn--danger"
                         disabled={!reason.trim()}
                         onClick={() => {
-                          suspendCompany(c.id, reason);
-                          setAsking(null);
-                          setReason("");
+                          void suspendCompany(c.id, reason).then((ok) => {
+                            if (!ok) return;
+                            setAsking(null);
+                            setReason("");
+                          });
                         }}
                       >
                         Confirmar suspensión
@@ -625,7 +631,7 @@ function CompanyDetail({ id, c, p, onSecret }: { id: string; c: Company; p: Plat
         <p className="mb-2 text-sm font-medium">Keys de {c.name}</p>
         {ks.length === 0 && <p className="text-sm text-muted">Todavía no tiene keys.</p>}
         {ks.map((k) => (
-          <KeyLine key={k.id} k={k} by="super" />
+          <KeyLine key={k.id} k={k} />
         ))}
         {c.status === "approved" && (
           <form
@@ -633,9 +639,11 @@ function CompanyDetail({ id, c, p, onSecret }: { id: string; c: Company; p: Plat
             onSubmit={(e) => {
               e.preventDefault();
               if (!label.trim()) return;
-              const r = createKey(c.id, label, "super");
-              onSecret({ secret: r.secret, label: r.key.label });
-              setLabel("");
+              void createKey(c.id, label).then((r) => {
+                if (!r) return;
+                onSecret({ secret: r.secret, label: r.key.label });
+                setLabel("");
+              });
             }}
           >
             <input aria-label="Nombre de la nueva key" placeholder="Nombre de la key" className="input !py-2.5 flex-1" value={label} onChange={(e) => setLabel(e.target.value)} />
@@ -651,7 +659,7 @@ function CompanyDetail({ id, c, p, onSecret }: { id: string; c: Company; p: Plat
 
 /* ---------- keys ---------- */
 
-function KeyLine({ k, by }: { k: Platform["keys"][number]; by: "super" | "company" }) {
+function KeyLine({ k }: { k: Platform["keys"][number] }) {
   const [sure, setSure] = useState(false);
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-line py-2.5 first:border-0">
@@ -668,7 +676,7 @@ function KeyLine({ k, by }: { k: Platform["keys"][number]; by: "super" | "compan
       ) : sure ? (
         <span className="flex items-center gap-2 text-sm">
           ¿Revocar?
-          <button className="cbtn cbtn--danger !h-8" onClick={() => revokeKey(k.id, by)}>
+          <button className="cbtn cbtn--danger !h-8" onClick={() => revokeKey(k.id)}>
             Sí
           </button>
           <button className="cbtn !h-8" onClick={() => setSure(false)}>
@@ -698,9 +706,11 @@ function Keys({ p, onSecret }: { p: Platform; onSecret: (s: Secret) => void }) {
         onSubmit={(e) => {
           e.preventDefault();
           if (!chosen || !label.trim()) return;
-          const r = createKey(chosen, label, "super");
-          onSecret({ secret: r.secret, label: r.key.label });
-          setLabel("");
+          void createKey(chosen, label).then((r) => {
+            if (!r) return;
+            onSecret({ secret: r.secret, label: r.key.label });
+            setLabel("");
+          });
         }}
       >
         <Field label="Empresa">
@@ -761,7 +771,7 @@ function RevokeButton({ id, disabled }: { id: string; disabled: boolean }) {
   return sure ? (
     <span className="flex items-center gap-2 text-sm">
       ¿Revocar?
-      <button className="cbtn cbtn--danger !h-8" onClick={() => revokeKey(id, "super")}>
+      <button className="cbtn cbtn--danger !h-8" onClick={() => revokeKey(id)}>
         Sí
       </button>
       <button className="cbtn !h-8" onClick={() => setSure(false)}>
