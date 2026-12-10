@@ -1,0 +1,123 @@
+/**
+ * Chat API client.
+ *
+ * Follows the backend's API standard (chat-bot repo, docs/adr/0009):
+ * routes under /api/v1, success `{ data, meta }`, error `{ error, meta }`.
+ *
+ * While the backend is in progress, NEXT_PUBLIC_API_URL is unset and replies
+ * come from a local mock. The endpoint path below is a placeholder to agree
+ * with the backend team.
+ */
+
+export type Meta = { request_id: string | null; [key: string]: unknown };
+export type ApiSuccess<T> = { data: T; meta: Meta };
+export type ApiFailure = { error: { code: string; message: string }; meta: Meta };
+
+export type ChatTurn = { role: "user" | "assistant"; content: string };
+
+export type ChatReply = {
+  reply: string;
+  /** Follow-up questions the UI shows as chips */
+  suggestions: string[];
+};
+
+export class ApiError extends Error {
+  constructor(
+    public code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL;
+// TODO(backend): confirm path and payload with the backend team.
+const CHAT_PATH = "/api/v1/chat/messages";
+
+export type Tone = "cercano" | "profesional" | "divertido" | "calmado";
+
+export async function sendMessage(
+  input: { conversationId: string; message: string; history: ChatTurn[]; tone: Tone },
+  signal?: AbortSignal,
+): Promise<ChatReply> {
+  if (!API_URL) return mockReply(input.message, input.tone, signal);
+
+  const res = await fetch(`${API_URL}${CHAT_PATH}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({
+      conversation_id: input.conversationId,
+      message: input.message,
+      history: input.history,
+      tone: input.tone, // desired speaking style, for the assistant's prompt
+    }),
+    signal,
+  });
+  const body = (await res.json().catch(() => null)) as ApiSuccess<ChatReply> | ApiFailure | null;
+  if (!res.ok || !body || "error" in body) {
+    const err = body && "error" in body ? body.error : null;
+    throw new ApiError(err?.code ?? `http_${res.status}`, err?.message ?? "No pude conectar con el asistente.");
+  }
+  return { reply: body.data.reply, suggestions: body.data.suggestions ?? [] };
+}
+
+/* ---------- Mock (prototype only) ---------- */
+
+const MOCKS: { match: RegExp; reply: string; suggestions: string[] }[] = [
+  {
+    match: /hola|buen[oa]s|hey/i,
+    reply:
+      "¡Hola! Qué bueno verte por aquí. Soy tu asistente: puedo responder preguntas, ayudarte a redactar algo o explicarte un tema paso a paso. ¿Por dónde empezamos?",
+    suggestions: ["¿Qué puedes hacer?", "Ayúdame a escribir un correo", "Explícame algo en 3 pasos"],
+  },
+  {
+    match: /qué puedes|que puedes|ayuda|funciones/i,
+    reply:
+      "Puedo conversar contigo por texto o por voz, resumir información, darte ideas y explicarte temas de forma sencilla. Además guardo nuestras conversaciones para que puedas retomarlas cuando quieras.",
+    suggestions: ["Dame una idea creativa", "Resume un texto por mí", "¿Cómo guardas el historial?"],
+  },
+  {
+    match: /correo|email|mail|escrib/i,
+    reply:
+      "Claro. Para un correo efectivo: 1) un asunto claro y corto, 2) una primera línea que diga qué necesitas, 3) el contexto mínimo, y 4) un cierre con la acción siguiente. Si me dices a quién va y qué quieres lograr, te lo redacto.",
+    suggestions: ["Es para pedir una reunión", "Hazlo más formal", "Hazlo más corto"],
+  },
+  {
+    match: /idea|creativ/i,
+    reply:
+      "Aquí va una: un mini reto de 7 días donde cada día aprendes una cosa nueva en solo 10 minutos y la compartes con alguien. Pequeño, constante y fácil de mantener.",
+    suggestions: ["Dame otra idea", "Hazlo para un equipo", "¿Qué aprendo el día 1?"],
+  },
+  {
+    match: /resum/i,
+    reply:
+      "Con gusto. Pega el texto que quieres resumir y dime si lo prefieres en una frase, en tres puntos clave o en un párrafo corto.",
+    suggestions: ["En tres puntos clave", "En una sola frase", "Para un niño de 10 años"],
+  },
+];
+
+const FALLBACK = {
+  reply:
+    "Buena pregunta. Ahora mismo soy un prototipo y respondo con ejemplos, pero cuando el equipo conecte el backend te daré una respuesta real. Mientras tanto, prueba a hablarme por voz o elige una de las sugerencias.",
+  suggestions: ["¿Qué puedes hacer?", "Dame una idea creativa", "Ayúdame a escribir un correo"],
+};
+
+// How each style opens and closes a reply (mock only; the real model gets `tone`)
+const TONE_WRAP: Record<Tone, (r: string) => string> = {
+  cercano: (r) => r,
+  profesional: (r) => r.replace(/^¡?[^.!?]*[!.]\s*/, "").replace(/^./, (c) => c.toUpperCase()),
+  divertido: (r) => `¡Uy, me encanta esta! ${r} 😄`,
+  calmado: (r) => `Tranquilo, vamos paso a paso. ${r}`,
+};
+
+function mockReply(message: string, tone: Tone, signal?: AbortSignal): Promise<ChatReply> {
+  const hit = MOCKS.find((m) => m.match.test(message)) ?? FALLBACK;
+  const reply = TONE_WRAP[tone](hit.reply);
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => resolve({ reply, suggestions: hit.suggestions }), 700 + Math.random() * 700);
+    signal?.addEventListener("abort", () => {
+      clearTimeout(t);
+      reject(new DOMException("Aborted", "AbortError"));
+    });
+  });
+}
