@@ -36,7 +36,8 @@ export function ThemeToggle() {
       onClick={() => setTheme(next)}
       className="glass glass-hover grid size-10 place-items-center rounded-full text-muted hover:text-fg"
       aria-label={`Cambiar a tema ${next === "dark" ? "oscuro" : "claro"}`}
-      title={`Tema ${next === "dark" ? "oscuro" : "claro"}`}
+      data-tip={`Cambiar a tema ${next === "dark" ? "oscuro" : "claro"}`}
+      data-tip-pos="bottom"
     >
       {theme === "dark" ? <IconSun /> : <IconMoon />}
     </button>

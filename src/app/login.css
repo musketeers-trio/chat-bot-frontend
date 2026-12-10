@@ -59,26 +59,21 @@
   }
 }
 
-/* ---------- Network (mobile: just Musk and what he says) ---------- */
+/* ---------- Stage: just Musk and what he says ---------- */
 .net {
   position: relative;
   display: flex;
-  flex-direction: column;
+  flex-direction: column-reverse;
   align-items: center;
   padding-top: 6px;
-  --k: 0.72;
+  --k: 0.8;
 }
 .net__core {
   position: relative;
-  width: 156px;
-  height: 156px;
-  scale: 0.62;
-  margin: -26px 0 -24px;
-}
-.net__lines,
-.chip,
-.login__headline {
-  display: none;
+  width: 420px;
+  height: 420px;
+  scale: 0.3;
+  margin: -150px 0 -140px;
 }
 
 .say {
@@ -104,11 +99,10 @@
   .net {
     position: absolute;
     left: 50%;
-    top: 40%;
-    width: 560px;
-    height: 500px;
-    translate: -50% -50%;
-    scale: var(--k);
+    top: 50%;
+    width: calc(420px * var(--k));
+    height: calc(420px * var(--k));
+    translate: -50% -46%;
     display: block;
     padding: 0;
   }
@@ -117,153 +111,34 @@
     left: 50%;
     top: 50%;
     translate: -50% -50%;
-    scale: 1;
+    scale: var(--k);
     margin: 0;
-  }
-  .net__lines {
-    display: block;
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    overflow: visible;
-    pointer-events: none;
-  }
-  .chip {
-    display: block;
-    position: absolute;
-    translate: -50% -50%;
-    z-index: 2;
   }
   .say {
     position: absolute;
     left: 50%;
-    top: calc(50% - 138px);
-    translate: -50% 0;
-    max-width: 340px;
-    font-size: 14.5px;
-  }
-  .login__headline {
-    display: block;
-    position: relative;
-    z-index: 2;
-    margin-top: auto;
-    max-width: 560px;
+    top: -6px;
+    translate: -50% -100%;
+    width: max-content;
+    max-width: 440px;
+    padding: 10px 20px;
+    font-size: 16px;
   }
 }
 @media (min-width: 1280px) and (min-height: 880px) {
   .net {
-    --k: 0.88;
+    --k: 0.98;
   }
 }
 @media (min-width: 1600px) and (min-height: 1020px) {
   .net {
-    --k: 1.02;
+    --k: 1.12;
   }
 }
-
-/* lines */
-.net__base {
-  fill: none;
-  stroke: color-mix(in oklab, var(--accent) 22%, transparent);
-  stroke-width: 1;
-  transition: stroke 0.5s ease;
-}
-.net__flow {
-  fill: none;
-  stroke: var(--accent);
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-dasharray: 1 15;
-  opacity: 0.5;
-  animation: net-flow 1.9s linear infinite;
-}
-@keyframes net-flow {
-  to {
-    stroke-dashoffset: -32;
+@media (min-width: 1024px) and (max-height: 700px) {
+  .net {
+    --k: 0.62;
   }
-}
-.net[data-phase="loading"] .net__flow {
-  animation-duration: 0.5s;
-}
-.net[data-phase="ok"] .net__base {
-  stroke: rgba(52, 211, 153, 0.75);
-}
-.net[data-phase="ok"] .net__flow {
-  stroke: #34d399;
-}
-
-/* app chips */
-.chip__in {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 16px 8px 13px;
-  border-radius: 999px;
-  white-space: nowrap;
-  animation: chip-bob var(--bob, 6s) ease-in-out infinite;
-  animation-delay: calc(var(--i) * -1.1s);
-  transition:
-    box-shadow 0.5s calc(var(--i) * 140ms) ease,
-    border-color 0.5s calc(var(--i) * 140ms) ease;
-}
-@keyframes chip-bob {
-  50% {
-    transform: translateY(-6px);
-  }
-}
-.chip__dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--accent-2);
-  animation: dot-pulse 2.6s ease-out infinite;
-  animation-delay: calc(var(--i) * -0.45s);
-  transition: background 0.35s calc(var(--i) * 140ms) ease;
-}
-@keyframes dot-pulse {
-  0% {
-    box-shadow: 0 0 0 0 color-mix(in oklab, var(--accent-2) 70%, transparent);
-  }
-  70%,
-  100% {
-    box-shadow: 0 0 0 7px transparent;
-  }
-}
-.chip__name {
-  font-size: 13.5px;
-  font-weight: 500;
-}
-.chip__meta {
-  font-family: var(--font-geist-mono), ui-monospace, monospace;
-  font-size: 10.5px;
-  letter-spacing: 0.02em;
-  color: var(--subtle, var(--muted));
-}
-.net[data-phase="ok"] .chip__dot {
-  background: #34d399;
-}
-.net[data-phase="ok"] .chip__in {
-  box-shadow:
-    0 0 0 1px rgba(52, 211, 153, 0.55),
-    0 0 26px rgba(52, 211, 153, 0.35);
-}
-
-/* ---------- Headline ---------- */
-.login__eyebrow {
-  font-family: var(--font-geist-mono), ui-monospace, monospace;
-  font-size: 12px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--subtle, var(--muted));
-}
-.login__title {
-  margin: 10px 0 12px;
-  font-size: clamp(30px, 3.1vw, 46px);
-  line-height: 1.04;
-  letter-spacing: -0.03em;
-  font-weight: 650;
-  text-wrap: balance;
 }
 
 /* ---------- Card ---------- */
@@ -348,9 +223,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .chip__in,
-  .chip__dot,
-  .net__flow,
   .login-card[data-shake="true"] {
     animation: none;
   }

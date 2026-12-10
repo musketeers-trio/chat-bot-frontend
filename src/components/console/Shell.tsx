@@ -4,17 +4,53 @@ import Link from "next/link";
 import { logout, useSession } from "@/lib/auth";
 import { useApplyLook } from "@/lib/settings";
 import { BotAvatar } from "../character/Character";
+import { IconChat, IconHelp, IconLogout } from "../icons";
+import { startTour, Tour, type TourStep } from "../Tour";
 import { ThemeToggle } from "../ThemeToggle";
 import "@/app/console.css";
 
-/** Frame for both consoles: brand, who is signed in, links, theme, sign-out. */
-export function Shell({ title, subtitle, links, children }: { title: string; subtitle: string; links?: { href: string; label: string }[]; children: React.ReactNode }) {
+export type NavItem<T extends string = string> = {
+  id: T;
+  label: string;
+  icon: React.ReactNode;
+  /** Little counter (something needs attention when `hot`) */
+  badge?: string | number;
+  hot?: boolean;
+  /** One line explaining the section (tooltip) */
+  tip?: string;
+};
+
+/**
+ * Frame for both panels.
+ * Desktop: top bar with the brand, icon navigation and the account tools.
+ * Mobile: slim top bar + bottom navigation (thumb reach).
+ */
+export function Shell<T extends string>({
+  title,
+  subtitle,
+  nav,
+  active,
+  onNav,
+  tour,
+  children,
+}: {
+  title: string;
+  subtitle: string;
+  nav?: NavItem<T>[];
+  active?: T;
+  onNav?: (id: T) => void;
+  /** First-run walkthrough of this panel (id = where it is shown once) */
+  tour?: { id: string; steps: TourStep[] };
+  children: React.ReactNode;
+}) {
   useApplyLook();
   const session = useSession();
+  const initial = (session?.company || session?.email || "?").trim().charAt(0).toUpperCase();
+
   return (
     <>
       <div className="ambient" aria-hidden />
-      <div className="console">
+      <div className="console" data-nav={nav ? "true" : "false"}>
         <header className="console__bar glass">
           <div className="flex min-w-0 items-center gap-3">
             <BotAvatar size={34} />
@@ -23,24 +59,73 @@ export function Shell({ title, subtitle, links, children }: { title: string; sub
               <p className="truncate text-xs text-subtle">{subtitle}</p>
             </div>
           </div>
-          <div className="flex items-center gap-1.5 sm:gap-3">
-            {links?.map((l) => (
-              <Link key={l.href} href={l.href} className="rounded-full px-3 py-2 text-sm text-muted transition hover:text-fg">
-                {l.label}
-              </Link>
-            ))}
-            <span className="hidden max-w-[200px] truncate text-sm text-subtle md:block">{session?.email}</span>
-            <button onClick={logout} className="rounded-full px-3 py-2 text-sm font-medium text-muted transition hover:text-fg">
-              Salir
-            </button>
+
+          {nav && (
+            <nav className="snav hidden md:flex" aria-label="Secciones" data-tour="nav">
+              {nav.map((n) => (
+                <button key={n.id} data-tip={n.tip} data-tip-pos="bottom" className="snav__item" data-active={active === n.id} aria-current={active === n.id ? "page" : undefined} onClick={() => onNav?.(n.id)}>
+                  {n.icon}
+                  <span>{n.label}</span>
+                  {n.badge !== undefined && n.badge !== "" && (
+                    <i className="snav__badge" data-hot={n.hot}>
+                      {n.badge}
+                    </i>
+                  )}
+                </button>
+              ))}
+            </nav>
+          )}
+
+          <div className="flex items-center gap-2">
+            {tour && (
+              <button
+                onClick={() => {
+                  if (nav?.length) onNav?.(nav[0].id);
+                  startTour();
+                }}
+                className="tool" aria-label="Ver el recorrido del panel" data-tip="¿Perdido? Ver el recorrido" data-tip-pos="bottom" data-tour="help">
+                <IconHelp />
+              </button>
+            )}
+            <span className="flex items-center gap-2" data-tour="tools">
+            <Link href="/" className="tool" aria-label="Ir al chat" data-tip="Ir al chat" data-tip-pos="bottom">
+              <IconChat />
+            </Link>
             <ThemeToggle />
+            <span className="avatar" data-tip={session?.email ? `Sesión: ${session.email}` : undefined} data-tip-pos="bottom" data-tip-align="end" aria-label={session?.email}>
+              {initial}
+            </span>
+            <button onClick={logout} className="tool" aria-label="Cerrar sesión" data-tip="Cerrar sesión" data-tip-pos="bottom" data-tip-align="end">
+              <IconLogout />
+            </button>
+            </span>
           </div>
         </header>
+
         <main className="console__main">
           <h1 className="rise text-[28px] leading-tight font-semibold tracking-tight sm:text-[34px]">{title}</h1>
           {children}
         </main>
+
+        {nav && (
+          <nav className="bnav md:hidden" aria-label="Secciones" data-tour="nav">
+            {nav.map((n) => (
+              <button key={n.id} className="bnav__item" data-active={active === n.id} aria-current={active === n.id ? "page" : undefined} onClick={() => onNav?.(n.id)}>
+                <span className="bnav__icon">
+                  {n.icon}
+                  {n.badge !== undefined && n.badge !== "" && (
+                    <i className="snav__badge" data-hot={n.hot}>
+                      {n.badge}
+                    </i>
+                  )}
+                </span>
+                <span>{n.label}</span>
+              </button>
+            ))}
+          </nav>
+        )}
       </div>
+      {tour && <Tour id={tour.id} steps={tour.steps} />}
     </>
   );
 }

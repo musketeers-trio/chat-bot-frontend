@@ -135,3 +135,66 @@ export const IconCheck = (p: P) => (
     <path d="M5 12.5l4.5 4.5L19 7.5" />
   </Icon>
 );
+
+export const IconGrid = (p: P) => (
+  <Icon {...p}>
+    <rect x="3.5" y="3.5" width="7" height="7" rx="2" />
+    <rect x="13.5" y="3.5" width="7" height="7" rx="2" />
+    <rect x="3.5" y="13.5" width="7" height="7" rx="2" />
+    <rect x="13.5" y="13.5" width="7" height="7" rx="2" />
+  </Icon>
+);
+export const IconBuilding = (p: P) => (
+  <Icon {...p}>
+    <path d="M5 20V5.5A1.5 1.5 0 0 1 6.5 4h7A1.5 1.5 0 0 1 15 5.5V20" />
+    <path d="M15 9h3.5A1.5 1.5 0 0 1 20 10.5V20M3 20h18M8.5 8h3M8.5 12h3M8.5 16h3" />
+  </Icon>
+);
+export const IconKey = (p: P) => (
+  <Icon {...p}>
+    <circle cx="8" cy="15" r="4" />
+    <path d="M11 12l8-8M16 7l3 3M14 9l2 2" />
+  </Icon>
+);
+export const IconPulse = (p: P) => (
+  <Icon {...p}>
+    <path d="M3 12h4l2.5-6 4 12 2.5-6H21" />
+  </Icon>
+);
+export const IconLogout = (p: P) => (
+  <Icon {...p}>
+    <path d="M9 4H6.5A2.5 2.5 0 0 0 4 6.5v11A2.5 2.5 0 0 0 6.5 20H9" />
+    <path d="M15 8l4 4-4 4M19 12H9" />
+  </Icon>
+);
+export const IconShield = (p: P) => (
+  <Icon {...p}>
+    <path d="M12 3l7 3v5.5c0 4.2-2.8 7.4-7 9.5-4.2-2.1-7-5.3-7-9.5V6l7-3Z" />
+    <path d="M9 12l2.2 2.2L15.5 10" />
+  </Icon>
+);
+export const IconBrain = (p: P) => (
+  <Icon {...p}>
+    <path d="M12 3.5l1.6 4.4 4.4 1.6-4.4 1.6L12 15.5l-1.6-4.4L6 9.5l4.4-1.6L12 3.5Z" />
+    <path d="M18.5 15l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2Z" />
+  </Icon>
+);
+export const IconRules = (p: P) => (
+  <Icon {...p}>
+    <path d="M5 7h9M18 7h1M5 12h3M12 12h7M5 17h11M20 17h-1" />
+    <circle cx="16" cy="7" r="2" />
+    <circle cx="10" cy="12" r="2" />
+    <circle cx="18" cy="17" r="2" />
+  </Icon>
+);
+export const IconChevron = (p: P) => (
+  <Icon {...p}>
+    <path d="M9 6l6 6-6 6" />
+  </Icon>
+);
+export const IconHelp = (p: P) => (
+  <Icon {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M9.6 9.4a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.1-2.4 3.7M12 17h.01" />
+  </Icon>
+);

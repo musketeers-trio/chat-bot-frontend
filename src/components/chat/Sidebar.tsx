@@ -2,11 +2,11 @@
 
 import { useSyncExternalStore } from "react";
 import { groupByDay, type Conversation } from "@/lib/conversations";
-import Link from "next/link";
-import { homeFor, logout, useSession } from "@/lib/auth";
+import { useSession } from "@/lib/auth";
 import { useSettings } from "@/lib/settings";
 import { BotAvatar } from "../character/Character";
-import { IconPanel, IconPlus, IconTrash, IconX } from "../icons";
+import { IconHelp, IconPanel, IconPlus, IconTrash, IconX } from "../icons";
+import { startTour } from "../Tour";
 
 type Props = {
   conversations: Conversation[];
@@ -55,6 +55,7 @@ export function Sidebar({
           collapsed ? "lg:w-[76px]" : ""
         } ${open ? "translate-x-0" : "-translate-x-[calc(100%+24px)]"}`}
         aria-label="Historial de conversaciones"
+        data-tour="history"
       >
         <div className="flex items-center justify-between gap-2 px-1.5 pt-1 pb-3 lg:group-data-[mini=true]/side:flex-col lg:group-data-[mini=true]/side:px-0">
           <div className="flex items-center gap-2.5">
@@ -154,14 +155,19 @@ export function Sidebar({
               <p className="truncate text-[13px] font-medium">{session.company || "Mi cuenta"}</p>
               <p className="truncate text-[11px] text-subtle">{session.email}</p>
             </div>
-            <Link href={homeFor(session.role)} className="shrink-0 rounded-lg px-2.5 py-1.5 text-[13px] font-medium text-muted transition hover:bg-[var(--glass-solid)] hover:text-fg">
-              Consola
-            </Link>
             <button
-              onClick={logout}
-              className="shrink-0 rounded-lg px-2.5 py-1.5 text-[13px] font-medium text-muted transition hover:bg-[var(--glass-solid)] hover:text-fg"
+              onClick={() => {
+                onClose();
+                startTour();
+              }}
+              className="grid size-9 shrink-0 place-items-center rounded-full text-muted transition hover:bg-[var(--glass-solid)] hover:text-fg"
+              aria-label="Ver el recorrido del chat"
+              data-tip="¿Perdido? Ver el recorrido"
+              data-tip-pos="top"
+              data-tip-align="end"
+              data-tour="help"
             >
-              Salir
+              <IconHelp size={19} />
             </button>
           </div>
         )}

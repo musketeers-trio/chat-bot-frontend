@@ -13,29 +13,6 @@ import { BotAvatar, Character } from "../character/Character";
 
 type Phase = "idle" | "email" | "password" | "loading" | "ok" | "error";
 
-/* ---------- the apps around Musk ---------- */
-const W = 560;
-const H = 500;
-const CENTER = { x: W / 2, y: H / 2 };
-const CHIPS = [
-  { name: "Pedidos", meta: "skill http", x: 100, y: 92, bob: 6.2 },
-  { name: "Citas", meta: "servidor mcp", x: 468, y: 74, bob: 7.1 },
-  { name: "Soporte", meta: "webhook", x: 76, y: 262, bob: 5.6 },
-  { name: "Facturas", meta: "skill http", x: 494, y: 266, bob: 6.6 },
-  { name: "Inventario", meta: "skill http", x: 158, y: 434, bob: 7.4 },
-  { name: "CRM", meta: "servidor mcp", x: 424, y: 424, bob: 5.9 },
-] as const;
-
-/** Soft curve from Musk to each app (alternating the bend so lines don't fan out evenly). */
-const PATHS = CHIPS.map((c, i) => {
-  const mx = (CENTER.x + c.x) / 2;
-  const my = (CENTER.y + c.y) / 2;
-  const dx = c.x - CENTER.x;
-  const dy = c.y - CENTER.y;
-  const bend = (i % 2 === 0 ? 1 : -1) * 0.16;
-  return `M${CENTER.x} ${CENTER.y} Q${(mx - dy * bend).toFixed(1)} ${(my + dx * bend).toFixed(1)} ${c.x} ${c.y}`;
-});
-
 const LOOK_AT_CARD: [number, number] = [0.9, 0.25];
 const LOOK_DOWN: [number, number] = [0, 0.9];
 const isDesktop = () => window.matchMedia("(min-width: 1024px)").matches;
@@ -189,55 +166,13 @@ export function Login({ mode = "login" }: { mode?: "login" | "register" }) {
           <span className="text-lg font-semibold tracking-tight">Musk</span>
         </div>
 
-        <div className="net" data-phase={phase} aria-hidden>
-          <svg className="net__lines" viewBox={`0 0 ${W} ${H}`} fill="none">
-            {PATHS.map((d, i) => (
-              <g key={i}>
-                <path className="net__base" d={d} />
-                <path className="net__flow" d={d} style={{ animationDelay: `${-i * 0.37}s` }} />
-              </g>
-            ))}
-          </svg>
-
+        <div className="net" data-phase={phase}>
           <div className="net__core">
-            <Character
-              state={botState}
-              mood={mood}
-              size={156}
-              interactive={false}
-              gaze={gaze}
-              intro
-              label="Musk"
-            />
+            <Character state={botState} mood={mood} size={420} interactive={false} gaze={gaze} intro label="Musk" />
           </div>
 
-          {CHIPS.map((c, i) => (
-            <div
-              key={c.name}
-              className="chip"
-              style={{ left: `${(c.x / W) * 100}%`, top: `${(c.y / H) * 100}%`, ["--i" as string]: i, ["--bob" as string]: `${c.bob}s` }}
-            >
-              <div className="chip__in glass">
-                <span className="chip__dot" />
-                <span className="chip__name">{c.name}</span>
-              </div>
-            </div>
-          ))}
-
-          <p key={say} className="say glass">
+          <p key={say} className="say glass" aria-live="polite">
             {say}
-          </p>
-        </div>
-
-        <div className="login__headline rise" style={{ animationDelay: "0.25s" }}>
-          <p className="login__eyebrow">Asistentes para tu producto</p>
-          <h2 className="login__title">
-            Conecta tus apps.
-            <br />
-            <span className="text-gradient">Dale voz a tu negocio.</span>
-          </h2>
-          <p className="max-w-[460px] text-[15px] text-muted">
-            Musk usa tus propias herramientas y tus propias keys. Tus datos no se mezclan con los de nadie.
           </p>
         </div>
       </section>

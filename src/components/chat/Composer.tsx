@@ -98,6 +98,7 @@ function VoiceButton({ onClick }: { onClick: () => void }) {
       onClick={onClick}
       className="voice-btn glass flex h-10 items-center gap-2 rounded-full pr-4 pl-3 text-sm font-medium text-fg transition hover:-translate-y-px active:scale-95"
       aria-label="Hablar con Musk por voz"
+      data-tour="voice"
       title="Hablar por voz"
     >
       <span className="voice-bars" aria-hidden>
