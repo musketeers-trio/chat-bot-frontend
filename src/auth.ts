@@ -1,5 +1,6 @@
 import NextAuth, { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
+import Google from "next-auth/providers/google";
 
 /**
  * Server-side auth (Auth.js / NextAuth v5).
@@ -13,6 +14,10 @@ import Credentials from "next-auth/providers/credentials";
  *  - not set (demo)         -> local stand-in: valid email + 8+ chars password; any @musk.ai is
  *                              the Musk team. The check that a company exists is done by the
  *                              browser (the demo data lives there). NOT security, demo only.
+ *
+ * Google (optional): enabled when AUTH_GOOGLE_ID and AUTH_GOOGLE_SECRET are set. Only verified
+ * Google emails get in. While the backend has no endpoint to accept a Google identity, Google
+ * sign-in is refused in backend mode (otherwise it would skip the backend's checks).
  *
  * The UI gate and this cookie only identify the person. The backend must still check
  * session, role and tenant status on every call.
@@ -60,8 +65,11 @@ function demoLogin(email: string, password: string): Identity | null {
   return { id: email, email, company: team ? "Musk" : company, role: team ? "super" : "company" };
 }
 
+export const googleEnabled = !!(process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET);
+
 export const { handlers, auth, signIn, signOut } = NextAuth({
   providers: [
+    ...(googleEnabled ? [Google] : []),
     Credentials({
       credentials: { email: {}, password: {}, company: {} },
       async authorize(raw) {
@@ -78,7 +86,22 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   session: { strategy: "jwt", maxAge: 60 * 60 * 8 },
   pages: { signIn: "/login" },
   callbacks: {
-    jwt({ token, user }) {
+    signIn({ account, profile }) {
+      if (account?.provider !== "google") return true;
+      // TODO(backend): exchange the Google identity with the backend instead of refusing it.
+      if (API_URL) return false;
+      return profile?.email_verified === true && !!profile.email;
+    },
+    jwt({ token, user, account }) {
+      if (user && account?.provider === "google") {
+        const id = demoLogin(String(user.email), "google-verified");
+        if (id) {
+          // free mail (gmail…) has no company name: the panel asks for it on first visit
+          token.company = id.company;
+          token.role = id.role;
+        }
+        return token;
+      }
       if (user) {
         const u = user as Identity;
         token.company = u.company;
