@@ -2,7 +2,8 @@
 
 import { useSyncExternalStore } from "react";
 import { groupByDay, type Conversation } from "@/lib/conversations";
-import { logout, useSession } from "@/lib/auth";
+import Link from "next/link";
+import { homeFor, logout, useSession } from "@/lib/auth";
 import { useSettings } from "@/lib/settings";
 import { BotAvatar } from "../character/Character";
 import { IconPanel, IconPlus, IconTrash, IconX } from "../icons";
@@ -153,6 +154,9 @@ export function Sidebar({
               <p className="truncate text-[13px] font-medium">{session.company || "Mi cuenta"}</p>
               <p className="truncate text-[11px] text-subtle">{session.email}</p>
             </div>
+            <Link href={homeFor(session.role)} className="shrink-0 rounded-lg px-2.5 py-1.5 text-[13px] font-medium text-muted transition hover:bg-[var(--glass-solid)] hover:text-fg">
+              Consola
+            </Link>
             <button
               onClick={logout}
               className="shrink-0 rounded-lg px-2.5 py-1.5 text-[13px] font-medium text-muted transition hover:bg-[var(--glass-solid)] hover:text-fg"

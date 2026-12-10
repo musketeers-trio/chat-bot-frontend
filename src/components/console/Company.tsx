@@ -1,0 +1,495 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { apiBaseUrl, apiIsLive, testConnection } from "@/lib/api";
+import { useSession } from "@/lib/auth";
+import {
+  activeKeys,
+  companyByEmail,
+  createKey,
+  GLOBAL_RULES,
+  keysOf,
+  PROVIDERS,
+  removeByok,
+  resubmitCompany,
+  revokeKey,
+  saveByok,
+  saveRules,
+  usePlatform,
+  ackCompany,
+  type Company as CompanyT,
+  type Platform,
+  type Provider,
+  type Rules,
+} from "@/lib/platform";
+import { Character } from "../character/Character";
+import { Field, fmtDate, fmtNum, SecretBanner, StatusPill, Switch, Tabs } from "./ui";
+import { Shell } from "./Shell";
+
+type Section = "keys" | "ia" | "reglas";
+
+export function Company() {
+  const p = usePlatform();
+  const session = useSession();
+  if (!p || !session) return null;
+  const c = companyByEmail(p, session.email);
+  const links = [
+    { href: "/", label: "Probar a Musk" },
+    { href: "/personalizar", label: "Personalizar" },
+  ];
+
+  if (!c) {
+    return (
+      <Shell title="Consola de empresa" subtitle={session.company || "Empresa"} links={links}>
+        <p className="text-muted">No encontramos tu empresa. Cierra sesión y vuelve a entrar.</p>
+      </Shell>
+    );
+  }
+
+  return (
+    <Shell title={c.name} subtitle="Consola de empresa" links={c.status === "approved" ? links : []}>
+      {c.status === "approved" ? <Approved c={c} p={p} /> : <NotApproved c={c} />}
+    </Shell>
+  );
+}
+
+/* ---------- not live yet ---------- */
+
+function NotApproved({ c }: { c: CompanyT }) {
+  const copy = {
+    pending: {
+      title: "Estamos revisando tu empresa",
+      body: "Cuando el equipo de Musk la apruebe podrás crear tus keys, conectar tu proveedor de IA y abrir el chat. Esta pantalla se actualiza sola.",
+    },
+    rejected: { title: "No pudimos aprobar tu solicitud", body: "Revisa el motivo, corrige lo que haga falta y vuelve a pedir la revisión." },
+    suspended: { title: "Tu cuenta está suspendida", body: "Tus keys dejaron de funcionar mientras dure la suspensión. Escríbele al equipo de Musk para resolverlo." },
+    approved: { title: "", body: "" },
+  }[c.status];
+
+  return (
+    <section className="hero glass rise" aria-label="Estado de tu empresa">
+      <div className="hero__orb" aria-hidden>
+        <Character state={c.status === "pending" ? "thinking" : "idle"} mood="neutral" size={132} interactive={false} />
+      </div>
+      <div className="hero__body">
+        <StatusPill status={c.status} />
+        <h2 className="hero__title mt-3">{copy.title}</h2>
+        <p className="mt-2 max-w-xl text-[15px] text-muted">{copy.body}</p>
+        {c.reason && (
+          <p className="mt-4 max-w-xl rounded-2xl border border-line bg-[var(--glass-solid)] px-4 py-3 text-[15px]">
+            <span className="text-subtle">Motivo: </span>
+            {c.reason}
+          </p>
+        )}
+        {c.status === "pending" && (
+          <ol className="stepper mt-6" aria-label="Avance de la revisión">
+            <li data-s="done">
+              <i />
+              <span>Solicitud enviada</span>
+              <small>{fmtDate(c.createdAt)}</small>
+            </li>
+            <li data-s="active">
+              <i />
+              <span>Revisión de Musk</span>
+              <small>En curso</small>
+            </li>
+            <li>
+              <i />
+              <span>Consola activa</span>
+              <small>Pendiente</small>
+            </li>
+          </ol>
+        )}
+        {c.status === "rejected" && (
+          <button className="cbtn cbtn--primary glass-pill mt-6" onClick={() => resubmitCompany(c.id)}>
+            Pedir revisión otra vez
+          </button>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/* ---------- live ---------- */
+
+function Approved({ c, p }: { c: CompanyT; p: Platform }) {
+  const [section, setSection] = useState<Section>("keys");
+  const [secret, setSecret] = useState<{ secret: string; label: string } | null>(null);
+  const hasKey = activeKeys(keysOf(p, c.id)).length > 0;
+  const hasAi = !!c.byok;
+  const hasRules = c.rules.onlyMyBusiness || c.rules.noPrices || c.rules.handoff || c.rules.hidePersonalData || !!c.rules.extra;
+  const live = hasKey && hasAi;
+  const next: { id: Section; label: string } | null = !hasKey
+    ? { id: "keys", label: "Crear mi primera key" }
+    : !hasAi
+      ? { id: "ia", label: "Conectar mi proveedor de IA" }
+      : !hasRules
+        ? { id: "reglas", label: "Definir mis reglas" }
+        : null;
+  const missing = [hasKey, hasAi].filter((x) => !x).length;
+
+  const issued = keysOf(p, c.id).filter((k) => k.createdBy === "super" && !k.revokedAt);
+
+  return (
+    <>
+      {c.notice && (
+        <section className="hero welcome glass rise" aria-label="Aviso">
+          <div className="hero__orb" aria-hidden>
+            <Character state="idle" mood="happy" size={132} interactive={false} />
+          </div>
+          <div className="hero__body">
+            <p className="text-sm text-subtle">{c.notice === "approved" ? "Solicitud aprobada" : "Cuenta reactivada"}</p>
+            <h2 className="hero__title mt-1">{c.notice === "approved" ? "¡Fuiste aprobado!" : "Tu cuenta está activa otra vez."}</h2>
+            <p className="mt-2 max-w-xl text-[15px] text-muted">
+              Ya puedes crear tus keys, conectar tu proveedor de IA y abrir el chat. Tu tope es de {fmtNum(c.cap.rpm)} requests por minuto y {fmtNum(c.cap.monthlyTokens)} tokens al mes.
+            </p>
+            {issued.length > 0 && (
+              <p className="mt-3 max-w-xl rounded-2xl border border-line bg-[var(--glass-solid)] px-4 py-3 text-[15px]">
+                El equipo de Musk te emitió {issued.length === 1 ? "la key" : "las keys"} {issued.map((k) => `«${k.label}» (…${k.last4})`).join(", ")}. Te la entregan completa aparte; también puedes crear las tuyas.
+              </p>
+            )}
+            <button className="cbtn cbtn--primary glass-pill mt-5 !h-11" onClick={() => ackCompany(c.id)}>
+              Empezar
+            </button>
+          </div>
+        </section>
+      )}
+
+      <section className="hero glass rise" aria-label="Estado de tu conexión">
+        <div className="hero__orb" aria-hidden>
+          <Character state="idle" mood={live ? "happy" : "neutral"} size={132} interactive={false} />
+        </div>
+        <div className="hero__body">
+          <p className="text-sm text-subtle">{live ? "En vivo" : "Casi listo"}</p>
+          <h2 className="hero__title mt-1">
+            {live ? "Tu asistente está conectado." : `Te ${missing === 1 ? "falta 1 paso" : "faltan 2 pasos"} para salir en vivo.`}
+          </h2>
+
+          <div className="pipe mt-6" aria-label="Cómo está conectado">
+            <PipeNode name="Tu app" status={hasKey ? "Con key" : "Sin key"} on={hasKey} />
+            <span className="pipe__line" data-on={hasKey} aria-hidden />
+            <PipeNode name="Musk" status="Activo" on />
+            <span className="pipe__line" data-on={hasAi} aria-hidden />
+            <PipeNode name="Tu IA" status={c.byok ? PROVIDERS[c.byok.provider].label : "Sin conectar"} on={hasAi} />
+          </div>
+
+          {next && (
+            <button className="cbtn cbtn--primary glass-pill mt-6 !h-11" onClick={() => setSection(next.id)}>
+              {next.label}
+            </button>
+          )}
+        </div>
+      </section>
+
+      <Tabs
+        label="Secciones"
+        value={section}
+        onChange={setSection}
+        tabs={[
+          { id: "keys", label: "Keys y conexión", badge: activeKeys(keysOf(p, c.id)).length },
+          { id: "ia", label: "Proveedor de IA", badge: hasAi ? "Conectado" : "Falta", hot: !hasAi },
+          { id: "reglas", label: "Reglas y límites" },
+        ]}
+      />
+
+      {secret && <SecretBanner secret={secret.secret} label={secret.label} onDone={() => setSecret(null)} />}
+
+      {section === "keys" && <KeysTab c={c} p={p} onSecret={setSecret} />}
+      {section === "ia" && <ProviderTab c={c} />}
+      {section === "reglas" && <RulesTab c={c} />}
+    </>
+  );
+}
+
+function PipeNode({ name, status, on }: { name: string; status: string; on: boolean }) {
+  return (
+    <div className="pipe__node glass" data-on={on}>
+      <span className="pipe__dot" />
+      <span className="leading-tight">
+        <span className="block text-[15px] font-semibold">{name}</span>
+        <span className="block text-xs text-muted">{status}</span>
+      </span>
+    </div>
+  );
+}
+
+/* Keys + how to connect */
+function KeysTab({ c, p, onSecret }: { c: CompanyT; p: Platform; onSecret: (s: { secret: string; label: string }) => void }) {
+  const ks = keysOf(p, c.id);
+  const [label, setLabel] = useState("");
+  const [sureId, setSureId] = useState<string | null>(null);
+
+  return (
+    <div className="grid gap-5 lg:grid-cols-2">
+      <section className="glass panel" aria-label="API keys">
+        <h2 className="text-lg font-semibold">API keys</h2>
+        <p className="mt-1 text-sm text-muted">Con una key tu app le habla a Musk. Se muestra completa solo al crearla.</p>
+        <form
+          className="mt-4 flex flex-col gap-2 sm:flex-row"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!label.trim()) return;
+            const r = createKey(c.id, label, "company");
+            onSecret({ secret: r.secret, label: r.key.label });
+            setLabel("");
+          }}
+        >
+          <input aria-label="Nombre de la nueva key" placeholder="Nombre, por ejemplo Producción" className="input !py-2.5 flex-1" value={label} onChange={(e) => setLabel(e.target.value)} />
+          <button className="cbtn cbtn--primary glass-pill" type="submit" disabled={!label.trim()}>
+            Crear key
+          </button>
+        </form>
+        <div className="mt-3">
+          {ks.length === 0 && <p className="py-6 text-center text-sm text-muted">Aún no tienes keys.</p>}
+          {ks.map((k) => (
+            <div key={k.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-line py-3 first:border-0">
+              <div className="min-w-0">
+                <p className="truncate text-[15px] font-medium">{k.label}</p>
+                <p className="secret text-[13px] text-muted">
+                  {k.prefix}…{k.last4} · {k.createdBy === "super" ? "emitida por Musk" : "creada por ti"}
+                </p>
+              </div>
+              {k.revokedAt ? (
+                <span className="pill" data-s="revoked">
+                  Revocada
+                </span>
+              ) : sureId === k.id ? (
+                <span className="flex items-center gap-2 text-sm">
+                  ¿Revocar?
+                  <button className="cbtn cbtn--danger !h-8" onClick={() => (revokeKey(k.id, "company"), setSureId(null))}>
+                    Sí
+                  </button>
+                  <button className="cbtn !h-8" onClick={() => setSureId(null)}>
+                    No
+                  </button>
+                </span>
+              ) : (
+                <button className="cbtn !h-8" onClick={() => setSureId(k.id)}>
+                  Revocar
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <Connection />
+    </div>
+  );
+}
+
+function Connection() {
+  const [state, setState] = useState<"idle" | "testing" | "ok" | "fail">("idle");
+  const [info, setInfo] = useState("");
+  const abort = useRef<AbortController | null>(null);
+  useEffect(() => () => abort.current?.abort(), []);
+  const base = apiBaseUrl();
+
+  const test = async () => {
+    abort.current?.abort();
+    abort.current = new AbortController();
+    setState("testing");
+    const r = await testConnection(abort.current.signal);
+    setState(r.ok ? "ok" : "fail");
+    setInfo(r.ok ? `${r.ms} ms${r.simulated ? " · simulada, aún sin backend" : ""}` : "No hubo respuesta del servidor.");
+  };
+
+  return (
+    <section className="glass panel" aria-label="Conexión">
+      <h2 className="text-lg font-semibold">Conecta tu app</h2>
+      <p className="mt-1 text-sm text-muted">Haz la llamada desde tu servidor, nunca desde el navegador de tus usuarios. La key va en la cabecera.</p>
+      <pre className="secret mt-4 overflow-x-auto rounded-2xl border border-line bg-[var(--glass-solid)] p-4 text-[12.5px] leading-relaxed">{`curl ${base}/chat/messages \\
+  -H "Authorization: Bearer mk_live_…" \\
+  -H "Content-Type: application/json" \\
+  -d '{"message":"Hola"}'`}</pre>
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <button className="cbtn" onClick={test} disabled={state === "testing"}>
+          {state === "testing" ? "Probando…" : "Probar conexión"}
+        </button>
+        <p role="status" className={`text-sm ${state === "fail" ? "text-danger" : "text-muted"}`}>
+          {state === "ok" && `Conectado · ${info}`}
+          {state === "fail" && info}
+        </p>
+      </div>
+      {!apiIsLive() && <p className="mt-3 text-[13px] text-subtle">La URL de arriba es de ejemplo hasta que se configure la del backend.</p>}
+    </section>
+  );
+}
+
+/* BYOK */
+function ProviderTab({ c }: { c: CompanyT }) {
+  const [provider, setProvider] = useState<Provider>(c.byok?.provider ?? "openai");
+  const [model, setModel] = useState(c.byok?.model ?? PROVIDERS[c.byok?.provider ?? "openai"].models[0]);
+  const [secret, setSecret] = useState("");
+  const [show, setShow] = useState(false);
+  const [err, setErr] = useState("");
+
+  const pick = (pr: Provider) => {
+    setProvider(pr);
+    setModel(PROVIDERS[pr].models[0]);
+  };
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (secret.trim().length < 20) return setErr("Esa key parece incompleta. Cópiala completa desde tu proveedor.");
+    saveByok(c.id, { provider, model, secret });
+    setSecret("");
+    setErr("");
+    setShow(false);
+  };
+
+  return (
+    <section className="glass panel max-w-2xl" aria-label="Proveedor de IA">
+      <h2 className="text-lg font-semibold">Tu proveedor de IA</h2>
+      <p className="mt-1 text-sm text-muted">Musk usa tu propia key para generar las respuestas, así que el consumo va a tu cuenta con el proveedor.</p>
+
+      {c.byok && (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-[var(--glass-solid)] px-4 py-3">
+          <div>
+            <p className="text-[15px] font-medium">
+              {PROVIDERS[c.byok.provider].label} · {c.byok.model}
+            </p>
+            <p className="secret text-[13px] text-muted">••••••••{c.byok.last4} · conectada {fmtDate(c.byok.updatedAt)}</p>
+          </div>
+          <button className="cbtn cbtn--danger !h-8" onClick={() => removeByok(c.id)}>
+            Quitar
+          </button>
+        </div>
+      )}
+
+      <form onSubmit={submit} className="mt-5 grid gap-4" noValidate>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Proveedor">
+            {({ id }) => (
+              <select id={id} className="input !py-2.5" value={provider} onChange={(e) => pick(e.target.value as Provider)}>
+                {Object.entries(PROVIDERS).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v.label}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
+          <Field label="Modelo">
+            {({ id }) => (
+              <select id={id} className="input !py-2.5" value={model} onChange={(e) => setModel(e.target.value)}>
+                {PROVIDERS[provider].models.map((m) => (
+                  <option key={m}>{m}</option>
+                ))}
+              </select>
+            )}
+          </Field>
+        </div>
+        <Field label={c.byok ? "Reemplazar la key" : "Key del proveedor"} hint="Se guarda cifrada y no se vuelve a mostrar." error={err}>
+          {({ id, describedBy }) => (
+            <div className="relative">
+              <input
+                id={id}
+                aria-describedby={describedBy}
+                aria-invalid={err ? true : undefined}
+                type={show ? "text" : "password"}
+                autoComplete="off"
+                spellCheck={false}
+                className="input !py-2.5 !pr-20"
+                placeholder="Pega tu key aquí"
+                value={secret}
+                onChange={(e) => {
+                  setSecret(e.target.value);
+                  setErr("");
+                }}
+              />
+              <button type="button" aria-pressed={show} onClick={() => setShow((v) => !v)} className="absolute top-1/2 right-2 -translate-y-1/2 rounded-lg px-2.5 py-1.5 text-[13px] font-medium text-muted hover:text-fg">
+                {show ? "Ocultar" : "Ver"}
+              </button>
+            </div>
+          )}
+        </Field>
+        <div>
+          <button className="cbtn cbtn--primary glass-pill" type="submit" disabled={!secret}>
+            {c.byok ? "Actualizar" : "Conectar"}
+          </button>
+        </div>
+      </form>
+    </section>
+  );
+}
+
+/* Rules + limits */
+function RulesTab({ c }: { c: CompanyT }) {
+  const [rules, setRules] = useState<Rules>(c.rules);
+  const [rpm, setRpm] = useState(String(c.limits.rpm));
+  const [tokens, setTokens] = useState(String(c.limits.monthlyTokens));
+  const [saved, setSaved] = useState(false);
+  const set = <K extends keyof Rules>(k: K, v: Rules[K]) => {
+    setRules((r) => ({ ...r, [k]: v }));
+    setSaved(false);
+  };
+  const rpmN = Number(rpm);
+  const tokN = Number(tokens);
+  const rpmErr = rpmN > c.cap.rpm ? `El máximo para tu empresa es ${fmtNum(c.cap.rpm)}.` : rpmN < 1 ? "Escribe un número mayor a 0." : "";
+  const tokErr = tokN > c.cap.monthlyTokens ? `El máximo para tu empresa es ${fmtNum(c.cap.monthlyTokens)}.` : tokN < 1 ? "Escribe un número mayor a 0." : "";
+
+  return (
+    <div className="grid gap-5 lg:grid-cols-2">
+      <section className="glass panel" aria-label="Reglas">
+        <h2 className="text-lg font-semibold">Reglas de Musk</h2>
+        <p className="mt-1 text-sm text-muted">Estas reglas son de la plataforma y siempre aplican. Tú solo puedes añadir restricciones.</p>
+        <ul className="mt-4 grid gap-2 text-[14.5px]">
+          {GLOBAL_RULES.map((r) => (
+            <li key={r} className="flex gap-3 rounded-2xl border border-line px-4 py-2.5 text-muted">
+              <span aria-hidden className="text-subtle">
+                ·
+              </span>
+              {r}
+            </li>
+          ))}
+        </ul>
+        <p className="mt-6 mb-3 text-sm font-medium">Tus restricciones</p>
+        <div className="grid gap-2">
+          <Switch checked={rules.onlyMyBusiness} onChange={(v) => set("onlyMyBusiness", v)} label="Solo temas de mi negocio" hint="Musk no responde fuera de lo que hace tu empresa." />
+          <Switch checked={rules.noPrices} onChange={(v) => set("noPrices", v)} label="No hablar de precios" hint="Dirige esas preguntas a tu equipo comercial." />
+          <Switch checked={rules.handoff} onChange={(v) => set("handoff", v)} label="Pasar a una persona si se pide" />
+          <Switch checked={rules.hidePersonalData} onChange={(v) => set("hidePersonalData", v)} label="Ocultar datos personales en las respuestas" />
+        </div>
+        <div className="mt-4">
+          <Field label="Instrucciones propias" hint="Solo pueden restringir lo que Musk hace, no ampliarlo.">
+            {({ id, describedBy }) => (
+              <textarea id={id} aria-describedby={describedBy} rows={3} maxLength={600} className="input !py-2.5 !text-[15px]" value={rules.extra} onChange={(e) => set("extra", e.target.value)} />
+            )}
+          </Field>
+        </div>
+      </section>
+
+      <section className="glass panel self-start" aria-label="Límites">
+        <h2 className="text-lg font-semibold">Límites de uso</h2>
+        <p className="mt-1 text-sm text-muted">Pon topes más bajos que el máximo de tu plan para controlar el gasto.</p>
+        <div className="mt-4 grid gap-4">
+          <Field label="Requests por minuto" hint={`Máximo ${fmtNum(c.cap.rpm)}`} error={rpmErr}>
+            {({ id, describedBy }) => (
+              <input id={id} aria-describedby={describedBy} aria-invalid={rpmErr ? true : undefined} inputMode="numeric" className="input !py-2.5" value={rpm} onChange={(e) => (setRpm(e.target.value.replace(/\D/g, "")), setSaved(false))} />
+            )}
+          </Field>
+          <Field label="Tokens por mes" hint={`Máximo ${fmtNum(c.cap.monthlyTokens)}`} error={tokErr}>
+            {({ id, describedBy }) => (
+              <input id={id} aria-describedby={describedBy} aria-invalid={tokErr ? true : undefined} inputMode="numeric" className="input !py-2.5" value={tokens} onChange={(e) => (setTokens(e.target.value.replace(/\D/g, "")), setSaved(false))} />
+            )}
+          </Field>
+        </div>
+        <div className="mt-6 flex items-center gap-3">
+          <button
+            className="cbtn cbtn--primary glass-pill"
+            disabled={!!rpmErr || !!tokErr}
+            onClick={() => {
+              saveRules(c.id, rules, { rpm: rpmN, monthlyTokens: tokN });
+              setSaved(true);
+            }}
+          >
+            Guardar cambios
+          </button>
+          <span role="status" className="text-sm text-muted">
+            {saved && "Guardado"}
+          </span>
+        </div>
+      </section>
+    </div>
+  );
+}

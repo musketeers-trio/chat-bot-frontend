@@ -5,7 +5,9 @@
 
 .login {
   position: relative;
-  min-height: 100dvh;
+  height: 100dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   isolation: isolate;

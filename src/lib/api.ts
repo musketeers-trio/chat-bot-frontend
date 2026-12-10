@@ -127,3 +127,25 @@ function mockReply(message: string, tone: Tone, userName: string, signal?: Abort
     });
   });
 }
+
+/** Base URL the company's own app must call. Empty until the backend URL is configured. */
+export const apiBaseUrl = () => (API_URL ? `${API_URL}/api/v1` : "https://api.tu-dominio.com/api/v1");
+export const apiIsLive = () => Boolean(API_URL);
+
+// TODO(backend): confirm the health route.
+const HEALTH_PATH = "/api/v1/health";
+
+/** Pings the backend. Without NEXT_PUBLIC_API_URL it is simulated so the flow can be designed. */
+export async function testConnection(signal?: AbortSignal): Promise<{ ok: boolean; simulated: boolean; ms: number }> {
+  const t0 = performance.now();
+  if (!API_URL) {
+    await new Promise((r) => setTimeout(r, 900));
+    return { ok: true, simulated: true, ms: Math.round(performance.now() - t0) };
+  }
+  try {
+    const res = await fetch(`${API_URL}${HEALTH_PATH}`, { signal, headers: { Accept: "application/json" } });
+    return { ok: res.ok, simulated: false, ms: Math.round(performance.now() - t0) };
+  } catch {
+    return { ok: false, simulated: false, ms: Math.round(performance.now() - t0) };
+  }
+}

@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { ApiError, type ApiFailure, type ApiSuccess } from "./api";
+import { ensureCompany } from "./platform";
 
 /**
  * Sign-in for the company console.
@@ -15,7 +16,11 @@ import { ApiError, type ApiFailure, type ApiSuccess } from "./api";
  * (who is signed in), never a token or a password.
  */
 
-export type Session = { email: string; company: string };
+export type Role = "super" | "company";
+export type Session = { email: string; company: string; role: Role };
+
+/** Where each role lands after signing in. */
+export const homeFor = (role: Role) => (role === "super" ? "/admin" : "/empresa");
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 // TODO(backend): confirm path, payload and session mechanism (cookie vs token) with the backend team.
@@ -32,7 +37,10 @@ function read(): Session | null {
   try {
     const raw = localStorage.getItem(KEY);
     const v = raw ? (JSON.parse(raw) as Partial<Session>) : null;
-    cache = v && typeof v.email === "string" ? { email: v.email, company: typeof v.company === "string" ? v.company : "" } : null;
+    cache =
+      v && typeof v.email === "string"
+        ? { email: v.email, company: typeof v.company === "string" ? v.company : "", role: v.role === "super" ? "super" : "company" }
+        : null;
   } catch {
     cache = null;
   }
@@ -78,6 +86,8 @@ export function logout() {
 export async function login(input: { email: string; password: string }, signal?: AbortSignal): Promise<Session> {
   const email = input.email.trim();
   const session = API_URL ? await remoteLogin({ ...input, email }, signal) : await localLogin({ ...input, email }, signal);
+  // Local stand-in only: a first sign-in from a new company registers it as "pending" review.
+  if (!API_URL && session.role === "company") ensureCompany(session.email, session.company);
   save(session);
   return session;
 }
@@ -90,7 +100,7 @@ async function remoteLogin(input: { email: string; password: string }, signal?: 
     body: JSON.stringify(input),
     signal,
   });
-  const body = (await res.json().catch(() => null)) as ApiSuccess<{ user: { email: string }; tenant?: { name?: string } }> | ApiFailure | null;
+  const body = (await res.json().catch(() => null)) as ApiSuccess<{ user: { email: string; role?: string }; tenant?: { name?: string } }> | ApiFailure | null;
   if (!res.ok || !body || "error" in body) {
     const err = body && "error" in body ? body.error : null;
     const message =
@@ -99,7 +109,12 @@ async function remoteLogin(input: { email: string; password: string }, signal?: 
         : (err?.message ?? "No pudimos conectar. Inténtalo de nuevo.");
     throw new ApiError(err?.code ?? `http_${res.status}`, message);
   }
-  return { email: body.data.user.email, company: body.data.tenant?.name ?? "" };
+  return {
+    email: body.data.user.email,
+    company: body.data.tenant?.name ?? "",
+    // TODO(backend): confirm how the role is exposed (user.role?) and its values.
+    role: body.data.user.role === "super" ? "super" : "company",
+  };
 }
 
 /* Local stand-in (prototype only): any valid email with an 8+ character password gets in. */
@@ -118,5 +133,7 @@ async function localLogin(input: { email: string; password: string }, signal?: A
   }
   const domain = input.email.split("@")[1].split(".")[0];
   const company = FREE_MAIL.test(domain) ? "" : domain.charAt(0).toUpperCase() + domain.slice(1);
-  return { email: input.email, company };
+  // Stand-in rule: the Musk team signs in with an @musk.ai address.
+  const role: Role = /@musk\.ai$/i.test(input.email) ? "super" : "company";
+  return { email: input.email, company: role === "super" ? "Musk" : company, role };
 }
