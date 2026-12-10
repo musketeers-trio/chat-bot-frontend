@@ -62,7 +62,7 @@ export function useChat() {
       if (filler) audioRef.current = filler.cancel;
 
       try {
-        const res = await sendMessage({ conversationId: conv.id, message: content, history, tone: getSettings().tone }, ctrl.signal);
+        const res = await sendMessage({ conversationId: conv.id, message: content, history, tone: getSettings().tone, userName: getSettings().userName }, ctrl.signal);
         if (filler) await filler.promise;
         if (ctrl.signal.aborted) throw new DOMException("Aborted", "AbortError");
 

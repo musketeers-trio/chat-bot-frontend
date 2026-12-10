@@ -37,10 +37,10 @@ const CHAT_PATH = "/api/v1/chat/messages";
 export type Tone = "cercano" | "profesional" | "divertido" | "calmado";
 
 export async function sendMessage(
-  input: { conversationId: string; message: string; history: ChatTurn[]; tone: Tone },
+  input: { conversationId: string; message: string; history: ChatTurn[]; tone: Tone; userName?: string },
   signal?: AbortSignal,
 ): Promise<ChatReply> {
-  if (!API_URL) return mockReply(input.message, input.tone, signal);
+  if (!API_URL) return mockReply(input.message, input.tone, input.userName ?? "", signal);
 
   const res = await fetch(`${API_URL}${CHAT_PATH}`, {
     method: "POST",
@@ -50,6 +50,7 @@ export async function sendMessage(
       message: input.message,
       history: input.history,
       tone: input.tone, // desired speaking style, for the assistant's prompt
+      user_name: input.userName || undefined, // how to address the user (TODO: confirm field with backend)
     }),
     signal,
   });
@@ -103,16 +104,21 @@ const FALLBACK = {
 };
 
 // How each style opens and closes a reply (mock only; the real model gets `tone`)
-const TONE_WRAP: Record<Tone, (r: string) => string> = {
-  cercano: (r) => r,
+const TONE_WRAP: Record<Tone, (r: string, n: string) => string> = {
+  cercano: (r, n) => {
+    if (!n) return r;
+    const bang = r.startsWith("¡");
+    const rest = bang ? r.slice(1) : r;
+    return `${bang ? "¡" : ""}${n}, ${rest.charAt(0).toLowerCase()}${rest.slice(1)}`;
+  },
   profesional: (r) => r.replace(/^¡?[^.!?]*[!.]\s*/, "").replace(/^./, (c) => c.toUpperCase()),
-  divertido: (r) => `¡Uy, me encanta esta! ${r} 😄`,
-  calmado: (r) => `Tranquilo, vamos paso a paso. ${r}`,
+  divertido: (r, n) => `¡Uy${n ? `, ${n}` : ""}, me encanta esta! ${r} 😄`,
+  calmado: (r, n) => `Tranquilo${n ? `, ${n}` : ""}, vamos paso a paso. ${r}`,
 };
 
-function mockReply(message: string, tone: Tone, signal?: AbortSignal): Promise<ChatReply> {
+function mockReply(message: string, tone: Tone, userName: string, signal?: AbortSignal): Promise<ChatReply> {
   const hit = MOCKS.find((m) => m.match.test(message)) ?? FALLBACK;
-  const reply = TONE_WRAP[tone](hit.reply);
+  const reply = TONE_WRAP[tone](hit.reply, userName);
   return new Promise((resolve, reject) => {
     const t = setTimeout(() => resolve({ reply, suggestions: hit.suggestions }), 700 + Math.random() * 700);
     signal?.addEventListener("abort", () => {

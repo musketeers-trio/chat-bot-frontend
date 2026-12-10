@@ -11,24 +11,21 @@ import {
   IconSparkle,
   IconStop,
   IconTrash,
-  IconX,
 } from "../icons";
 import { setTheme, useTheme } from "../ThemeToggle";
 import {
   ACCENTS,
-  ACCESSORIES,
   HEADERS,
-  SKINS,
   TONES,
   resetSettings,
   useApplyLook,
   useSettings,
   type HeaderStyle,
   type Settings,
-  type Skin,
   type Tone,
 } from "@/lib/settings";
-import { SHAPES, shapePath, type Shape } from "@/lib/shapes";
+import { COSTUMES } from "@/lib/costumes";
+import { OrbAvatar } from "../character/Orb";
 import {
   browserVoices,
   resetVoiceCache,
@@ -54,11 +51,11 @@ type VoiceList = {
 };
 
 const SAMPLE: Record<Tone, (n: string) => string> = {
-  cercano: (n) => `¡Hola! Soy ${n}. Así suena mi voz cuando charlamos.`,
+  cercano: (n) => `¡Hola${n}! Soy Musk. Así suena mi voz cuando charlamos.`,
   profesional: (n) =>
-    `Hola, soy ${n}. Estoy listo para ayudarte con lo que necesites.`,
-  divertido: (n) => `¡Holaaa! Soy ${n}, ¿empezamos algo genial?`,
-  calmado: (n) => `Hola… soy ${n}. Tranquilo, aquí estoy para ayudarte.`,
+    `Hola${n}, soy Musk. Estoy listo para ayudarte con lo que necesites.`,
+  divertido: (n) => `¡Holaaa${n}! Soy Musk, ¿empezamos algo genial?`,
+  calmado: (n) => `Hola${n}… soy Musk. Tranquilo, aquí estoy para ayudarte.`,
 };
 
 /**
@@ -84,7 +81,9 @@ export function Studio() {
   const play = () => {
     playing.current?.cancel();
     setPreview("speaking");
-    const h = speak(SAMPLE[s.tone](s.name));
+    const h = speak(
+      SAMPLE[s.tone](s.userName.trim() ? `, ${s.userName.trim()}` : ""),
+    );
     playing.current = h;
     h.promise.then(() => playing.current === h && setPreview("idle"));
   };
@@ -199,97 +198,22 @@ export function Studio() {
               </div>
             )}
             {tab === "personaje" && (
-              <div
-                key="personaje"
-                className="fade-up grid gap-x-8 gap-y-6 xl:grid-cols-2"
-              >
-                <Field label="Forma del personaje" wide>
-                  <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-                    {SHAPES.map((sh) => (
+              <div key="personaje" className="fade-up grid gap-y-6">
+                <Field label="Disfraz" wide>
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    {COSTUMES.map((c) => (
                       <button
-                        key={sh.id}
-                        onClick={() => set({ shape: sh.id })}
-                        aria-pressed={s.shape === sh.id}
-                        className={`group flex flex-col items-center gap-1.5 rounded-2xl border px-2 pt-3 pb-2.5 transition ${
-                          s.shape === sh.id
+                        key={c.id}
+                        onClick={() => set({ costume: c.id })}
+                        aria-pressed={s.costume === c.id}
+                        className={`flex flex-col items-center gap-2 rounded-2xl border px-2 pt-3.5 pb-3 transition ${
+                          s.costume === c.id
                             ? "border-[var(--accent)] bg-[color-mix(in_oklab,var(--accent)_10%,transparent)]"
                             : "border-line hover:bg-[var(--glass-solid)]"
                         }`}
                       >
-                        <ShapeThumb shape={sh.id} />
-                        <span className="text-xs font-medium">{sh.label}</span>
-                        <span className="-mt-1 text-[10px] text-subtle">
-                          {sh.hint}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </Field>
-                <Field label="Color del personaje">
-                  <div className="flex flex-wrap gap-2.5">
-                    <SkinButton
-                      on={s.skin === "accent"}
-                      onClick={() => set({ skin: "accent" })}
-                      label="Como el acento"
-                    >
-                      <span
-                        className="block size-full rounded-[38%]"
-                        style={{
-                          background: `linear-gradient(140deg, color-mix(in oklab, ${s.accent} 45%, white), ${s.accent})`,
-                        }}
-                      />
-                    </SkinButton>
-                    {(Object.keys(SKINS) as Exclude<Skin, "accent">[]).map(
-                      (k) => {
-                        const [c1, c2, c3] = SKINS[k].colors;
-                        return (
-                          <SkinButton
-                            key={k}
-                            on={s.skin === k}
-                            onClick={() => set({ skin: k })}
-                            label={SKINS[k].label}
-                          >
-                            <span
-                              className="block size-full rounded-[38%]"
-                              style={{
-                                background: `radial-gradient(circle at 30% 25%, ${c1}, transparent 60%), linear-gradient(140deg, ${c2}, ${c3})`,
-                              }}
-                            />
-                          </SkinButton>
-                        );
-                      },
-                    )}
-                  </div>
-                </Field>
-                <Field label="Accesorio">
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      onClick={() => set({ accessory: "" })}
-                      aria-pressed={!s.accessory}
-                      className={`grid size-11 place-items-center rounded-2xl border text-muted transition ${
-                        !s.accessory
-                          ? "border-[var(--accent)] bg-[color-mix(in_oklab,var(--accent)_12%,transparent)]"
-                          : "border-line hover:bg-[var(--glass-solid)]"
-                      }`}
-                      title="Sin accesorio"
-                      aria-label="Sin accesorio"
-                    >
-                      <IconX size={16} />
-                    </button>
-                    {ACCESSORIES.map((a) => (
-                      <button
-                        key={a.emoji}
-                        onClick={() => set({ accessory: a.emoji })}
-                        aria-pressed={s.accessory === a.emoji}
-                        title={a.label}
-                        aria-label={a.label}
-                        className={`grid size-11 place-items-center rounded-2xl border text-2xl transition hover:scale-110 ${
-                          s.accessory === a.emoji
-                            ? "border-[var(--accent)] bg-[color-mix(in_oklab,var(--accent)_12%,transparent)]"
-                            : "border-line hover:bg-[var(--glass-solid)]"
-                        }`}
-                      >
-                        {a.emoji}
+                        <OrbAvatar costume={c.id} size={44} />
+                        <span className="text-sm font-medium">{c.label}</span>
                       </button>
                     ))}
                   </div>
@@ -360,14 +284,18 @@ export function Studio() {
                 key="contenido"
                 className="fade-up grid gap-x-8 gap-y-6 xl:grid-cols-2"
               >
-                <Field label="Nombre">
+                <Field label="¿Cómo te llamo?">
                   <input
-                    value={s.name}
-                    maxLength={20}
-                    onChange={(e) => set({ name: e.target.value })}
+                    value={s.userName}
+                    maxLength={30}
+                    onChange={(e) => set({ userName: e.target.value })}
                     className="input"
-                    placeholder="Musk"
+                    placeholder="Tu nombre, ej. Pablo"
+                    autoComplete="given-name"
                   />
+                  <p className="mt-2 text-xs text-subtle">
+                    {s.name} te saludará y te hablará por tu nombre.
+                  </p>
                 </Field>
                 <Field label="Mensaje de bienvenida" wide>
                   <textarea
@@ -471,6 +399,7 @@ function PreviewCard({
         data-header={s.header}
       >
         <Character
+          interactive={false}
           state={state}
           size={compact ? 64 : 92}
           label={`${s.name}. Toca para oír su voz`}
@@ -478,7 +407,9 @@ function PreviewCard({
         />
         <div className="flex min-w-0 flex-col items-start lg:items-center">
           <p className="text-lg font-semibold tracking-tight lg:mt-6 lg:text-xl">
-            Hola, soy {s.name}
+            {s.userName.trim()
+              ? `Hola ${s.userName.trim()}, soy ${s.name}`
+              : `Hola, soy ${s.name}`}
           </p>
           <p className="mt-1 line-clamp-2 hidden max-w-xs text-sm text-muted lg:block">
             {s.subtitle}
@@ -498,7 +429,9 @@ function PreviewCard({
       </div>
       <div className="hidden space-y-3 px-5 pb-5 lg:block">
         <div className="glass rounded-3xl rounded-tl-lg px-4 py-2.5 text-sm">
-          ¡Hola! ¿En qué te ayudo hoy?
+          {s.userName.trim()
+            ? `¡Hola, ${s.userName.trim()}! ¿En qué te ayudo hoy?`
+            : "¡Hola! ¿En qué te ayudo hoy?"}
         </div>
         <div className="overflow-hidden rounded-2xl border border-line [@media(max-height:760px)]:hidden">
           <p className="flex items-center gap-2 bg-[var(--glass-solid)] px-3.5 py-2 text-xs text-subtle">
@@ -586,36 +519,6 @@ function Tile({
   );
 }
 
-function ShapeThumb({ shape }: { shape: Shape }) {
-  const faceY = shape === "gatito" ? 5 : 0;
-  return (
-    <svg
-      viewBox="0 0 100 100"
-      className="size-12 transition group-hover:scale-110"
-      aria-hidden
-    >
-      <defs>
-        <linearGradient id={`thumb-${shape}`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" style={{ stopColor: "var(--c1)" }} />
-          <stop offset=".55" style={{ stopColor: "var(--c2)" }} />
-          <stop offset="1" style={{ stopColor: "var(--c3)" }} />
-        </linearGradient>
-      </defs>
-      <path d={shapePath(shape)} fill={`url(#thumb-${shape})`} />
-      <g transform={`translate(0 ${faceY})`} fill="#fff">
-        <rect x="35" y="36" width="8" height="16" rx="4" />
-        <rect x="57" y="36" width="8" height="16" rx="4" />
-        <path
-          d="M43 61c4 4 10 4 14 0"
-          stroke="#fff"
-          strokeWidth="4"
-          strokeLinecap="round"
-          fill="none"
-        />
-      </g>
-    </svg>
-  );
-}
 
 function ThemeThumb({ dark }: { dark: boolean }) {
   return (
@@ -717,41 +620,6 @@ function CustomColor({
   );
 }
 
-function SkinButton({
-  on,
-  onClick,
-  label,
-  children,
-}: {
-  on: boolean;
-  onClick: () => void;
-  label: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      onClick={onClick}
-      aria-pressed={on}
-      className="group flex w-14 flex-col items-center gap-1.5"
-    >
-      <span
-        className={`relative grid size-11 place-items-center transition ${
-          on
-            ? "scale-110 rounded-[38%] ring-2 ring-[var(--fg)] ring-offset-2 ring-offset-[var(--bg)]"
-            : "group-hover:scale-105"
-        }`}
-      >
-        {children}
-        {on && <IconCheck size={15} className="absolute text-white" />}
-      </span>
-      <span
-        className={`text-center text-[10px] leading-tight ${on ? "text-fg" : "text-subtle"}`}
-      >
-        {label}
-      </span>
-    </button>
-  );
-}
 
 function StarterEditor({
   value,

@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { speak, warmUpClips, warmUpVoice, type SpeakHandle } from "@/lib/speech";
-import { POKE } from "@/lib/personality";
-import { useApplyLook, useSettings } from "@/lib/settings";
+import { helloLine, POKE } from "@/lib/personality";
+import { getSettings, useApplyLook, useSettings } from "@/lib/settings";
 import Link from "next/link";
 import { useWakeWord } from "@/lib/use-wake-word";
 import { RotatingWords } from "../RotatingWords";
@@ -45,7 +45,7 @@ export function ChatApp() {
 
   // Poke the character: it says "¡Cuidado!" with a squeezed face and a shake
   const pokeVoice = useRef<SpeakHandle | null>(null);
-  const [poke, setPoke] = useState<{ id: number; line: string; mood: "ouch"; talking: boolean } | null>(null);
+  const [poke, setPoke] = useState<{ id: number; line: string; mood: "ouch" | "happy"; talking: boolean; hello?: boolean; leaving?: boolean } | null>(null);
   const doPoke = useCallback(() => {
     if (chat.busy) return; // don't interrupt a real answer
     const id = Date.now();
@@ -66,6 +66,22 @@ export function ChatApp() {
     }
   }, [chat.busy, poke, settings.tone, sound]);
   const heroState = poke?.talking ? "speaking" : "idle";
+
+  // Greeting when the app opens: a silent bubble ("¡Holaaa, Pablo! Soy Musk")
+  // with happy eyes, once per visit. Settings are read when it fires, after
+  // the saved ones have loaded.
+  const helloDone = useRef(false);
+  useEffect(() => {
+    const show = setTimeout(() => {
+      if (helloDone.current) return; // strict mode runs effects twice
+      helloDone.current = true;
+      const { tone, userName, name } = getSettings();
+      setPoke((p) => p ?? { id: Date.now(), line: helloLine(tone, userName, name), mood: "happy", talking: false, hello: true });
+      setTimeout(() => setPoke((p) => (p?.hello ? { ...p, leaving: true } : p)), 3200);
+      setTimeout(() => setPoke((p) => (p?.hello && p.leaving ? null : p)), 3650);
+    }, 900);
+    return () => clearTimeout(show);
+  }, []);
   const [collapsed, toggleCollapsed] = usePref("cb.sidebar-collapsed", false);
   const toggleSound = () => {
     window.speechSynthesis?.cancel();
@@ -185,7 +201,7 @@ export function ChatApp() {
             <section className="mx-auto flex min-h-full w-full max-w-3xl flex-col items-center justify-center px-4 pt-16 pb-4 text-center sm:px-6">
               <div className="intro-pop relative">
                 {poke && (
-                  <span key={poke.id} className="poke-bubble glass rounded-full px-3.5 py-1.5 text-sm font-medium" role="status">
+                  <span key={poke.id} className={`poke-bubble${poke.hello ? " poke-bubble--hello" : ""} glass rounded-full px-3.5 py-1.5 text-sm font-medium`} role="status" data-leaving={poke.leaving || undefined}>
                     {poke.line}
                   </span>
                 )}
@@ -200,7 +216,7 @@ export function ChatApp() {
               </div>
               <h1 className="mt-9 text-2xl font-semibold tracking-tight text-balance sm:text-[2rem] sm:leading-tight">
                 <span className="reveal block text-muted" style={{ animationDelay: "450ms" }}>
-                  {hello}, soy {settings.name}.
+                  {settings.userName ? `${hello}, ${settings.userName}. Soy ${settings.name}.` : `${hello}, soy ${settings.name}.`}
                 </span>
                 <span className="reveal block" style={{ animationDelay: "620ms" }}>
                   ¿En qué te{" "}
