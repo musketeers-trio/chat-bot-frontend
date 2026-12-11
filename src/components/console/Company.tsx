@@ -29,6 +29,7 @@ import { Character } from "../character/Character";
 import Link from "next/link";
 import { IconBrain, IconBuilding, IconCheck, IconChevron, IconGrid, IconKey, IconRules, IconX } from "../icons";
 import { VBars } from "./charts";
+import { ChangePassword } from "./ChangePassword";
 import { MuskFab } from "./MuskFab";
 import { Shell } from "./Shell";
 import { Field, fmtDate, fmtNum, SecretBanner, StatusPill, Switch } from "./ui";
@@ -654,7 +655,13 @@ function ProfileTab({ c }: { c: CompanyT }) {
               <StatusPill status={c.status} />
             </p>
           </div>
-          <p className="text-sm text-muted">Para cambiar tu contraseña usa el ícono de la llave, arriba a la derecha.</p>
+          <div className="flex items-center justify-between gap-3 rounded-2xl border border-line px-4 py-3">
+            <div>
+              <p className="text-xs text-subtle">Contraseña</p>
+              <p className="mt-0.5 text-[15px] tracking-widest">••••••••</p>
+            </div>
+            <ChangePassword variant="row" />
+          </div>
         </div>
       </section>
     </div>
