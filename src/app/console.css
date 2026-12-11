@@ -22,7 +22,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  max-width: 1120px;
+  max-width: 1380px;
   margin: 0 auto;
   padding: 10px 12px 10px 16px;
   border-radius: 999px;
@@ -35,7 +35,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 22px;
-  max-width: 1120px;
+  max-width: 1380px;
   margin: 0 auto;
   padding-top: 34px;
 }
