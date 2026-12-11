@@ -8,7 +8,7 @@ import { BackendError, backendCall } from "@/lib/backend";
  * with the signed-in person's id taken from the encrypted session, never from the request.
  * Only the console's own paths pass; the backend still decides who may do what (404 out of scope).
  */
-const ALLOWED = new Set(["companies", "company", "keys", "conversations", "me", "users"]);
+const ALLOWED = new Set(["companies", "company", "keys", "skills", "conversations", "me", "users"]);
 const SAFE_SEGMENT = /^[A-Za-z0-9._-]{1,64}$/;
 
 type Ctx = { params: Promise<{ path: string[] }> };

@@ -23,12 +23,13 @@ import {
   type Rules,
 } from "@/lib/platform";
 import { Character } from "../character/Character";
-import { IconBrain, IconChevron, IconGrid, IconKey, IconRules } from "../icons";
+import { IconBrain, IconChevron, IconGrid, IconKey, IconRules, IconSparkle } from "../icons";
+import { SkillsTab } from "./Skills";
 import { VBars } from "./charts";
 import { Shell } from "./Shell";
 import { Field, fmtDate, fmtNum, SecretBanner, StatusPill, Switch } from "./ui";
 
-type Section = "resumen" | "keys" | "ia" | "reglas";
+type Section = "resumen" | "keys" | "skills" | "ia" | "reglas";
 
 const COMPANY_TOUR = [
   { title: "Bienvenido a tu panel", body: "Aquí conectas tu app con Musk y decides cómo se comporta tu asistente. Te lo muestro en 30 segundos." },
@@ -63,7 +64,7 @@ export function Company() {
   const missingAi = live && !c.byok;
   return (
     <Shell
-      title={section === "resumen" || !live ? c.name : { keys: "Keys y conexión", ia: "Proveedor de IA", reglas: "Reglas y límites" }[section]}
+      title={section === "resumen" || !live ? c.name : { keys: "Keys y conexión", skills: "Skills", ia: "Proveedor de IA", reglas: "Reglas y límites" }[section]}
       subtitle="Mi panel"
       tour={live ? { id: `empresa.${session.email}`, steps: COMPANY_TOUR } : undefined}
       active={section}
@@ -73,6 +74,7 @@ export function Company() {
           ? [
               { id: "resumen", label: "Resumen", icon: <IconGrid size={19} />, tip: "Estado de tu asistente y siguientes pasos" },
               { id: "keys", label: "Keys", icon: <IconKey size={19} />, badge: activeKeys(keysOf(p, c.id)).length || undefined, tip: "Crea las keys con las que tu app se conecta a Musk" },
+              { id: "skills", label: "Skills", icon: <IconSparkle size={19} />, tip: "Dile al asistente qué puede hacer en tu app" },
               { id: "ia", label: "Tu IA", icon: <IconBrain size={19} />, badge: missingAi ? "!" : undefined, hot: missingAi, tip: "Conecta tu proveedor de IA (tu propia key)" },
               { id: "reglas", label: "Reglas", icon: <IconRules size={19} />, tip: "Qué puede decir tu asistente y tus límites de uso" },
             ]
@@ -278,6 +280,7 @@ function Approved({ c, p, section, go }: { c: CompanyT; p: Platform; section: Se
       </>}
 
       {section === "keys" && <KeysTab c={c} p={p} onSecret={setSecret} />}
+      {section === "skills" && <SkillsTab />}
       {section === "ia" && <ProviderTab c={c} />}
       {section === "reglas" && <RulesTab c={c} />}
     </>

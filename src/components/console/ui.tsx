@@ -125,7 +125,7 @@ export function Switch({ checked, onChange, label, hint }: { checked: boolean; o
 }
 
 /** One-shot secret: shown once, with copy. */
-export function SecretBanner({ secret, label, onDone }: { secret: string; label: string; onDone: () => void }) {
+export function SecretBanner({ secret, label, onDone, title, hint }: { secret: string; label: string; onDone: () => void; title?: string; hint?: string }) {
   const [copied, setCopied] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -133,8 +133,8 @@ export function SecretBanner({ secret, label, onDone }: { secret: string; label:
   }, []);
   return (
     <div ref={ref} className="glass rise rounded-3xl p-5" role="status">
-      <p className="text-[15px] font-semibold">Key &ldquo;{label}&rdquo; creada</p>
-      <p className="mt-1 text-sm text-muted">Cópiala ahora. Por seguridad no se vuelve a mostrar.</p>
+      <p className="text-[15px] font-semibold">{title ?? <>Key &ldquo;{label}&rdquo; creada</>}</p>
+      <p className="mt-1 text-sm text-muted">{hint ?? "Cópiala ahora. Por seguridad no se vuelve a mostrar."}</p>
       <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
         <code className="secret min-w-0 flex-1 rounded-xl border border-line bg-[var(--glass-solid)] px-3.5 py-2.5 text-[13.5px] break-all">{secret}</code>
         <button
