@@ -794,7 +794,17 @@ select.input {
 [data-tip][data-tip-pos="top"][data-tip-align="end"]::after {
   transform: translate(0, 4px);
 }
+[data-tip][data-tip-pos="right"]::after {
+  top: 50%;
+  left: calc(100% + 12px);
+  bottom: auto;
+  right: auto;
+  transform: translate(-4px, -50%);
+}
 @media (hover: hover) {
+  [data-tip][data-tip-pos="right"]:hover::after {
+    transform: translate(0, -50%);
+  }
   [data-tip]:hover::after {
     opacity: 1;
     transform: translate(-50%, 0);

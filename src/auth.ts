@@ -1,5 +1,6 @@
 import NextAuth, { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
+import Google from "next-auth/providers/google";
 import { BackendError, backendCall } from "@/lib/backend";
 
 /**
@@ -10,8 +11,9 @@ import { BackendError, backendCall } from "@/lib/backend";
  * is kept in the browser's storage.
  *
  * Sign-in is decided by the backend: `authorize` calls POST /api/v1/auth/login from the server
- * (the Bearer key and the user id never reach the browser). Google sign-in is off until the
- * backend has an endpoint that accepts a Google identity (it would skip the backend's checks).
+ * (the Bearer key and the user id never reach the browser). Google sign-in only proves the email
+ * (verified by Google); the backend still decides who that person is: `POST /auth/google`
+ * (docs/google-login-contract.md). It is off until AUTH_GOOGLE_ID and AUTH_GOOGLE_SECRET are set.
  *
  * The UI gate and this cookie only identify the person. The backend must still check
  * session, role and tenant status on every call.
@@ -51,8 +53,26 @@ async function backendLogin(email: string, password: string): Promise<Identity |
   }
 }
 
-/** Off: see the note above. The login and sign-up pages hide the Google button with this. */
-export const googleEnabled = false;
+/** On only when the Google credentials exist in the environment. The login/sign-up pages show the button with this. */
+export const googleEnabled = Boolean(process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET);
+
+/** Google gave us a verified email; the backend maps it to its own user (or opens a pending company). */
+async function backendGoogle(email: string, name: string): Promise<Identity> {
+  try {
+    const { user, company } = await backendCall<BackendAccount>("/auth/google", { body: { email, name } });
+    return { id: user.id, email: user.email, company: company?.name ?? "", role: user.role === "super" ? "super" : "company" };
+  } catch (err) {
+    if (err instanceof BackendError && (err.status === 404 || err.status === 501)) throw new GoogleFailed("google_unavailable");
+    if (err instanceof BackendError && (err.status === 401 || err.status === 403)) throw new GoogleFailed("google_denied");
+    throw new GoogleFailed("google_error");
+  }
+}
+
+class GoogleFailed extends Error {
+  constructor(readonly reason: "google_unavailable" | "google_denied" | "google_error") {
+    super(reason);
+  }
+}
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   providers: [
@@ -66,11 +86,38 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         return id;
       },
     }),
+    ...(googleEnabled ? [Google] : []),
   ],
   session: { strategy: "jwt", maxAge: 60 * 60 * 8 },
-  pages: { signIn: "/login" },
+  pages: { signIn: "/login", error: "/login" },
   callbacks: {
-    jwt({ token, user }) {
+    async signIn({ account, profile, user }) {
+      if (account?.provider !== "google") return true;
+      // Only a verified Google email can become a session, and only if the backend accepts it.
+      // Checking here lets us send the person back to /login with a clear message.
+      if (profile?.email_verified !== true || !user?.email) return "/login?error=google_unverified";
+      try {
+        await backendGoogle(user.email, user.name ?? "");
+        return true;
+      } catch (err) {
+        return `/login?error=${err instanceof GoogleFailed ? err.reason : "google_error"}`;
+      }
+    },
+    async jwt({ token, user, account }) {
+      if (account?.provider === "google" && user?.email) {
+        let id: Identity;
+        try {
+          id = await backendGoogle(user.email, user.name ?? "");
+        } catch (err) {
+          // a failed backend answer must not leave a half-made session
+          throw err instanceof GoogleFailed ? err : new GoogleFailed("google_error");
+        }
+        token.company = id.company;
+        token.role = id.role;
+        token.sub = id.id;
+        token.email = id.email;
+        return token;
+      }
       if (user) {
         const u = user as Identity;
         token.company = u.company;

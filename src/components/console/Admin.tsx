@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { usePanelNav } from "@/lib/panel-nav";
+import { goToPanel, usePanelNav } from "@/lib/panel-nav";
 import { ask, SUGGESTIONS, type Reply } from "@/lib/admin-agent";
 import {
   activeKeys,
@@ -57,11 +57,12 @@ export function Admin() {
   const [ticket, setTicket] = useState<string | undefined>();
   const support = useSupport();
   usePanelNav(
+    "/admin",
     useCallback(({ s, f }: { s: string; f?: string }) => {
-      if (s !== "resumen" && s !== "empresas" && s !== "keys" && s !== "usuarios" && s !== "actividad" && s !== "soporte") return;
-      if (s === "soporte") setTicket(f);
-      setFilter(f === "pending" || f === "approved" || f === "rejected" || f === "suspended" ? f : "todas");
-      setSection(s);
+      if (s !== "resumen" && s !== "empresas" && s !== "keys" && s !== "usuarios" && s !== "actividad" && s !== "soporte") s = "resumen";
+      setTicket(s === "soporte" ? f : undefined);
+      setFilter(s === "empresas" && (f === "pending" || f === "approved" || f === "rejected" || f === "suspended") ? f : "todas");
+      setSection(s as Section);
     }, []),
   );
   // The secret of a key we just issued is shown once, wherever it was issued from.
@@ -69,10 +70,7 @@ export function Admin() {
 
   if (!p) return null;
   const pending = p.companies.filter((c) => c.status === "pending");
-  const go = (s: Section, f: Filter = "todas") => {
-    setFilter(f);
-    setSection(s);
-  };
+  const go = (s: Section, f: Filter = "todas") => goToPanel({ s, f: f === "todas" ? undefined : f });
 
   return (
     <Shell
@@ -97,7 +95,7 @@ export function Admin() {
       )}
       {section === "empresas" && (
         <>
-          <FilterChips p={p} value={filter} onChange={setFilter} />
+          <FilterChips p={p} value={filter} onChange={(f) => go("empresas", f)} />
           <Companies p={p} filter={filter} onSecret={setSecret} />
         </>
       )}
@@ -148,71 +146,77 @@ function Overview({ p, pending, go }: { p: Platform; pending: number; go: (s: Se
 
   return (
     <section className="ov" aria-label="Resumen de la plataforma">
-      <div className="tile glass c4" data-tour="kpis" data-hot={pending > 0} data-tip="Empresas que pidieron acceso y esperan tu aprobación" data-tip-pos="bottom">
-        <p className="tile__label">Por aprobar</p>
-        <p className="tile__n">{fmtNum(pending)}</p>
-        <p className="tile__hint">{pending === 0 ? "Todo al día" : pending === 1 ? "empresa espera tu visto bueno" : "empresas esperan tu visto bueno"}</p>
-      </div>
-      <div className="tile glass c4" data-tip="Empresas aprobadas que ya pueden usar Musk" data-tip-pos="bottom">
-        <p className="tile__label">Empresas activas</p>
-        <p className="tile__n">{fmtNum(count("approved"))}</p>
-        <p className="tile__hint">de {p.companies.length} registradas</p>
-      </div>
-      <div className="tile glass c4" data-tip="Keys vigentes (no revocadas) entre todas las empresas" data-tip-pos="bottom">
-        <p className="tile__label">Keys activas</p>
-        <p className="tile__n">{fmtNum(p.keys.filter((k) => !k.revokedAt).length)}</p>
-        <p className="tile__hint">conectan apps con Musk</p>
+      <div className="kpis glass" data-tour="kpis">
+        <div className="kpi" data-hot={pending > 0} data-tip="Empresas que pidieron acceso y esperan tu aprobación" data-tip-pos="bottom">
+          <p className="tile__label">Por aprobar</p>
+          <p className="tile__n">{fmtNum(pending)}</p>
+          <p className="tile__hint">{pending === 0 ? "Todo al día" : pending === 1 ? "empresa espera tu visto bueno" : "empresas esperan tu visto bueno"}</p>
+        </div>
+        <div className="kpi" data-tip="Empresas aprobadas que ya pueden usar Musk" data-tip-pos="bottom">
+          <p className="tile__label">Empresas activas</p>
+          <p className="tile__n">{fmtNum(count("approved"))}</p>
+          <p className="tile__hint">de {p.companies.length} registradas</p>
+        </div>
+        <div className="kpi" data-tip="Keys vigentes (no revocadas) entre todas las empresas" data-tip-pos="bottom">
+          <p className="tile__label">Keys activas</p>
+          <p className="tile__n">{fmtNum(p.keys.filter((k) => !k.revokedAt).length)}</p>
+          <p className="tile__hint">conectan apps con Musk</p>
+        </div>
       </div>
 
-      <div className="tile glass c7" data-tour="todo">
-        <div className="tile__head">
-          <h2 className="tile__title">Por hacer</h2>
-          <span className="text-xs text-subtle">{todos.length === 0 ? "" : `${todos.length} pendientes`}</span>
-        </div>
-        {todos.length === 0 ? (
-          <p className="py-6 text-sm text-muted">Todo al día. Nada requiere tu atención.</p>
-        ) : (
-          <div className="todo">
-            {todos.map((t) => (
-              <button key={t.id} className="todo__item" onClick={() => go(t.to, t.filter)} data-tip={t.hint} data-tip-pos="top">
-                <span className="todo__t">
-                  <b>{t.title}</b>
-                  <small>{t.sub}</small>
-                </span>
-                <span className="todo__tag" style={{ ["--c" as string]: t.color }}>
-                  {t.tag}
-                </span>
-                <IconChevron size={16} className="todo__go" />
-              </button>
-            ))}
+      <div className="ovbox glass">
+        <div className="pane pane--wide" data-tour="todo">
+          <div className="tile__head">
+            <h2 className="tile__title">Por hacer</h2>
+            <span className="text-xs text-subtle">{todos.length === 0 ? "" : `${todos.length} pendientes`}</span>
           </div>
-        )}
+          {todos.length === 0 ? (
+            <p className="py-6 text-sm text-muted">Todo al día. Nada requiere tu atención.</p>
+          ) : (
+            <div className="todo">
+              {todos.map((t) => (
+                <button key={t.id} className="todo__item" onClick={() => go(t.to, t.filter)} data-tip={t.hint} data-tip-pos="top">
+                  <span className="todo__t">
+                    <b>{t.title}</b>
+                    <small>{t.sub}</small>
+                  </span>
+                  <span className="todo__tag" style={{ ["--c" as string]: t.color }}>
+                    {t.tag}
+                  </span>
+                  <IconChevron size={16} className="todo__go" />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="pane">
+          <div className="tile__head">
+            <h2 className="tile__title">Empresas</h2>
+            <span className="text-xs text-subtle">por estado</span>
+          </div>
+          <Donut segments={segs} centerN={p.companies.length} centerLabel="registradas" />
+        </div>
       </div>
 
-      <div className="tile glass c5">
-        <div className="tile__head">
-          <h2 className="tile__title">Empresas</h2>
-          <span className="text-xs text-subtle">por estado</span>
+      <div className="ovbox glass">
+        <div className="pane pane--wide">
+          <div className="tile__head">
+            <h2 className="tile__title">Límite vs. tope</h2>
+            <span className="text-xs text-subtle" data-tip="Qué parte del tope de Musk eligió cada empresa para sus req/min" data-tip-pos="top" data-tip-align="end">
+              por empresa activa
+            </span>
+          </div>
+          {bars.length === 0 ? <p className="py-6 text-sm text-muted">Aún no hay empresas activas.</p> : <VBars items={bars} />}
         </div>
-        <Donut segments={segs} centerN={p.companies.length} centerLabel="registradas" />
-      </div>
 
-      <div className="tile glass c7">
-        <div className="tile__head">
-          <h2 className="tile__title">Límite vs. tope</h2>
-          <span className="text-xs text-subtle" data-tip="Qué parte del tope de Musk eligió cada empresa para sus req/min" data-tip-pos="top" data-tip-align="end">
-            por empresa activa
-          </span>
+        <div className="pane">
+          <div className="tile__head">
+            <h2 className="tile__title">Actividad</h2>
+            <span className="text-xs text-subtle">últimos 7 días</span>
+          </div>
+          <DotWeek days={days} />
         </div>
-        {bars.length === 0 ? <p className="py-6 text-sm text-muted">Aún no hay empresas activas.</p> : <VBars items={bars} />}
-      </div>
-
-      <div className="tile glass c5">
-        <div className="tile__head">
-          <h2 className="tile__title">Actividad</h2>
-          <span className="text-xs text-subtle">últimos 7 días</span>
-        </div>
-        <DotWeek days={days} />
       </div>
     </section>
   );
@@ -640,8 +644,10 @@ function CompanyDetail({ id, c, p, onSecret }: { id: string; c: Company; p: Plat
 
   return (
     <div id={id} className="rise grid gap-5 rounded-2xl border border-line bg-[var(--glass-solid)] p-4 sm:p-5 lg:grid-cols-2">
-      <div className="grid content-start gap-4">
-        <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-2 text-sm">
+      <div className="grid content-start gap-5">
+        <section aria-label="Datos de la empresa">
+        <p className="mb-3 text-sm font-medium">Datos de {c.name}</p>
+        <dl className="grid grid-cols-[8.5rem_1fr] gap-x-5 gap-y-2.5 text-sm">
           <dt className="text-subtle">Dominio</dt>
           <dd>{c.domain}</dd>
           <dt className="text-subtle">Proveedor de IA</dt>
@@ -657,32 +663,33 @@ function CompanyDetail({ id, c, p, onSecret }: { id: string; c: Company; p: Plat
             </>
           )}
         </dl>
+        </section>
 
-        <div>
-          <p className="mb-2 text-sm font-medium">Tope que puede usar</p>
-          <div className="grid grid-cols-2 gap-3">
+        <section aria-label="Tope de uso">
+          <p className="mb-3 text-sm font-medium">Tope que puede usar</p>
+          <div className="grid grid-cols-2 items-end gap-3">
             <Field label="Requests por minuto">
-              {({ id: i }) => <input id={i} inputMode="numeric" className="input !py-2.5" value={rpm} onChange={(e) => setRpm(e.target.value.replace(/\D/g, ""))} />}
+              {({ id: i }) => <input id={i} inputMode="numeric" className="input !h-11 !py-0" value={rpm} onChange={(e) => setRpm(e.target.value.replace(/\D/g, ""))} />}
             </Field>
             <Field label="Tokens por mes">
-              {({ id: i }) => <input id={i} inputMode="numeric" className="input !py-2.5" value={tokens} onChange={(e) => setTokens(e.target.value.replace(/\D/g, ""))} />}
+              {({ id: i }) => <input id={i} inputMode="numeric" className="input !h-11 !py-0" value={tokens} onChange={(e) => setTokens(e.target.value.replace(/\D/g, ""))} />}
             </Field>
           </div>
-          <button className="cbtn mt-3" disabled={!capValid || !capChanged} onClick={() => setCap(c.id, { rpm: rpmN, monthlyTokens: tokN })}>
+          <button className="cbtn mt-3 !h-11" disabled={!capValid || !capChanged} onClick={() => setCap(c.id, { rpm: rpmN, monthlyTokens: tokN })}>
             Guardar tope
           </button>
-        </div>
+        </section>
       </div>
 
-      <div>
-        <p className="mb-2 text-sm font-medium">Keys de {c.name}</p>
+      <section aria-label="Keys">
+        <p className="mb-3 text-sm font-medium">Keys de {c.name}</p>
         {ks.length === 0 && <p className="text-sm text-muted">Todavía no tiene keys.</p>}
         {ks.map((k) => (
           <KeyLine key={k.id} k={k} />
         ))}
         {c.status === "approved" && (
           <form
-            className="mt-3 flex flex-col gap-2 sm:flex-row"
+            className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center"
             onSubmit={(e) => {
               e.preventDefault();
               if (!label.trim()) return;
@@ -693,13 +700,13 @@ function CompanyDetail({ id, c, p, onSecret }: { id: string; c: Company; p: Plat
               });
             }}
           >
-            <input aria-label="Nombre de la nueva key" placeholder="Nombre de la key" className="input !py-2.5 flex-1" value={label} onChange={(e) => setLabel(e.target.value)} />
-            <button className="cbtn cbtn--primary glass-pill" type="submit" disabled={!label.trim()}>
+            <input aria-label="Nombre de la nueva key" placeholder="Nombre de la key" className="input !h-11 !py-0 flex-1" value={label} onChange={(e) => setLabel(e.target.value)} />
+            <button className="cbtn cbtn--primary glass-pill !h-11" type="submit" disabled={!label.trim()}>
               Emitir key
             </button>
           </form>
         )}
-      </div>
+      </section>
     </div>
   );
 }

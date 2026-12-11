@@ -20,7 +20,7 @@ const isDesktop = () => window.matchMedia("(min-width: 1024px)").matches;
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export function Login({ mode = "login", google = false }: { mode?: "login" | "register"; google?: boolean }) {
+export function Login({ mode = "login", google = false, notice = "" }: { mode?: "login" | "register"; google?: boolean; notice?: string }) {
   const signup = mode === "register";
   useApplyLook();
   const router = useRouter();
@@ -38,7 +38,7 @@ export function Login({ mode = "login", google = false }: { mode?: "login" | "re
   const [show, setShow] = useState(false);
   const [phase, setPhase] = useState<Phase>("idle");
   const [fieldErr, setFieldErr] = useState<{ name?: string; email?: string; password?: string }>({});
-  const [formErr, setFormErr] = useState("");
+  const [formErr, setFormErr] = useState(notice);
   const [shake, setShake] = useState(false);
   const [company, setCompany] = useState("");
   const [gaze, setGaze] = useState<[number, number] | null>(null);
