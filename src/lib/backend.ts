@@ -6,7 +6,8 @@
  * (taken from the encrypted session cookie, never from the request body).
  */
 
-type Envelope<T> = { data: T; meta: { request_id: string | null } };
+export type Pagination = { page: number; per_page: number; total: number; total_pages: number; has_more: boolean };
+export type Envelope<T> = { data: T; meta: { request_id: string | null; pagination?: Pagination } };
 
 export class BackendError extends Error {
   constructor(
@@ -36,10 +37,10 @@ export function backendHeaders(userId?: string, extra?: HeadersInit): Headers {
   return headers;
 }
 
-export async function backendCall<T>(
-  path: string,
-  options: { method?: string; body?: unknown; userId?: string; signal?: AbortSignal } = {},
-): Promise<T> {
+type CallOptions = { method?: string; body?: unknown; userId?: string; signal?: AbortSignal };
+
+/** Like `backendCall`, but keeps `meta` (a list's pagination). */
+export async function backendEnvelope<T>(path: string, options: CallOptions = {}): Promise<Envelope<T>> {
   let res: Response;
   try {
     res = await fetch(`${backendBase()}/api/v1${path}`, {
@@ -71,5 +72,24 @@ export async function backendCall<T>(
       err?.details,
     );
   }
-  return body.data;
+  return body;
+}
+
+export async function backendCall<T>(path: string, options: CallOptions = {}): Promise<T> {
+  return (await backendEnvelope<T>(path, options)).data;
+}
+
+/**
+ * Opens a conversation under the signed-in person and says who is talking (`end_user.id`, their
+ * account id, never their email), so the activity log can be read per person. A backend from before
+ * that field answers 422 to an `end_user` without a token: the thread is then opened the old way,
+ * so the chat never depends on the backend being up to date. Any other failure is not retried.
+ */
+export async function openConversation(userId: string): Promise<string> {
+  try {
+    return (await backendCall<{ id: string }>("/conversations", { method: "POST", userId, body: { end_user: { id: userId } } })).id;
+  } catch (err) {
+    if (!(err instanceof BackendError) || err.status !== 422) throw err;
+    return (await backendCall<{ id: string }>("/conversations", { method: "POST", userId })).id;
+  }
 }
