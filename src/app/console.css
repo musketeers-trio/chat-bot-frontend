@@ -2345,3 +2345,104 @@
     transition: none;
   }
 }
+
+
+/* ---------- v5: fewer boxes. One container per group, panes divided by a hairline ---------- */
+.ov > .kpis,
+.ov > .ovbox {
+  grid-column: 1 / -1;
+}
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-radius: 28px;
+}
+.kpi {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 20px 24px 18px;
+}
+.kpi + .kpi {
+  border-left: 1px solid color-mix(in oklab, var(--fg) 9%, transparent);
+}
+.kpi .tile__n {
+  font-size: clamp(32px, 3vw, 42px);
+  margin-top: 6px;
+}
+.kpi .tile__n--sm {
+  font-size: clamp(20px, 1.8vw, 24px);
+  line-height: 1.2;
+  margin-top: 10px;
+  letter-spacing: -0.02em;
+}
+.kpi .tile__hint {
+  padding-top: 10px;
+  font-size: 13px;
+}
+.kpi[data-hot="true"] .tile__n {
+  color: var(--accent);
+}
+.kpi[data-hot="true"] .tile__label::after {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: 8px;
+  vertical-align: middle;
+  border-radius: 50%;
+  background: #f59e0b;
+  animation: hotdot 1.8s ease-out infinite;
+}
+.ovbox {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  border-radius: 28px;
+}
+.pane {
+  min-width: 0;
+  padding: 20px 24px 20px;
+}
+.pane + .pane {
+  border-top: 1px solid color-mix(in oklab, var(--fg) 9%, transparent);
+}
+@media (min-width: 900px) {
+  .ovbox {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  }
+  .pane + .pane {
+    border-top: 0;
+    border-left: 1px solid color-mix(in oklab, var(--fg) 9%, transparent);
+  }
+}
+@media (max-width: 599px) {
+  .kpis {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    border-radius: 22px;
+  }
+  .kpi {
+    padding: 14px 12px 12px;
+  }
+  .kpi .tile__label {
+    font-size: 12px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .kpi .tile__hint {
+    font-size: 11.5px;
+  }
+  .kpi .tile__n--sm {
+    font-size: 16px;
+    overflow-wrap: anywhere;
+  }
+  .pane {
+    padding: 16px 16px 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kpi[data-hot="true"] .tile__label::after {
+    animation: none;
+  }
+}

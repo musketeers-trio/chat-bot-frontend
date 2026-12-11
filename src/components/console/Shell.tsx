@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { logout, useSession } from "@/lib/auth";
 import { clearPlatformError, usePlatformError } from "@/lib/platform";
 import { useApplyLook } from "@/lib/settings";
@@ -55,6 +55,9 @@ export function Shell<T extends string>({
   const [rail, toggleRail] = usePref("cb.console-rail", false);
   const folded = !!nav && rail;
   const navRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    document.title = `${title} · Musk`;
+  }, [title]);
   const initial = (session?.company || session?.email || "?").trim().charAt(0).toUpperCase();
 
   // The highlight slides to the open section: measured on the real item, so it follows any label or width.
