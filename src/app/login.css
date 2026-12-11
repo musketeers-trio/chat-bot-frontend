@@ -257,6 +257,7 @@
   color: var(--fg);
   background: var(--glass-solid);
   border: 1px solid var(--glass-border);
+  cursor: pointer;
   transition: background 0.2s, transform 0.15s;
 }
 .login-google:hover {
@@ -266,6 +267,7 @@
   transform: scale(0.98);
 }
 .login-google:disabled {
+  cursor: not-allowed;
   opacity: 0.5;
 }
 
