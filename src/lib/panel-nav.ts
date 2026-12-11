@@ -23,10 +23,14 @@ export function goToPanel(go: Go): boolean {
 export const panelHref = (base: PanelBase, go: Go) =>
   `${base}${go.s && go.s !== "resumen" ? `/${go.s}` : ""}${go.f ? `?f=${encodeURIComponent(go.f)}` : ""}`;
 
+/** Old section names that now live elsewhere. */
+const ALIAS: Record<string, string> = { actividad: "logs" };
+
 function read(base: PanelBase): Go {
   const rest = window.location.pathname.slice(base.length).split("/").filter(Boolean)[0];
   const q = new URLSearchParams(window.location.search);
-  return { s: rest ?? q.get("s") ?? "resumen", f: q.get("f") ?? undefined };
+  const s = rest ?? q.get("s") ?? "resumen";
+  return { s: ALIAS[s] ?? s, f: q.get("f") ?? undefined };
 }
 
 export function usePanelNav(base: PanelBase, onGo: (go: Go) => void) {

@@ -23,8 +23,13 @@ export async function GET() {
       ]);
       platform = { companies: companies.map(toCompany), keys: keys.map(toKey), log: log.map(toLog) };
     } else {
-      const [company, keys] = await Promise.all([backendCall<BackendCompany>("/company", { userId }), backendCall<BackendKey[]>("/keys", { userId })]);
-      platform = { companies: [toCompany(company)], keys: keys.map(toKey), log: [] };
+      const [company, keys, log] = await Promise.all([
+        backendCall<BackendCompany>("/company", { userId }),
+        backendCall<BackendKey[]>("/keys", { userId }),
+        // The company's own activity (docs/logs-contract.md). Until the backend has it, the log tab simply shows no events.
+        backendCall<BackendLog[]>("/company/log", { userId }).catch(() => [] as BackendLog[]),
+      ]);
+      platform = { companies: [toCompany(company)], keys: keys.map(toKey), log: log.map(toLog) };
     }
     return Response.json({ data: platform }, { headers: { "Cache-Control": "no-store" } });
   } catch (err) {
