@@ -246,16 +246,16 @@ export function Studio() {
                           setTimeout(play, 60);
                         }}
                         aria-pressed={s.tone === t}
-                        className={`rounded-2xl border px-3.5 py-3 text-left transition ${
+                        className={`flex min-w-0 items-baseline gap-2 rounded-2xl border px-3.5 py-2.5 text-left transition ${
                           s.tone === t
                             ? "border-[var(--accent)] bg-[color-mix(in_oklab,var(--accent)_12%,transparent)]"
                             : "border-line hover:bg-[var(--glass-solid)]"
                         }`}
                       >
-                        <span className="block text-sm font-medium">
+                        <span className="shrink-0 text-sm font-medium">
                           {TONES[t].label}
                         </span>
-                        <span className="block text-xs text-subtle">
+                        <span className="min-w-0 truncate text-xs text-subtle">
                           {TONES[t].hint}
                         </span>
                       </button>
