@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { usePanelNav } from "@/lib/panel-nav";
 import { ask, SUGGESTIONS, type Reply } from "@/lib/admin-agent";
 import {
@@ -20,7 +21,7 @@ import {
   type Platform,
 } from "@/lib/platform";
 import { Character, type BotState } from "../character/Character";
-import { IconBuilding, IconChevron, IconGrid, IconKey, IconPulse, IconShield } from "../icons";
+import { IconBuilding, IconChevron, IconGrid, IconKey, IconPulse, IconShield, IconX } from "../icons";
 import { Donut, DotWeek, VBars } from "./charts";
 import { Users } from "./Users";
 import { useSession } from "@/lib/auth";
@@ -85,10 +86,7 @@ export function Admin() {
       {secret && <SecretBanner secret={secret.secret} label={secret.label} onDone={() => setSecret(null)} />}
 
       {section === "resumen" && (
-        <>
-          <Copilot p={p} pending={pending.length} onSecret={setSecret} />
-          <Overview p={p} pending={pending.length} go={go} />
-        </>
+        <Overview p={p} pending={pending.length} go={go} />
       )}
       {section === "empresas" && (
         <>
@@ -99,6 +97,7 @@ export function Admin() {
       {section === "keys" && <Keys p={p} onSecret={setSecret} />}
       {section === "usuarios" && <Users />}
       {section === "actividad" && <Activity p={p} />}
+      <Copilot p={p} pending={pending.length} onSecret={setSecret} />
     </Shell>
   );
 }
@@ -241,6 +240,8 @@ function Copilot({ p, pending, onSecret }: { p: Platform; pending: number; onSec
   const [busy, setBusy] = useState(false);
   const [mood, setMood] = useState<"neutral" | "happy">("neutral");
   const [focus, setFocus] = useState(false);
+  const [open, setOpen] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
   const id = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const end = useRef<HTMLDivElement>(null);
@@ -282,78 +283,109 @@ function Copilot({ p, pending, onSecret }: { p: Platform; pending: number; onSec
   const headline =
     pending > 0 ? `Tienes ${pending} ${pending === 1 ? "empresa esperando" : "empresas esperando"} tu visto bueno.` : "Todo al día. No hay nadie esperando.";
 
-  return (
-    <section className="cp glass rise" aria-label="Musk, tu copiloto" data-tour="copilot">
-      <div className="cp__side">
-        <div className="cp__orb" aria-hidden>
-          <Character state={state} mood={pending === 0 && msgs.length === 0 ? "happy" : mood} size={112} interactive={false} />
-        </div>
-        <div className="min-w-0">
-          <p className="text-sm text-subtle">Musk · tu copiloto</p>
-          <h2 className="cp__title mt-1">{headline}</h2>
-        </div>
-      </div>
+  useEffect(() => {
+    if (!open) return;
+    inputRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
 
-      <div className="cp__chat">
-        <div className="cp__msgs" aria-live="polite">
-          {msgs.length === 0 && !busy && <p className="cp__hint">Pídele algo con tus palabras o toca una sugerencia.</p>}
-          {msgs.map((m) => (
-            <div key={m.id} className="grid gap-2">
-              <p className="msg" data-who={m.who}>
-                {m.text}
-              </p>
-              {m.confirm && (
-                <div className="flex gap-2">
-                  <button className="cbtn cbtn--primary glass-pill" onClick={() => confirm(m)}>
-                    {m.confirm.label}
-                  </button>
-                  <button className="cbtn" onClick={() => setMsgs((l) => l.map((x) => (x.id === m.id ? { ...x, confirm: undefined } : x)))}>
-                    Cancelar
-                  </button>
-                </div>
-              )}
-            </div>
-          ))}
-          {busy && (
-            <p className="msg flex items-center gap-1.5 text-muted" data-who="musk" role="status">
-              <span className="typing-dot" />
-              <span className="typing-dot" />
-              <span className="typing-dot" />
-              <span className="sr-only">Musk está pensando</span>
-            </p>
-          )}
-          <div ref={end} />
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          {SUGGESTIONS.map((s) => (
-            <button key={s} className="sugg" onClick={() => send(s)}>
-              {s}
-            </button>
-          ))}
-        </div>
-        <form
-          className="cmd glass"
-          onSubmit={(e) => {
-            e.preventDefault();
-            send(text);
-          }}
+  if (typeof document === "undefined") return null;
+  return createPortal(
+    <>
+      {!open && (
+        <button
+          type="button"
+          className="cpfab glass"
+          data-tour="copilot"
+          data-tip={pending > 0 ? `Pregúntale a Musk · ${pending} por aprobar` : "Pregúntale a Musk"}
+          data-tip-pos="top"
+          data-tip-align="end"
+          aria-label="Abrir el chat con Musk"
+          onClick={() => setOpen(true)}
         >
-          <input
-            aria-label="Pregúntale a Musk"
-            placeholder="Pregúntale a Musk o dale una orden…"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            onFocus={() => setFocus(true)}
-            onBlur={() => setFocus(false)}
-            autoComplete="off"
-          />
-          <button type="submit" className="cbtn cbtn--primary glass-pill !h-10" disabled={!text.trim() || busy}>
-            Enviar
-          </button>
-        </form>
-      </div>
-    </section>
+          <Character state={state} mood={pending === 0 && msgs.length === 0 ? "happy" : mood} size={52} interactive={false} />
+          {pending > 0 && <span className="cpfab__dot">{pending}</span>}
+        </button>
+      )}
+      {open && (
+        <section className="cpwin glass" role="dialog" aria-label="Chat con Musk">
+          <header className="cpwin__head">
+            <div className="cpwin__orb" aria-hidden>
+              <Character state={state} mood={pending === 0 && msgs.length === 0 ? "happy" : mood} size={44} interactive={false} />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-xs text-subtle">Musk · tu copiloto</p>
+              <p className="cpwin__title">{headline}</p>
+            </div>
+            <button type="button" className="cpwin__x" aria-label="Cerrar el chat" data-tip="Cerrar" data-tip-pos="bottom" data-tip-align="end" onClick={() => setOpen(false)}>
+              <IconX size={16} />
+            </button>
+          </header>
+
+          <div className="cp__msgs" aria-live="polite">
+            {msgs.length === 0 && !busy && <p className="cp__hint">Pídele algo con tus palabras o toca una sugerencia.</p>}
+            {msgs.map((m) => (
+              <div key={m.id} className="grid gap-2">
+                <p className="msg" data-who={m.who}>
+                  {m.text}
+                </p>
+                {m.confirm && (
+                  <div className="flex gap-2">
+                    <button className="cbtn cbtn--primary glass-pill" onClick={() => confirm(m)}>
+                      {m.confirm.label}
+                    </button>
+                    <button className="cbtn" onClick={() => setMsgs((l) => l.map((x) => (x.id === m.id ? { ...x, confirm: undefined } : x)))}>
+                      Cancelar
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))}
+            {busy && (
+              <p className="msg flex items-center gap-1.5 text-muted" data-who="musk" role="status">
+                <span className="typing-dot" />
+                <span className="typing-dot" />
+                <span className="typing-dot" />
+                <span className="sr-only">Musk está pensando</span>
+              </p>
+            )}
+            <div ref={end} />
+          </div>
+
+          <div className="cpwin__sugg">
+            {SUGGESTIONS.map((q) => (
+              <button key={q} className="sugg" onClick={() => send(q)}>
+                {q}
+              </button>
+            ))}
+          </div>
+          <form
+            className="cmd glass"
+            onSubmit={(e) => {
+              e.preventDefault();
+              send(text);
+            }}
+          >
+            <input
+              ref={inputRef}
+              aria-label="Pregúntale a Musk"
+              placeholder="Pregúntale a Musk o dale una orden…"
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              onFocus={() => setFocus(true)}
+              onBlur={() => setFocus(false)}
+              autoComplete="off"
+            />
+            <button type="submit" className="cbtn cbtn--primary glass-pill !h-10" disabled={!text.trim() || busy}>
+              Enviar
+            </button>
+          </form>
+        </section>
+      )}
+    </>,
+    document.body,
   );
 }
 
