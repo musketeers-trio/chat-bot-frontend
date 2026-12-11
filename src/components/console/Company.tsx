@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { apiBaseUrl, apiIsLive, testConnection } from "@/lib/api";
 import { useSession } from "@/lib/auth";
-import { usePanelNav } from "@/lib/panel-nav";
+import { goToPanel, usePanelNav } from "@/lib/panel-nav";
 import {
   activeKeys,
   companyByEmail,
@@ -59,11 +59,14 @@ export function Company() {
   const [ticket, setTicket] = useState<string | undefined>();
   const support = useSupport();
   usePanelNav(
+    "/empresa",
     useCallback(({ s, f }: { s: string; f?: string }) => {
-      if (s === "resumen" || s === "keys" || s === "skills" || s === "ia" || s === "reglas" || s === "perfil" || s === "soporte") setSection(s);
-      if (s === "soporte") setTicket(f);
+      const ok = s === "resumen" || s === "keys" || s === "skills" || s === "ia" || s === "reglas" || s === "perfil" || s === "soporte";
+      setSection(ok ? (s as Section) : "resumen");
+      setTicket(s === "soporte" ? f : undefined);
     }, []),
   );
+  const open = useCallback((s: Section) => goToPanel({ s }), []);
   if (!p || !session) return null;
   const c = companyByEmail(p, session.email);
 
@@ -86,7 +89,7 @@ export function Company() {
       subtitle="Mi panel"
       tour={live ? { id: `empresa.${session.email}`, steps: COMPANY_TOUR } : undefined}
       active={section}
-      onNav={setSection}
+      onNav={open}
       nav={
         live
           ? [
@@ -101,8 +104,8 @@ export function Company() {
           : undefined
       }
     >
-      {live ? <Approved c={c} p={p} section={section} go={setSection} ticket={ticket} /> : <NotApproved c={c} />}
-      {live && <CompanyMusk c={c} p={p} go={setSection} />}
+      {live ? <Approved c={c} p={p} section={section} go={open} ticket={ticket} /> : <NotApproved c={c} />}
+      {live && <CompanyMusk c={c} p={p} go={open} />}
     </Shell>
   );
 }
@@ -313,57 +316,61 @@ function Approved({ c, p, section, go, ticket }: { c: CompanyT; p: Platform; sec
       </section>
 
       <section className="ov" aria-label="Resumen">
-        <div className="tile glass c4" data-tour="kpis" data-hot={!hasKey} data-tip="Keys vigentes que conectan tu app con Musk" data-tip-pos="bottom">
-          <p className="tile__label">Keys activas</p>
-          <p className="tile__n">{fmtNum(activeKeys(keysOf(p, c.id)).length)}</p>
-          <p className="tile__hint">{hasKey ? "listas para conectar tu app" : "crea la primera para conectar tu app"}</p>
-        </div>
-        <div className="tile glass c4" data-tip="Proveedor de IA que usa tu asistente" data-tip-pos="bottom">
-          <p className="tile__label">Tu IA</p>
-          <p className="tile__n tile__n--sm">{c.byok ? PROVIDERS[c.byok.provider].label : "Sin conectar"}</p>
-          <p className="tile__hint">{c.byok ? "tu propia key, sin intermediarios" : "conecta tu proveedor"}</p>
-        </div>
-        <div className="tile glass c4" data-tip="Solicitudes por minuto que puede hacer tu app" data-tip-pos="bottom">
-          <p className="tile__label">Límite</p>
-          <p className="tile__n tile__n--sm">{fmtNum(c.limits.rpm)} / min</p>
-          <p className="tile__hint">tope de Musk: {fmtNum(c.cap.rpm)}</p>
+        <div className="kpis glass" data-tour="kpis">
+          <div className="kpi" data-hot={!hasKey} data-tip="Keys vigentes que conectan tu app con Musk" data-tip-pos="bottom">
+            <p className="tile__label">Keys activas</p>
+            <p className="tile__n">{fmtNum(activeKeys(keysOf(p, c.id)).length)}</p>
+            <p className="tile__hint">{hasKey ? "listas para conectar tu app" : "crea la primera para conectar tu app"}</p>
+          </div>
+          <div className="kpi" data-tip="Proveedor de IA que usa tu asistente" data-tip-pos="bottom">
+            <p className="tile__label">Tu IA</p>
+            <p className="tile__n tile__n--sm">{c.byok ? PROVIDERS[c.byok.provider].label : "Sin conectar"}</p>
+            <p className="tile__hint">{c.byok ? "tu propia key, sin intermediarios" : "conecta tu proveedor"}</p>
+          </div>
+          <div className="kpi" data-tip="Solicitudes por minuto que puede hacer tu app" data-tip-pos="bottom">
+            <p className="tile__label">Límite</p>
+            <p className="tile__n tile__n--sm">{fmtNum(c.limits.rpm)} / min</p>
+            <p className="tile__hint">tope de Musk: {fmtNum(c.cap.rpm)}</p>
+          </div>
         </div>
 
-        <div className="tile glass c7" data-tour="steps">
-          <div className="tile__head">
-            <h2 className="tile__title">Siguientes pasos</h2>
-            <span className="text-xs text-subtle">{steps.length === 0 ? "" : `${steps.length}`}</span>
-          </div>
-          {steps.length === 0 ? (
-            <p className="py-6 text-sm text-muted">Todo configurado.</p>
-          ) : (
-            <div className="todo">
-              {steps.map((t) => (
-                <button key={t.id} className="todo__item" onClick={() => go(t.to)}>
-                  <span className="todo__t">
-                    <b>{t.title}</b>
-                    <small>{t.sub}</small>
-                  </span>
-                  <span className="todo__tag" style={{ ["--c" as string]: t.color }}>
-                    {t.tag}
-                  </span>
-                  <IconChevron size={16} className="todo__go" />
-                </button>
-              ))}
+        <div className="ovbox glass">
+          <div className="pane pane--wide" data-tour="steps">
+            <div className="tile__head">
+              <h2 className="tile__title">Siguientes pasos</h2>
+              <span className="text-xs text-subtle">{steps.length === 0 ? "" : `${steps.length}`}</span>
             </div>
-          )}
-        </div>
-
-        <div className="tile glass c5">
-          <div className="tile__head">
-            <h2 className="tile__title">Tu límite vs. el tope</h2>
+            {steps.length === 0 ? (
+              <p className="py-6 text-sm text-muted">Todo configurado.</p>
+            ) : (
+              <div className="todo">
+                {steps.map((t) => (
+                  <button key={t.id} className="todo__item" onClick={() => go(t.to)}>
+                    <span className="todo__t">
+                      <b>{t.title}</b>
+                      <small>{t.sub}</small>
+                    </span>
+                    <span className="todo__tag" style={{ ["--c" as string]: t.color }}>
+                      {t.tag}
+                    </span>
+                    <IconChevron size={16} className="todo__go" />
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
-          <VBars
-            items={[
-              { label: "Req/min", pct: pct(c.limits.rpm, c.cap.rpm), value: `${pct(c.limits.rpm, c.cap.rpm)}%` },
-              { label: "Tokens/mes", pct: pct(c.limits.monthlyTokens, c.cap.monthlyTokens), value: `${pct(c.limits.monthlyTokens, c.cap.monthlyTokens)}%` },
-            ]}
-          />
+
+          <div className="pane">
+            <div className="tile__head">
+              <h2 className="tile__title">Tu límite vs. el tope</h2>
+            </div>
+            <VBars
+              items={[
+                { label: "Req/min", pct: pct(c.limits.rpm, c.cap.rpm), value: `${pct(c.limits.rpm, c.cap.rpm)}%` },
+                { label: "Tokens/mes", pct: pct(c.limits.monthlyTokens, c.cap.monthlyTokens), value: `${pct(c.limits.monthlyTokens, c.cap.monthlyTokens)}%` },
+              ]}
+            />
+          </div>
         </div>
       </section>
       </>}

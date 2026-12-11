@@ -11,12 +11,9 @@ import { BackendError, backendCall } from "@/lib/backend";
  * is kept in the browser's storage.
  *
  * Sign-in is decided by the backend: `authorize` calls POST /api/v1/auth/login from the server
- * (the Bearer key and the user id never reach the browser).
- *
- * Google (optional): on when AUTH_GOOGLE_ID and AUTH_GOOGLE_SECRET are set. Only Google-verified
- * emails are sent to POST /api/v1/auth/google, so the backend still decides who gets in (it finds
- * the user or creates the company as "in review"). If the backend refuses or is unreachable, the
- * sign-in is denied: there is no local fallback.
+ * (the Bearer key and the user id never reach the browser). Google sign-in only proves the email
+ * (verified by Google); the backend still decides who that person is: `POST /auth/google`
+ * (docs/google-login-contract.md). It is off until AUTH_GOOGLE_ID and AUTH_GOOGLE_SECRET are set.
  *
  * The UI gate and this cookie only identify the person. The backend must still check
  * session, role and tenant status on every call.
@@ -56,28 +53,29 @@ async function backendLogin(email: string, password: string): Promise<Identity |
   }
 }
 
-/**
- * Backend contract (to agree with the backend team):
- *   POST /api/v1/auth/google  { email, name }  (email already verified by Google)
- *   200 -> same body as /auth/login: { user: { id, email, role }, company: { name } | null }
- * Not-yet-approved or blocked accounts must answer 401/403.
- */
-async function backendGoogleLogin(email: string, name: string): Promise<Identity | null> {
+/** On only when the Google credentials exist in the environment. The login/sign-up pages show the button with this. */
+export const googleEnabled = Boolean(process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET);
+
+/** Google gave us a verified email; the backend maps it to its own user (or opens a pending company). */
+async function backendGoogle(email: string, name: string): Promise<Identity> {
   try {
     const { user, company } = await backendCall<BackendAccount>("/auth/google", { body: { email, name } });
     return { id: user.id, email: user.email, company: company?.name ?? "", role: user.role === "super" ? "super" : "company" };
   } catch (err) {
-    if (err instanceof BackendError && err.status >= 400 && err.status < 500) return null;
-    throw err;
+    if (err instanceof BackendError && (err.status === 404 || err.status === 501)) throw new GoogleFailed("google_unavailable");
+    if (err instanceof BackendError && (err.status === 401 || err.status === 403)) throw new GoogleFailed("google_denied");
+    throw new GoogleFailed("google_error");
   }
 }
 
-/** The login and sign-up pages show the Google button with this. */
-export const googleEnabled = !!(process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET);
+class GoogleFailed extends Error {
+  constructor(readonly reason: "google_unavailable" | "google_denied" | "google_error") {
+    super(reason);
+  }
+}
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   providers: [
-    ...(googleEnabled ? [Google] : []),
     Credentials({
       credentials: { email: {}, password: {} },
       async authorize(raw) {
@@ -88,20 +86,38 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         return id;
       },
     }),
+    ...(googleEnabled ? [Google] : []),
   ],
   session: { strategy: "jwt", maxAge: 60 * 60 * 8 },
-  pages: { signIn: "/login" },
+  pages: { signIn: "/login", error: "/login" },
   callbacks: {
-    async signIn({ user, account, profile }) {
+    async signIn({ account, profile, user }) {
       if (account?.provider !== "google") return true;
-      if (profile?.email_verified !== true || !profile.email) return false;
-      const identity = await backendGoogleLogin(profile.email, String(profile.name ?? ""));
-      if (!identity) return false;
-      // jwt() below reads these: the id is the backend's, never Google's.
-      Object.assign(user, identity);
-      return true;
+      // Only a verified Google email can become a session, and only if the backend accepts it.
+      // Checking here lets us send the person back to /login with a clear message.
+      if (profile?.email_verified !== true || !user?.email) return "/login?error=google_unverified";
+      try {
+        await backendGoogle(user.email, user.name ?? "");
+        return true;
+      } catch (err) {
+        return `/login?error=${err instanceof GoogleFailed ? err.reason : "google_error"}`;
+      }
     },
-    jwt({ token, user }) {
+    async jwt({ token, user, account }) {
+      if (account?.provider === "google" && user?.email) {
+        let id: Identity;
+        try {
+          id = await backendGoogle(user.email, user.name ?? "");
+        } catch (err) {
+          // a failed backend answer must not leave a half-made session
+          throw err instanceof GoogleFailed ? err : new GoogleFailed("google_error");
+        }
+        token.company = id.company;
+        token.role = id.role;
+        token.sub = id.id;
+        token.email = id.email;
+        return token;
+      }
       if (user) {
         const u = user as Identity;
         token.company = u.company;

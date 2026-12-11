@@ -128,10 +128,11 @@ export function Notifications({ className = "" }: { className?: string }) {
                     href={n.href}
                     className="notes__item"
                     data-tone={n.tone}
-                    onClick={() => {
+                    onClick={(e) => {
                       n.onRead?.();
                       setOpen(false);
-                      goToPanel(n.go); // already on the panel: switch section
+                      // already on the panel: switch section in place (no page load); otherwise the link navigates
+                      if (goToPanel(n.go)) e.preventDefault();
                     }}
                   >
                     <i aria-hidden />

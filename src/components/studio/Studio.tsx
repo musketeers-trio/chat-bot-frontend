@@ -121,9 +121,6 @@ export function Studio() {
       <div className="grid flex-1 items-start gap-6 lg:grid-cols-[400px_1fr]">
         {/* ---------- live preview ---------- */}
         <div className="sticky top-2 z-20 lg:top-6">
-          <p className="mb-2 px-1 text-xs font-medium tracking-wider text-subtle uppercase max-lg:hidden">
-            Vista previa en vivo
-          </p>
           <PreviewCard
             s={s}
             state={preview}
