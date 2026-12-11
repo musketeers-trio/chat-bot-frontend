@@ -53,9 +53,9 @@ export function useProviders(): ProviderCatalog {
 }
 
 /** One model of a provider and whether the key can really use it. */
-export type ModelCheck = { id: string; available: boolean; /** Plain-words reason when it cannot. */ reason?: string; /** What the provider itself said, if anything. */ detail?: string };
+export type ModelCheck = { id: string; /** `null`: the provider lists it for this key but it was not tried. */ available: boolean | null; /** `provider`: not in our catalog, only the provider's own list has it. */ source: "catalog" | "provider"; /** Plain-words reason when it cannot. */ reason?: string; /** What the provider itself said, if anything. */ detail?: string };
 
-type WireCheck = { id: string; available: boolean; error?: { code: string; details?: { provider_message?: string } } };
+type WireCheck = { id: string; available: boolean | null; source: "catalog" | "provider"; error?: { code: string; details?: { provider_message?: string } } };
 
 const REASON: Record<string, string> = {
   LLM_NOT_CONFIGURED: "Tu key no tiene acceso a este modelo.",
@@ -86,6 +86,7 @@ export async function checkModels(provider: Provider, secret: string): Promise<{
       models: json.data.models.map((m) => ({
         id: m.id,
         available: m.available,
+        source: m.source,
         ...(m.error ? { reason: REASON[m.error.code] ?? "No respondió." } : {}),
         ...(m.error?.details?.provider_message ? { detail: m.error.details.provider_message } : {}),
       })),

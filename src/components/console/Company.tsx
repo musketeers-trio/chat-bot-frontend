@@ -446,7 +446,7 @@ function ProviderTab({ c }: { c: CompanyT }) {
     if (!r.ok) return setErr(r.message);
     setChecks(r.models);
     // Leave the choice on a model that works: the first one that answered, unless the current one did.
-    if (!r.models.find((m) => m.id === model)?.available) {
+    if (r.models.find((m) => m.id === model)?.available !== true) {
       const first = r.models.find((m) => m.available);
       if (first) setModel(first.id);
     }
@@ -498,10 +498,14 @@ function ProviderTab({ c }: { c: CompanyT }) {
           <Field label="Modelo">
             {({ id }) => (
               <select id={id} className="input !py-2.5" value={model} onChange={(e) => setModel(e.target.value)}>
-                {(catalog[provider].models.includes(model) ? catalog[provider].models : [model, ...catalog[provider].models]).map((m) => (
+                {(() => {
+                  // After a check, offer what the key can see (ours first, then what only the provider lists).
+                  const base = checks ? checks.map((x) => x.id) : catalog[provider].models;
+                  return base.includes(model) ? base : [model, ...base];
+                })().map((m) => (
                   <option key={m} value={m} disabled={verdict(m)?.available === false}>
                     {m}
-                    {verdict(m) ? (verdict(m)?.available ? " · disponible" : " · no disponible") : ""}
+                    {verdict(m)?.available === true ? " · disponible" : verdict(m)?.available === false ? " · no disponible" : verdict(m) ? " · sin probar" : ""}
                   </option>
                 ))}
               </select>
@@ -542,9 +546,11 @@ function ProviderTab({ c }: { c: CompanyT }) {
           <ul className="grid gap-1.5 rounded-2xl border border-line bg-[var(--glass-solid)] px-4 py-3 text-[13.5px]" aria-label="Modelos probados con tu key">
             {checks.map((m) => (
               <li key={m.id} className="flex flex-wrap items-baseline gap-x-2" title={m.detail}>
-                <span aria-hidden>{m.available ? "✓" : "✗"}</span>
+                <span aria-hidden>{m.available === null ? "·" : m.available ? "✓" : "✗"}</span>
                 <code className="secret">{m.id}</code>
-                <span className={m.available ? "text-muted" : "text-danger"}>{m.available ? "responde" : m.reason}</span>
+                <span className={m.available === false ? "text-danger" : "text-muted"}>
+                  {m.available === null ? "lo lista el proveedor; aún sin probar" : m.available ? "responde" : m.reason}
+                </span>
               </li>
             ))}
           </ul>

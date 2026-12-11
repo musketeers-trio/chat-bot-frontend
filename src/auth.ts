@@ -1,5 +1,6 @@
 import NextAuth, { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
+import Google from "next-auth/providers/google";
 import { BackendError, backendCall } from "@/lib/backend";
 
 /**
@@ -10,8 +11,12 @@ import { BackendError, backendCall } from "@/lib/backend";
  * is kept in the browser's storage.
  *
  * Sign-in is decided by the backend: `authorize` calls POST /api/v1/auth/login from the server
- * (the Bearer key and the user id never reach the browser). Google sign-in is off until the
- * backend has an endpoint that accepts a Google identity (it would skip the backend's checks).
+ * (the Bearer key and the user id never reach the browser).
+ *
+ * Google (optional): on when AUTH_GOOGLE_ID and AUTH_GOOGLE_SECRET are set. Only Google-verified
+ * emails are sent to POST /api/v1/auth/google, so the backend still decides who gets in (it finds
+ * the user or creates the company as "in review"). If the backend refuses or is unreachable, the
+ * sign-in is denied: there is no local fallback.
  *
  * The UI gate and this cookie only identify the person. The backend must still check
  * session, role and tenant status on every call.
@@ -51,11 +56,28 @@ async function backendLogin(email: string, password: string): Promise<Identity |
   }
 }
 
-/** Off: see the note above. The login and sign-up pages hide the Google button with this. */
-export const googleEnabled = false;
+/**
+ * Backend contract (to agree with the backend team):
+ *   POST /api/v1/auth/google  { email, name }  (email already verified by Google)
+ *   200 -> same body as /auth/login: { user: { id, email, role }, company: { name } | null }
+ * Not-yet-approved or blocked accounts must answer 401/403.
+ */
+async function backendGoogleLogin(email: string, name: string): Promise<Identity | null> {
+  try {
+    const { user, company } = await backendCall<BackendAccount>("/auth/google", { body: { email, name } });
+    return { id: user.id, email: user.email, company: company?.name ?? "", role: user.role === "super" ? "super" : "company" };
+  } catch (err) {
+    if (err instanceof BackendError && err.status >= 400 && err.status < 500) return null;
+    throw err;
+  }
+}
+
+/** The login and sign-up pages show the Google button with this. */
+export const googleEnabled = !!(process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET);
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   providers: [
+    ...(googleEnabled ? [Google] : []),
     Credentials({
       credentials: { email: {}, password: {} },
       async authorize(raw) {
@@ -70,6 +92,15 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   session: { strategy: "jwt", maxAge: 60 * 60 * 8 },
   pages: { signIn: "/login" },
   callbacks: {
+    async signIn({ user, account, profile }) {
+      if (account?.provider !== "google") return true;
+      if (profile?.email_verified !== true || !profile.email) return false;
+      const identity = await backendGoogleLogin(profile.email, String(profile.name ?? ""));
+      if (!identity) return false;
+      // jwt() below reads these: the id is the backend's, never Google's.
+      Object.assign(user, identity);
+      return true;
+    },
     jwt({ token, user }) {
       if (user) {
         const u = user as Identity;
