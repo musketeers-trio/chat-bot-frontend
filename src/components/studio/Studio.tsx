@@ -236,7 +236,7 @@ export function Studio() {
                 key="voz"
                 className="fade-up grid grid-cols-[minmax(0,1fr)] gap-x-8 gap-y-6 xl:grid-cols-2"
               >
-                <Field label="Forma de hablar">
+                <Field label="Forma de hablar" wide>
                   <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                     {(Object.keys(TONES) as Tone[]).map((t) => (
                       <button
