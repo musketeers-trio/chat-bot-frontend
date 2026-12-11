@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { usePanelNav } from "@/lib/panel-nav";
 import { ask, SUGGESTIONS, type Reply } from "@/lib/admin-agent";
 import {
@@ -20,14 +21,17 @@ import {
   type Platform,
 } from "@/lib/platform";
 import { Character, type BotState } from "../character/Character";
-import { IconBuilding, IconChevron, IconGrid, IconKey, IconPulse, IconShield } from "../icons";
+import { IconBuilding, IconChevron, IconGrid, IconKey, IconMail, IconPulse, IconShield, IconX } from "../icons";
 import { Donut, DotWeek, VBars } from "./charts";
 import { Users } from "./Users";
 import { useSession } from "@/lib/auth";
+import { MuskFab } from "./MuskFab";
+import { AdminSupport } from "./Support";
+import { needsAttention, useSupport } from "@/lib/support";
 import { Shell } from "./Shell";
 import { Field, fmtAgo, fmtDate, fmtNum, fmtShort, SecretBanner, StatusPill, Switch } from "./ui";
 
-type Section = "resumen" | "empresas" | "keys" | "usuarios" | "actividad";
+type Section = "resumen" | "empresas" | "keys" | "usuarios" | "actividad" | "soporte";
 type Filter = "todas" | CompanyStatus;
 type Secret = { secret: string; label: string };
 
@@ -37,7 +41,7 @@ const ADMIN_TOUR = [
   { target: ['[data-tour="copilot"]'], title: "Musk, tu copiloto", body: "Escríbele con tus palabras: “¿qué hay pendiente?” o “aprueba a Nubex”. Antes de actuar te pide confirmación." },
   { target: ['[data-tour="kpis"]'], title: "Los números clave", body: "Empresas por aprobar, activas y keys vigentes. El punto naranja significa que algo te espera." },
   { target: ['[data-tour="todo"]'], title: "Por hacer", body: "Tus pendientes en orden. Toca uno y te llevo directo a resolverlo." },
-  { target: ['[data-tour="tools"]'], title: "Atajos", body: "Ir al chat, cambiar entre tema claro y oscuro, y cerrar sesión." },
+  { target: ['[data-tour="tools"]'], title: "Volver al chat", body: "Este botón azul te lleva siempre de vuelta al chat con Musk. También sirve tocar el logo." },
   { target: ['[data-tour="help"]'], title: "¿Te perdiste?", body: "Toca aquí y te repito este recorrido cuando quieras." },
 ];
 
@@ -50,9 +54,12 @@ export function Admin() {
   const session = useSession();
   const [section, setSection] = useState<Section>("resumen");
   const [filter, setFilter] = useState<Filter>("todas");
+  const [ticket, setTicket] = useState<string | undefined>();
+  const support = useSupport();
   usePanelNav(
     useCallback(({ s, f }: { s: string; f?: string }) => {
-      if (s !== "resumen" && s !== "empresas" && s !== "keys" && s !== "actividad") return;
+      if (s !== "resumen" && s !== "empresas" && s !== "keys" && s !== "usuarios" && s !== "actividad" && s !== "soporte") return;
+      if (s === "soporte") setTicket(f);
       setFilter(f === "pending" || f === "approved" || f === "rejected" || f === "suspended" ? f : "todas");
       setSection(s);
     }, []),
@@ -69,7 +76,7 @@ export function Admin() {
 
   return (
     <Shell
-      title={{ resumen: "Plataforma", empresas: "Empresas", keys: "Keys", usuarios: "Usuarios", actividad: "Actividad" }[section]}
+      title={{ resumen: "Plataforma", empresas: "Empresas", keys: "Keys", usuarios: "Usuarios", actividad: "Actividad", soporte: "Soporte" }[section]}
       subtitle="Administración"
       tour={session ? { id: `admin.${session.email}`, steps: ADMIN_TOUR } : undefined}
       active={section}
@@ -79,16 +86,14 @@ export function Admin() {
         { id: "empresas", label: "Empresas", icon: <IconBuilding size={19} />, badge: pending.length || undefined, hot: pending.length > 0, tip: "Aprueba, suspende y revisa cada empresa" },
         { id: "keys", label: "Keys", icon: <IconKey size={19} />, tip: "Emite y revoca las keys que conectan apps con Musk" },
         { id: "usuarios", label: "Usuarios", icon: <IconShield size={19} />, tip: "Cuentas de la plataforma: crea usuarios del equipo, cambia contraseñas y desactiva accesos" },
+        { id: "soporte", label: "Soporte", icon: <IconMail size={19} />, badge: needsAttention(support.tickets, "super") || undefined, hot: needsAttention(support.tickets, "super") > 0, tip: "Solicitudes de ayuda de las empresas" },
         { id: "actividad", label: "Actividad", icon: <IconPulse size={19} />, tip: "Historial de todo lo que pasó en la plataforma" },
       ]}
     >
       {secret && <SecretBanner secret={secret.secret} label={secret.label} onDone={() => setSecret(null)} />}
 
       {section === "resumen" && (
-        <>
-          <Copilot p={p} pending={pending.length} onSecret={setSecret} />
-          <Overview p={p} pending={pending.length} go={go} />
-        </>
+        <Overview p={p} pending={pending.length} go={go} />
       )}
       {section === "empresas" && (
         <>
@@ -99,6 +104,8 @@ export function Admin() {
       {section === "keys" && <Keys p={p} onSecret={setSecret} />}
       {section === "usuarios" && <Users />}
       {section === "actividad" && <Activity p={p} />}
+      {section === "soporte" && <AdminSupport key={ticket ?? "all"} initialId={ticket} />}
+      <Copilot p={p} pending={pending.length} onSecret={setSecret} />
     </Shell>
   );
 }
@@ -241,6 +248,8 @@ function Copilot({ p, pending, onSecret }: { p: Platform; pending: number; onSec
   const [busy, setBusy] = useState(false);
   const [mood, setMood] = useState<"neutral" | "happy">("neutral");
   const [focus, setFocus] = useState(false);
+  const [open, setOpen] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
   const id = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const end = useRef<HTMLDivElement>(null);
@@ -282,17 +291,45 @@ function Copilot({ p, pending, onSecret }: { p: Platform; pending: number; onSec
   const headline =
     pending > 0 ? `Tienes ${pending} ${pending === 1 ? "empresa esperando" : "empresas esperando"} tu visto bueno.` : "Todo al día. No hay nadie esperando.";
 
-  return (
-    <section className="hero glass rise" aria-label="Musk, tu copiloto" data-tour="copilot">
-      <div className="hero__orb" aria-hidden>
-        <Character state={state} mood={pending === 0 && msgs.length === 0 ? "happy" : mood} size={132} interactive={false} />
-      </div>
-      <div className="hero__body">
-        <p className="text-sm text-subtle">Musk · tu copiloto</p>
-        <h2 className="hero__title mt-1">{headline}</h2>
+  useEffect(() => {
+    if (!open) return;
+    inputRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
 
-        {msgs.length > 0 && (
-          <div className="mt-4 grid max-h-[240px] gap-2 overflow-y-auto pr-1" aria-live="polite">
+  if (typeof document === "undefined") return null;
+  return createPortal(
+    <>
+      {!open && (
+        <MuskFab
+          badge={pending}
+          nudge={pending > 0 ? `${pending === 1 ? "Hay 1 empresa esperando" : `Hay ${pending} empresas esperando`} tu visto bueno. ¿Te ayudo?` : undefined}
+          nudgeKey={`admin.pending.${pending}`}
+          tip={pending > 0 ? `Pregúntale a Musk · ${pending} por aprobar` : "Pregúntale a Musk"}
+          state={state}
+          mood={pending === 0 && msgs.length === 0 ? "happy" : mood}
+          onOpen={() => setOpen(true)}
+        />
+      )}
+      {open && (
+        <section className="cpwin glass" role="dialog" aria-label="Chat con Musk">
+          <header className="cpwin__head">
+            <div className="cpwin__orb" aria-hidden>
+              <Character state={state} mood={pending === 0 && msgs.length === 0 ? "happy" : mood} size={44} interactive={false} />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-xs text-subtle">Musk · tu copiloto</p>
+              <p className="cpwin__title">{headline}</p>
+            </div>
+            <button type="button" className="cpwin__x" aria-label="Cerrar el chat" data-tip="Cerrar" data-tip-pos="bottom" data-tip-align="end" onClick={() => setOpen(false)}>
+              <IconX size={16} />
+            </button>
+          </header>
+
+          <div className="cp__msgs" aria-live="polite">
+            {msgs.length === 0 && !busy && <p className="cp__hint">Pídele algo con tus palabras o toca una sugerencia.</p>}
             {msgs.map((m) => (
               <div key={m.id} className="grid gap-2">
                 <p className="msg" data-who={m.who}>
@@ -320,37 +357,39 @@ function Copilot({ p, pending, onSecret }: { p: Platform; pending: number; onSec
             )}
             <div ref={end} />
           </div>
-        )}
 
-        <form
-          className="cmd glass mt-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            send(text);
-          }}
-        >
-          <input
-            aria-label="Pregúntale a Musk"
-            placeholder="Pregúntale a Musk o dale una orden…"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            onFocus={() => setFocus(true)}
-            onBlur={() => setFocus(false)}
-            autoComplete="off"
-          />
-          <button type="submit" className="cbtn cbtn--primary glass-pill !h-10" disabled={!text.trim() || busy}>
-            Enviar
-          </button>
-        </form>
-        <div className="mt-3 flex flex-wrap gap-2">
-          {SUGGESTIONS.map((s) => (
-            <button key={s} className="sugg" onClick={() => send(s)}>
-              {s}
+          <div className="cpwin__sugg">
+            {SUGGESTIONS.map((q) => (
+              <button key={q} className="sugg" onClick={() => send(q)}>
+                {q}
+              </button>
+            ))}
+          </div>
+          <form
+            className="cmd glass"
+            onSubmit={(e) => {
+              e.preventDefault();
+              send(text);
+            }}
+          >
+            <input
+              ref={inputRef}
+              aria-label="Pregúntale a Musk"
+              placeholder="Pregúntale a Musk o dale una orden…"
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              onFocus={() => setFocus(true)}
+              onBlur={() => setFocus(false)}
+              autoComplete="off"
+            />
+            <button type="submit" className="cbtn cbtn--primary glass-pill !h-10" disabled={!text.trim() || busy}>
+              Enviar
             </button>
-          ))}
-        </div>
-      </div>
-    </section>
+          </form>
+        </section>
+      )}
+    </>,
+    document.body,
   );
 }
 

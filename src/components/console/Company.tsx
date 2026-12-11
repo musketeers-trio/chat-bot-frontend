@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { apiBaseUrl, apiIsLive, testConnection } from "@/lib/api";
 import { useSession } from "@/lib/auth";
 import { usePanelNav } from "@/lib/panel-nav";
@@ -15,6 +16,7 @@ import {
   resubmitCompany,
   revokeKey,
   saveByok,
+  saveProfile,
   saveRules,
   usePlatform,
   ackCompany,
@@ -25,14 +27,18 @@ import {
 } from "@/lib/platform";
 import { Character } from "../character/Character";
 import Link from "next/link";
-import { IconBrain, IconCheck, IconChevron, IconGrid, IconKey, IconRules, IconSparkle, IconX } from "../icons";
+import { IconBrain, IconBuilding, IconCheck, IconMail, IconChevron, IconGrid, IconKey, IconRules, IconSparkle, IconX } from "../icons";
 import { checkModels, useProviders, type ModelCheck } from "@/lib/providers";
 import { SkillsTab } from "./Skills";
 import { VBars } from "./charts";
+import { ChangePassword } from "./ChangePassword";
+import { MuskFab } from "./MuskFab";
+import { CompanySupport } from "./Support";
+import { needsAttention, useSupport } from "@/lib/support";
 import { Shell } from "./Shell";
 import { Field, fmtDate, fmtNum, SecretBanner, StatusPill, Switch } from "./ui";
 
-type Section = "resumen" | "keys" | "skills" | "ia" | "reglas";
+type Section = "resumen" | "keys" | "skills" | "ia" | "reglas" | "perfil" | "soporte";
 
 const COMPANY_TOUR = [
   { title: "Bienvenido a tu panel", body: "Aquí conectas tu app con Musk y decides cómo se comporta tu asistente. Te lo muestro en 30 segundos." },
@@ -40,7 +46,8 @@ const COMPANY_TOUR = [
   { target: ['[data-tour="connection"]'], title: "Estado de la conexión", body: "Tu app → Musk → tu IA. Cada punto en verde es una parte que ya funciona." },
   { target: ['[data-tour="kpis"]'], title: "Tus números", body: "Keys activas, tu proveedor de IA y cuántas solicitudes por minuto puede hacer tu app." },
   { target: ['[data-tour="steps"]'], title: "Siguientes pasos", body: "Lo que te falta para dejar tu asistente listo. Toca uno y te llevo." },
-  { target: ['[data-tour="tools"]'], title: "Atajos", body: "Ir al chat para probar tu asistente, cambiar el tema y cerrar sesión." },
+  { target: ['[data-tour="tools"]'], title: "Volver al chat", body: "Este botón azul te lleva de vuelta al chat para probar tu asistente. También sirve tocar el logo." },
+  { target: ['[data-tour="copilot"]'], title: "Musk te acompaña", body: "Esta burbuja te dice qué te falta y te lleva directo. Cuando todo esté listo, te lleva al chat." },
   { target: ['[data-tour="help"]'], title: "¿Te perdiste?", body: "Toca aquí y te repito este recorrido cuando quieras." },
 ];
 
@@ -49,9 +56,12 @@ export function Company() {
   const p = usePlatform();
   const session = useSession();
   const [section, setSection] = useState<Section>("resumen");
+  const [ticket, setTicket] = useState<string | undefined>();
+  const support = useSupport();
   usePanelNav(
-    useCallback(({ s }: { s: string }) => {
-      if (s === "resumen" || s === "keys" || s === "ia" || s === "reglas") setSection(s);
+    useCallback(({ s, f }: { s: string; f?: string }) => {
+      if (s === "resumen" || s === "keys" || s === "skills" || s === "ia" || s === "reglas" || s === "perfil" || s === "soporte") setSection(s);
+      if (s === "soporte") setTicket(f);
     }, []),
   );
   if (!p || !session) return null;
@@ -72,7 +82,7 @@ export function Company() {
   const missingAi = live && !c.byok;
   return (
     <Shell
-      title={section === "resumen" || !live ? c.name : { keys: "Keys y conexión", skills: "Skills", ia: "Proveedor de IA", reglas: "Reglas y límites" }[section]}
+      title={section === "resumen" || !live ? c.name : { keys: "Keys y conexión", skills: "Skills", ia: "Proveedor de IA", reglas: "Reglas y límites", perfil: "Perfil de la empresa", soporte: "Soporte" }[section]}
       subtitle="Mi panel"
       tour={live ? { id: `empresa.${session.email}`, steps: COMPANY_TOUR } : undefined}
       active={section}
@@ -85,11 +95,14 @@ export function Company() {
               { id: "skills", label: "Skills", icon: <IconSparkle size={19} />, tip: "Dile al asistente qué puede hacer en tu app" },
               { id: "ia", label: "Tu IA", icon: <IconBrain size={19} />, badge: missingAi ? "!" : undefined, hot: missingAi, tip: "Conecta tu proveedor de IA (tu propia key)" },
               { id: "reglas", label: "Reglas", icon: <IconRules size={19} />, tip: "Qué puede decir tu asistente y tus límites de uso" },
+              { id: "perfil", label: "Perfil", icon: <IconBuilding size={19} />, tip: "El nombre y el sitio web de tu empresa" },
+              { id: "soporte", label: "Soporte", icon: <IconMail size={19} />, badge: needsAttention(support.tickets, "company") || undefined, hot: needsAttention(support.tickets, "company") > 0, tip: "Escribe al equipo de Musk si necesitas ayuda" },
             ]
           : undefined
       }
     >
-      {live ? <Approved c={c} p={p} section={section} go={setSection} /> : <NotApproved c={c} />}
+      {live ? <Approved c={c} p={p} section={section} go={setSection} ticket={ticket} /> : <NotApproved c={c} />}
+      {live && <CompanyMusk c={c} p={p} go={setSection} />}
     </Shell>
   );
 }
@@ -151,9 +164,80 @@ function NotApproved({ c }: { c: CompanyT }) {
   );
 }
 
+/* ---------- Musk's floating guide: what is missing, and a way into the chat ---------- */
+
+function CompanyMusk({ c, p, go }: { c: CompanyT; p: Platform; go: (s: Section) => void }) {
+  const [open, setOpen] = useState(false);
+  const hasKey = activeKeys(keysOf(p, c.id)).length > 0;
+  const hasAi = !!c.byok;
+  const todo: { id: Section; title: string; sub: string }[] = [];
+  if (!hasKey) todo.push({ id: "keys", title: "Crea tu primera key", sub: "Es lo que conecta tu app con Musk" });
+  if (!hasAi) todo.push({ id: "ia", title: "Conecta tu proveedor de IA", sub: "Musk usa tu propia key, sin intermediarios" });
+  const ready = todo.length === 0;
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+
+  if (typeof document === "undefined") return null;
+  if (!open) {
+    return (
+      <MuskFab
+        badge={todo.length}
+        nudge={ready ? "Tu asistente está en vivo. ¿Lo probamos en el chat?" : todo.length === 1 ? "Te falta 1 paso para salir en vivo. Te llevo." : "Te faltan 2 pasos para salir en vivo. Te llevo."}
+        nudgeKey={`empresa.${c.id}.${todo.length}`}
+        tip={ready ? "Musk · ir al chat" : `Musk · te faltan ${todo.length} ${todo.length === 1 ? "paso" : "pasos"}`}
+        mood={ready ? "happy" : "neutral"}
+        onOpen={() => setOpen(true)}
+      />
+    );
+  }
+  return createPortal(
+    <section className="cpwin cpwin--guide glass" role="dialog" aria-label="Musk te guía">
+      <header className="cpwin__head">
+        <div className="cpwin__orb" aria-hidden>
+          <Character state="idle" mood={ready ? "happy" : "neutral"} size={44} interactive={false} />
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="text-xs text-subtle">Musk · tu guía</p>
+          <p className="cpwin__title">{ready ? "Todo listo. Tu asistente está en vivo." : todo.length === 1 ? "Te falta 1 paso para salir en vivo." : "Te faltan 2 pasos para salir en vivo."}</p>
+        </div>
+        <button type="button" className="cpwin__x" aria-label="Cerrar" data-tip="Cerrar" data-tip-pos="bottom" data-tip-align="end" onClick={() => setOpen(false)}>
+          <IconX size={16} />
+        </button>
+      </header>
+      <div className="grid gap-2">
+        {todo.map((t) => (
+          <button
+            key={t.id}
+            className="todo__item"
+            onClick={() => {
+              go(t.id);
+              setOpen(false);
+            }}
+          >
+            <span className="todo__t">
+              <b>{t.title}</b>
+              <small>{t.sub}</small>
+            </span>
+            <IconChevron size={16} />
+          </button>
+        ))}
+      </div>
+      <Link href="/" className="cbtn cbtn--primary glass-pill justify-center">
+        Ir al chat
+      </Link>
+    </section>,
+    document.body,
+  );
+}
+
 /* ---------- live ---------- */
 
-function Approved({ c, p, section, go }: { c: CompanyT; p: Platform; section: Section; go: (s: Section) => void }) {
+function Approved({ c, p, section, go, ticket }: { c: CompanyT; p: Platform; section: Section; go: (s: Section) => void; ticket: string | undefined }) {
   const [secret, setSecret] = useState<{ secret: string; label: string } | null>(null);
   const hasKey = activeKeys(keysOf(p, c.id)).length > 0;
   const hasAi = !!c.byok;
@@ -288,6 +372,8 @@ function Approved({ c, p, section, go }: { c: CompanyT; p: Platform; section: Se
       {section === "skills" && <SkillsTab />}
       {section === "ia" && <ProviderTab c={c} />}
       {section === "reglas" && <RulesTab c={c} />}
+      {section === "perfil" && <ProfileTab c={c} />}
+      {section === "soporte" && <CompanySupport key={ticket ?? "all"} initialId={ticket} />}
     </>
   );
 }
@@ -569,6 +655,90 @@ function ProviderTab({ c }: { c: CompanyT }) {
 }
 
 /* Rules + limits */
+const DOMAIN_RE = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
+/** "https://www.Acme.com/ruta" -> "www.acme.com" */
+const cleanDomain = (v: string) => v.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/[/?#].*$/, "");
+
+function ProfileTab({ c }: { c: CompanyT }) {
+  const [name, setName] = useState(c.name);
+  const [domain, setDomain] = useState(c.domain);
+  const [saved, setSaved] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const nameT = name.replace(/\s+/g, " ").trim();
+  const domainT = cleanDomain(domain);
+  const nameErr = nameT.length < 2 ? "Escribe el nombre de tu empresa." : nameT.length > 60 ? "Máximo 60 caracteres." : "";
+  const domainErr = !DOMAIN_RE.test(domainT) ? "Escribe el sitio web, por ejemplo acme.com." : "";
+  const changed = nameT !== c.name || domainT !== c.domain;
+
+  return (
+    <div className="grid gap-5 lg:grid-cols-2">
+      <section className="glass panel" aria-label="Datos de la empresa">
+        <h2 className="text-lg font-semibold">Datos de la empresa</h2>
+        <p className="mt-1 text-sm text-muted">Tu cuenta sigue activa mientras los editas. Cada cambio queda en el historial de actividad.</p>
+        <form
+          className="mt-4 grid gap-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (nameErr || domainErr || !changed || busy) return;
+            setBusy(true);
+            void saveProfile({ name: nameT, domain: domainT }).then((ok) => {
+              setSaved(ok);
+              setBusy(false);
+              if (ok) {
+                setName(nameT);
+                setDomain(domainT);
+              }
+            });
+          }}
+        >
+          <Field label="Nombre de la empresa" error={name !== c.name ? nameErr : ""}>
+            {({ id, describedBy }) => (
+              <input id={id} aria-describedby={describedBy} className="input !py-2.5" maxLength={80} value={name} onChange={(e) => (setName(e.target.value), setSaved(false))} autoComplete="organization" />
+            )}
+          </Field>
+          <Field label="Sitio web" hint="Sin https://. Lo usamos para verificar que la empresa es real." error={domain !== c.domain ? domainErr : ""}>
+            {({ id, describedBy }) => (
+              <input id={id} aria-describedby={describedBy} className="input !py-2.5" inputMode="url" value={domain} onChange={(e) => (setDomain(e.target.value), setSaved(false))} autoCapitalize="none" spellCheck={false} />
+            )}
+          </Field>
+          <div className="flex items-center gap-3">
+            <button type="submit" className="cbtn cbtn--primary glass-pill" disabled={!!nameErr || !!domainErr || !changed || busy}>
+              {busy ? "Guardando…" : "Guardar cambios"}
+            </button>
+            <span role="status" className="text-sm text-muted">
+              {saved && !changed && "Guardado"}
+            </span>
+          </div>
+        </form>
+      </section>
+
+      <section className="glass panel self-start" aria-label="Acceso a la cuenta">
+        <h2 className="text-lg font-semibold">Acceso</h2>
+        <p className="mt-1 text-sm text-muted">Con este correo inicias sesión, por eso no se edita aquí. Si necesitas cambiarlo, escríbele al equipo de Musk.</p>
+        <div className="mt-4 grid gap-3">
+          <div className="rounded-2xl border border-line px-4 py-3">
+            <p className="text-xs text-subtle">Correo de acceso</p>
+            <p className="mt-0.5 break-all text-[15px]">{c.adminEmail}</p>
+          </div>
+          <div className="rounded-2xl border border-line px-4 py-3">
+            <p className="text-xs text-subtle">Estado</p>
+            <p className="mt-1">
+              <StatusPill status={c.status} />
+            </p>
+          </div>
+          <div className="flex items-center justify-between gap-3 rounded-2xl border border-line px-4 py-3">
+            <div>
+              <p className="text-xs text-subtle">Contraseña</p>
+              <p className="mt-0.5 text-[15px] tracking-widest">••••••••</p>
+            </div>
+            <ChangePassword variant="row" />
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}
+
 function RulesTab({ c }: { c: CompanyT }) {
   const [rules, setRules] = useState<Rules>(c.rules);
   const [rpm, setRpm] = useState(String(c.limits.rpm));

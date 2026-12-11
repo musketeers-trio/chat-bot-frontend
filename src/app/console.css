@@ -22,7 +22,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  max-width: 1120px;
+  max-width: 1380px;
   margin: 0 auto;
   padding: 10px 12px 10px 16px;
   border-radius: 999px;
@@ -35,7 +35,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 22px;
-  max-width: 1120px;
+  max-width: 1380px;
   margin: 0 auto;
   padding-top: 34px;
 }
@@ -289,6 +289,204 @@
   letter-spacing: -0.03em;
   text-wrap: balance;
 }
+/* copilot: floating chat. It never takes room from the data */
+.cpfab {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  width: 68px;
+  height: 68px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: transform 0.2s;
+}
+.cpfab__ring {
+  display: none;
+}
+.cpfab[data-attn="true"] .cpfab__ring {
+  display: block;
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  pointer-events: none;
+  animation: cp-ring 2.4s ease-out infinite;
+}
+@keyframes cp-ring {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--accent) 55%, transparent);
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 18px transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cpfab[data-attn="true"] .cpfab__ring {
+    animation: none;
+  }
+}
+.cpsay {
+  position: fixed;
+  right: 20px;
+  bottom: 98px;
+  z-index: 41;
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  max-width: min(300px, calc(100vw - 40px));
+  padding: 12px 8px 12px 16px;
+  border-radius: 22px 22px 6px 22px;
+  background: color-mix(in oklab, var(--bg) 94%, transparent);
+  animation: fade-up 0.4s ease both;
+}
+.cpsay__text {
+  flex: 1;
+  text-align: left;
+  font-size: 14.5px;
+  line-height: 1.35;
+  font-weight: 560;
+  cursor: pointer;
+}
+.cpsay__x {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  color: var(--fg-muted);
+  cursor: pointer;
+}
+.cpsay__x:hover {
+  color: var(--fg);
+}
+.cpfab:hover {
+  transform: translateY(-2px) scale(1.04);
+}
+.cpfab__dot {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  display: grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 650;
+  color: #fff;
+  background: var(--accent);
+  border: 2px solid var(--bg);
+}
+.cpwin {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(400px, calc(100vw - 24px));
+  height: min(580px, calc(100dvh - 40px));
+  padding: 14px;
+  border-radius: 28px;
+  background: color-mix(in oklab, var(--bg) 92%, transparent);
+  animation: fade-up 0.25s ease both;
+}
+.cpwin__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.cpwin__orb {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+}
+.cpwin__title {
+  font-size: 15px;
+  line-height: 1.25;
+  font-weight: 620;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+.cpwin__x {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  color: var(--fg-muted);
+  cursor: pointer;
+  border: 1px solid var(--glass-border);
+}
+.cpwin__x:hover {
+  color: var(--fg);
+  background: var(--glass-strong);
+}
+.cp__msgs {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+  padding-right: 4px;
+  overscroll-behavior: contain;
+}
+.cp__msgs > :first-child {
+  margin-top: auto; /* few messages sit next to the composer */
+}
+.cp__hint {
+  margin: auto 0;
+  text-align: center;
+  font-size: 14px;
+  color: var(--fg-muted);
+}
+.cpwin__sugg {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+.cpwin__sugg .sugg {
+  flex: none;
+  white-space: nowrap;
+}
+@media (max-width: 767px) {
+  .cpfab {
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 74px); /* above the bottom nav */
+    right: 14px;
+    width: 60px;
+    height: 60px;
+  }
+  .cpsay {
+    right: 14px;
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 142px);
+  }
+  .cpwin {
+    right: 12px;
+    left: 12px;
+    bottom: 12px;
+    width: auto;
+    height: min(78dvh, 640px);
+  }
+}
+
+.cpwin.cpwin--guide {
+  height: auto;
+  max-height: calc(100dvh - 40px);
+}
+
 .cmd {
   display: flex;
   align-items: center;
@@ -777,11 +975,30 @@
   align-items: center;
 }
 @media (min-width: 768px) {
+  /* the two sides take what they need and the sections get the rest, so nothing can spill out of the bar */
   .console__bar {
-    grid-template-columns: 1fr auto 1fr;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .console__bar > .snav {
+    justify-self: center;
+    max-width: 100%;
   }
   .console__bar > :last-child {
     justify-self: end;
+  }
+}
+/* not much room: only the open section keeps its label (the others are icons with a tooltip) */
+@media (min-width: 768px) and (max-width: 1279px) {
+  .snav__item:not([data-active="true"]) > span {
+    display: none;
+  }
+  .snav__item {
+    padding: 0 12px;
+  }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  .brand__text {
+    display: none;
   }
 }
 .tool,
@@ -915,6 +1132,51 @@
 @media (min-width: 768px) {
   .console[data-nav="true"] {
     padding-bottom: 72px;
+  }
+}
+/* the way back to the chat: the one labeled, colored button in the bar */
+.chatbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  height: 40px;
+  padding: 0 16px 0 13px;
+  margin-right: 4px;
+  border-radius: 999px;
+  font-size: 14.5px;
+  color: #fff;
+  background: linear-gradient(180deg, color-mix(in oklab, var(--accent) 82%, white), var(--accent));
+  box-shadow: 0 8px 20px -10px color-mix(in oklab, var(--accent) 80%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  transition: transform 0.15s, filter 0.2s;
+}
+.chatbtn b {
+  font-weight: 650;
+}
+.chatbtn:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+.chatbtn:active {
+  transform: scale(0.97);
+}
+.brand {
+  border-radius: 999px;
+  transition: opacity 0.2s;
+}
+.brand:hover {
+  opacity: 0.8;
+}
+@media (max-width: 520px) {
+  .brand__text {
+    display: none; /* room for the chat button */
+  }
+  .chatbtn {
+    padding: 0 13px 0 11px;
+    margin-right: 0;
+  }
+  .chatbtn span {
+    font-size: 13.5px;
   }
 }
 @media (max-width: 520px) {
@@ -1630,4 +1892,167 @@
   .conn {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* ---------- support: tickets between a company and the Musk team ---------- */
+.pill[data-s="open"] {
+  --c: #f59e0b;
+}
+.pill[data-s="answered"] {
+  --c: var(--accent);
+}
+.pill[data-s="resolved"] {
+  --c: #10b981;
+}
+.sup {
+  display: grid;
+  gap: 18px;
+  align-items: start;
+}
+.sup__list {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+.sup__thread {
+  min-width: 0;
+}
+@media (min-width: 900px) {
+  .sup {
+    grid-template-columns: minmax(320px, 420px) minmax(0, 1fr);
+  }
+  .sup__thread {
+    position: sticky;
+    top: 16px;
+  }
+  .thread__back {
+    display: none;
+  }
+}
+@media (max-width: 899px) {
+  /* one thing at a time: the list, or the conversation with a way back */
+  .sup[data-open="true"] .sup__list,
+  .sup[data-open="false"] .sup__thread {
+    display: none;
+  }
+}
+.tks {
+  display: grid;
+}
+.tk {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 8px;
+  text-align: left;
+  border-top: 1px solid var(--glass-border);
+  border-radius: 14px;
+  transition: background 0.2s;
+}
+.tk:first-child {
+  border-top: 0;
+}
+.tk:hover,
+.tk[data-active="true"] {
+  background: var(--glass-solid);
+}
+.tk__dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: transparent;
+}
+.tk[data-unread="true"] .tk__dot {
+  background: var(--accent);
+}
+.tk__t {
+  flex: 1;
+  min-width: 0;
+}
+.tk__t b {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.tk[data-unread="true"] .tk__t b {
+  font-weight: 700;
+}
+.tk__t small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  color: var(--fg-muted);
+}
+.tk__last {
+  margin-top: 1px;
+}
+.thread {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.thread__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.thread__back {
+  flex: none;
+  padding: 0 10px;
+}
+.thread__title {
+  font-size: 17px;
+  font-weight: 620;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+.thread__ctx {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.thread__ctx span {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  color: var(--fg-muted);
+  border: 1px solid var(--glass-border);
+  background: var(--glass-solid);
+}
+.thread__ctx span[data-ok="false"] {
+  color: var(--danger);
+}
+.thread__msgs {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: min(48dvh, 440px);
+  overflow-y: auto;
+  padding-right: 4px;
+  overscroll-behavior: contain;
+}
+.thread__m {
+  display: grid;
+  gap: 3px;
+  max-width: 88%;
+}
+.thread__m[data-mine="true"] {
+  justify-self: end;
+  justify-items: end;
+}
+.thread__m .msg {
+  overflow-wrap: anywhere;
+}
+.thread__note {
+  font-size: 13px;
+  color: var(--fg-muted);
+}
+.thread__form {
+  display: grid;
+  gap: 10px;
 }

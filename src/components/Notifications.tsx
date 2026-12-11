@@ -7,13 +7,25 @@ import { useSession } from "@/lib/auth";
 import { ackCompany, activeKeys, companyByEmail, keysOf, usePlatform, type Platform } from "@/lib/platform";
 import { IconBell, IconChevron } from "./icons";
 import { goToPanel, panelHref } from "@/lib/panel-nav";
+import { useSupport, type Ticket } from "@/lib/support";
 
 type Note = { id: string; title: string; body: string; href: string; go: { s: string; f?: string }; tone: "ok" | "warn" | "info"; unread?: boolean; onRead?: () => void };
 
-function notesFor(p: Platform, email: string, role: "super" | "company"): Note[] {
+function notesFor(p: Platform, email: string, role: "super" | "company", tickets: Ticket[]): Note[] {
+  const help = (t: Ticket, base: "/admin" | "/empresa"): Note => ({
+    id: `t-${t.id}-${t.messages.length}`,
+    title: role === "super" ? `${t.companyName} escribió a soporte` : "Soporte te respondió",
+    body: t.subject,
+    href: panelHref(base, { s: "soporte", f: t.id }),
+    go: { s: "soporte", f: t.id },
+    tone: "info",
+    unread: true,
+  });
   if (role === "super") {
     const pending = p.companies.filter((c) => c.status === "pending");
-    return pending.map((c) => ({ id: `p-${c.id}`, title: `${c.name} pidió acceso`, body: "Revísala y apruébala o recházala.", href: panelHref("/admin", { s: "empresas", f: "pending" }), go: { s: "empresas", f: "pending" }, tone: "warn", unread: true }));
+    const asks: Note[] = pending.map((c) => ({ id: `p-${c.id}`, title: `${c.name} pidió acceso`, body: "Revísala y apruébala o recházala.", href: panelHref("/admin", { s: "empresas", f: "pending" }), go: { s: "empresas", f: "pending" }, tone: "warn", unread: true }));
+    const help5 = tickets.filter((t) => t.status === "open" || t.unread).slice(0, 5).map((t) => help(t, "/admin"));
+    return [...help5, ...asks];
   }
   const c = companyByEmail(p, email);
   if (!c) return [];
@@ -29,6 +41,7 @@ function notesFor(p: Platform, email: string, role: "super" | "company"): Note[]
       unread: true,
       onRead: () => void ackCompany(),
     });
+  for (const t of tickets.filter((x) => x.unread).slice(0, 3)) out.push(help(t, "/empresa"));
   if (c.status === "approved" && activeKeys(keysOf(p, c.id)).length === 0)
     out.push({ id: "key", title: "Crea tu primera key", body: "Sin key tu app no puede conectarse a Musk.", href: panelHref("/empresa", { s: "keys" }), go: { s: "keys" }, tone: "warn" });
   if (c.status === "approved" && !c.byok)
@@ -40,6 +53,7 @@ function notesFor(p: Platform, email: string, role: "super" | "company"): Note[]
 export function Notifications({ className = "" }: { className?: string }) {
   const p = usePlatform();
   const session = useSession();
+  const { tickets } = useSupport();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const popRef = useRef<HTMLDivElement>(null);
@@ -72,7 +86,7 @@ export function Notifications({ className = "" }: { className?: string }) {
   }, [open]);
 
   if (!p || !session) return null;
-  const notes = notesFor(p, session.email, session.role);
+  const notes = notesFor(p, session.email, session.role, tickets ?? []);
   const unread = notes.filter((n) => n.unread).length;
   const label = notes.length === 0 ? "Notificaciones" : `Notificaciones: ${notes.length}${unread ? `, ${unread} nuevas` : ""}`;
 
