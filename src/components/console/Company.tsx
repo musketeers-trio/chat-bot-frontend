@@ -44,7 +44,7 @@ const COMPANY_TOUR = [
   { target: ['[data-tour="connection"]'], title: "Estado de la conexión", body: "Tu app → Musk → tu IA. Cada punto en verde es una parte que ya funciona." },
   { target: ['[data-tour="kpis"]'], title: "Tus números", body: "Keys activas, tu proveedor de IA y cuántas solicitudes por minuto puede hacer tu app." },
   { target: ['[data-tour="steps"]'], title: "Siguientes pasos", body: "Lo que te falta para dejar tu asistente listo. Toca uno y te llevo." },
-  { target: ['[data-tour="tools"]'], title: "Atajos", body: "Ir al chat para probar tu asistente, cambiar el tema y cerrar sesión." },
+  { target: ['[data-tour="tools"]'], title: "Volver al chat", body: "Este botón azul te lleva de vuelta al chat para probar tu asistente. También sirve tocar el logo." },
   { target: ['[data-tour="copilot"]'], title: "Musk te acompaña", body: "Esta burbuja te dice qué te falta y te lleva directo. Cuando todo esté listo, te lleva al chat." },
   { target: ['[data-tour="help"]'], title: "¿Te perdiste?", body: "Toca aquí y te repito este recorrido cuando quieras." },
 ];

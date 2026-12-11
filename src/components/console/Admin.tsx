@@ -41,7 +41,7 @@ const ADMIN_TOUR = [
   { target: ['[data-tour="copilot"]'], title: "Musk, tu copiloto", body: "Escríbele con tus palabras: “¿qué hay pendiente?” o “aprueba a Nubex”. Antes de actuar te pide confirmación." },
   { target: ['[data-tour="kpis"]'], title: "Los números clave", body: "Empresas por aprobar, activas y keys vigentes. El punto naranja significa que algo te espera." },
   { target: ['[data-tour="todo"]'], title: "Por hacer", body: "Tus pendientes en orden. Toca uno y te llevo directo a resolverlo." },
-  { target: ['[data-tour="tools"]'], title: "Atajos", body: "Ir al chat, cambiar entre tema claro y oscuro, y cerrar sesión." },
+  { target: ['[data-tour="tools"]'], title: "Volver al chat", body: "Este botón azul te lleva siempre de vuelta al chat con Musk. También sirve tocar el logo." },
   { target: ['[data-tour="help"]'], title: "¿Te perdiste?", body: "Toca aquí y te repito este recorrido cuando quieras." },
 ];
 

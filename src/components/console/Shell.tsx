@@ -56,13 +56,13 @@ export function Shell<T extends string>({
       <div className="ambient" aria-hidden />
       <div className="console" data-nav={nav ? "true" : "false"}>
         <header className="console__bar glass">
-          <div className="flex min-w-0 items-center gap-3">
+          <Link href="/" className="brand flex min-w-0 items-center gap-3" aria-label="Musk, volver al chat" data-tip="Volver al chat" data-tip-pos="bottom">
             <BotAvatar size={34} />
-            <div className="min-w-0 leading-tight">
+            <div className="brand__text min-w-0 leading-tight">
               <p className="truncate text-[15px] font-semibold tracking-tight">Musk</p>
               <p className="truncate text-xs text-subtle">{subtitle}</p>
             </div>
-          </div>
+          </Link>
 
           {nav && (
             <nav className="snav hidden md:flex" aria-label="Secciones" data-tour="nav">
@@ -81,6 +81,12 @@ export function Shell<T extends string>({
           )}
 
           <div className="flex items-center gap-2">
+            <Link href="/" className="chatbtn" data-tip="Volver al chat con Musk" data-tip-pos="bottom" data-tour="tools">
+              <IconChat size={18} />
+              <span>
+                Ir al <b>chat</b>
+              </span>
+            </Link>
             {tour && (
               <button
                 onClick={() => {
@@ -92,12 +98,9 @@ export function Shell<T extends string>({
               </button>
             )}
             <Notifications className="tool" />
-            <span className="flex items-center gap-2" data-tour="tools">
-            <Link href="/" className="tool" aria-label="Ir al chat" data-tip="Ir al chat" data-tip-pos="bottom">
-              <IconChat />
-            </Link>
+            <span className="flex items-center gap-2">
             <ThemeToggle />
-            <ChangePassword />
+            {session?.role !== "company" && <ChangePassword />}
             <span className="avatar" data-tip={session?.email ? `Sesión: ${session.email}` : undefined} data-tip-pos="bottom" data-tip-align="end" aria-label={session?.email}>
               {initial}
             </span>

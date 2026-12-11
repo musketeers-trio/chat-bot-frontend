@@ -1115,6 +1115,51 @@
     padding-bottom: 72px;
   }
 }
+/* the way back to the chat: the one labeled, colored button in the bar */
+.chatbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  height: 40px;
+  padding: 0 16px 0 13px;
+  margin-right: 4px;
+  border-radius: 999px;
+  font-size: 14.5px;
+  color: #fff;
+  background: linear-gradient(180deg, color-mix(in oklab, var(--accent) 82%, white), var(--accent));
+  box-shadow: 0 8px 20px -10px color-mix(in oklab, var(--accent) 80%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  transition: transform 0.15s, filter 0.2s;
+}
+.chatbtn b {
+  font-weight: 650;
+}
+.chatbtn:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+.chatbtn:active {
+  transform: scale(0.97);
+}
+.brand {
+  border-radius: 999px;
+  transition: opacity 0.2s;
+}
+.brand:hover {
+  opacity: 0.8;
+}
+@media (max-width: 520px) {
+  .brand__text {
+    display: none; /* room for the chat button */
+  }
+  .chatbtn {
+    padding: 0 13px 0 11px;
+    margin-right: 0;
+  }
+  .chatbtn span {
+    font-size: 13.5px;
+  }
+}
 @media (max-width: 520px) {
   .console__bar {
     top: 8px;
