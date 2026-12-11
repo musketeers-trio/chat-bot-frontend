@@ -64,7 +64,7 @@ export const GLOBAL_RULES = [
 export const PROVIDERS: Record<Provider, { label: string; models: string[] }> = {
   openai: { label: "OpenAI", models: ["gpt-5", "gpt-5-mini"] },
   anthropic: { label: "Anthropic", models: ["claude-sonnet-5-5", "claude-haiku-5-5"] },
-  google: { label: "Google", models: ["gemini-2.5-flash", "gemini-2.5-pro"] },
+  google: { label: "Google", models: ["gemini-3.5-flash", "gemini-3.8-flash", "gemini-2.5-flash", "gemini-3.1-pro-preview"] },
 };
 
 export const DEFAULT_CAP: Limits = { rpm: 300, monthlyTokens: 2_000_000 };
