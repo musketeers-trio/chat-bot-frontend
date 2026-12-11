@@ -10,7 +10,7 @@ The caller must be signed in, and the conversation is saved under that person (`
  * Backend contract: chat-bot repo, docs/frontend-integration.md.
  */
 import { auth } from "@/auth";
-import { BackendError, backendBase, backendCall, backendHeaders } from "@/lib/backend";
+import { BackendError, backendBase, backendCall, backendHeaders, openConversation } from "@/lib/backend";
 
 const REPLY_TIMEOUT_MS = 120_000;
 
@@ -73,8 +73,6 @@ export async function POST(request: Request) {
   const signal = AbortSignal.any([request.signal, timeout]);
   let runId = "";
   try {
-    const createConversation = async () =>
-      (await backendCall<{ id: string }>("/conversations", { method: "POST", ...(userId ? { userId } : {}) })).id;
     const post = async () =>
       (
         await backendCall<{ run: { id: string } }>(`/conversations/${conversationId}/messages`, {
@@ -83,7 +81,7 @@ export async function POST(request: Request) {
         })
       ).run.id;
 
-    if (!conversationId) conversationId = await createConversation();
+    if (!conversationId) conversationId = await openConversation(userId);
     // A 404 here means the thread is gone or not this person's: it is not silently replaced.
     runId = await post();
 
