@@ -27,19 +27,20 @@ import {
 } from "@/lib/platform";
 import { Character } from "../character/Character";
 import Link from "next/link";
-import { IconBrain, IconBuilding, IconChat, IconCheck, IconMail, IconChevron, IconGrid, IconKey, IconRules, IconSparkle, IconX } from "../icons";
+import { IconBrain, IconBuilding, IconChat, IconCheck, IconMail, IconPulse, IconChevron, IconGrid, IconKey, IconRules, IconSparkle, IconX } from "../icons";
 import { checkModels, useProviders, type ModelCheck } from "@/lib/providers";
 import { SkillsTab } from "./Skills";
 import { VBars } from "./charts";
 import { ChangePassword } from "./ChangePassword";
 import { MuskFab } from "./MuskFab";
 import { CompanySupport } from "./Support";
+import { Logs } from "./Logs";
 import { Tracking } from "./Tracking";
 import { needsAttention, useSupport } from "@/lib/support";
 import { Shell } from "./Shell";
 import { Field, fmtDate, fmtNum, SecretBanner, StatusPill, Switch } from "./ui";
 
-type Section = "resumen" | "keys" | "skills" | "ia" | "reglas" | "perfil" | "seguimiento" | "soporte";
+type Section = "resumen" | "keys" | "skills" | "ia" | "reglas" | "perfil" | "logs" | "seguimiento" | "soporte";
 
 const COMPANY_TOUR = [
   { title: "Bienvenido a tu panel", body: "Aquí conectas tu app con Musk y decides cómo se comporta tu asistente. Te lo muestro en 30 segundos." },
@@ -62,7 +63,7 @@ export function Company() {
   usePanelNav(
     "/empresa",
     useCallback(({ s, f }: { s: string; f?: string }) => {
-      const ok = s === "resumen" || s === "keys" || s === "skills" || s === "ia" || s === "reglas" || s === "perfil" || s === "seguimiento" || s === "soporte";
+      const ok = s === "resumen" || s === "keys" || s === "skills" || s === "ia" || s === "reglas" || s === "perfil" || s === "logs" || s === "seguimiento" || s === "soporte";
       setSection(ok ? (s as Section) : "resumen");
       setTicket(s === "soporte" ? f : undefined);
     }, []),
@@ -86,7 +87,7 @@ export function Company() {
   const missingAi = live && !c.byok;
   return (
     <Shell
-      title={section === "resumen" || !live ? c.name : { keys: "Keys y conexión", skills: "Skills", ia: "Proveedor de IA", reglas: "Reglas y límites", perfil: "Perfil de la empresa", seguimiento: "Seguimiento", soporte: "Soporte" }[section]}
+      title={section === "resumen" || !live ? c.name : { keys: "Keys y conexión", skills: "Skills", ia: "Proveedor de IA", reglas: "Reglas y límites", perfil: "Perfil de la empresa", logs: "Logs", seguimiento: "Seguimiento", soporte: "Soporte" }[section]}
       subtitle="Mi panel"
       tour={live ? { id: `empresa.${session.email}`, steps: COMPANY_TOUR } : undefined}
       active={section}
@@ -101,6 +102,7 @@ export function Company() {
               { id: "reglas", label: "Reglas", icon: <IconRules size={19} />, tip: "Qué puede decir tu asistente y tus límites de uso" },
               { id: "seguimiento", label: "Seguimiento", icon: <IconChat size={19} />, tip: "Qué le pasa a cada cliente: lo que escribe y sus problemas de conexión" },
               { id: "perfil", label: "Perfil", icon: <IconBuilding size={19} />, tip: "El nombre y el sitio web de tu empresa" },
+              { id: "logs", label: "Logs", icon: <IconPulse size={19} />, tip: "Lo que pasó en tu cuenta y cada llamada que hizo tu app" },
               { id: "soporte", label: "Soporte", icon: <IconMail size={19} />, badge: needsAttention(support.tickets, "company") || undefined, hot: needsAttention(support.tickets, "company") > 0, tip: "Escribe al equipo de Musk si necesitas ayuda" },
             ]
           : undefined
@@ -382,6 +384,7 @@ function Approved({ c, p, section, go, ticket }: { c: CompanyT; p: Platform; sec
       {section === "ia" && <ProviderTab c={c} />}
       {section === "reglas" && <RulesTab c={c} />}
       {section === "perfil" && <ProfileTab c={c} />}
+      {section === "logs" && <Logs p={p} role="company" />}
       {section === "seguimiento" && <Tracking />}
       {section === "soporte" && <CompanySupport key={ticket ?? "all"} initialId={ticket} />}
     </>

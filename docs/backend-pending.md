@@ -12,6 +12,9 @@ Todo esto ya está construido y probado en el frontend (compila, tipos y lint). 
 | 6 | `POST /api/v1/support/tickets/:id/read` | Quitar el aviso de "sin leer" | idem | Por lado (empresa / super). |
 | 7 | `POST /api/v1/auth/google` `{ email, name }` | Entrar/registrarse con Google | El botón no se muestra | Ver `docs/google-login-contract.md`. Idempotente por correo. |
 
+| 8 | `GET /api/v1/logs/requests` | Pestaña "Uso de la API" (llamadas de las apps: estado, latencia, tokens) | "Los logs de uso aún no están disponibles" (con datos de ejemplo rotulados) | Ver `docs/logs-contract.md`. Empresa solo lo suyo; nunca contenido de mensajes ni keys. |
+| 9 | `GET /api/v1/company/log` `[{ id, at, text }]` | Pestaña "Actividad" de la empresa | Lista vacía | Igual que `GET /log` pero solo de la empresa de la sesión. |
+
 Formas exactas de los tickets (campos, estados, errores): `docs/support-contract.md`.
 
 ## Una cosa más que conviene arreglar
