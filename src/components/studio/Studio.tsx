@@ -27,6 +27,7 @@ import {
 import { COSTUMES } from "@/lib/costumes";
 import { SEASON_PREFS, type SeasonPref } from "@/lib/season";
 import { OrbAvatar } from "../character/Orb";
+import { VoiceExplorer, recallVoice, rememberVoice } from "./VoiceExplorer";
 import {
   browserVoices,
   resetVoiceCache,
@@ -118,7 +119,7 @@ export function Studio() {
         </div>
       </header>
 
-      <div className="grid flex-1 items-start gap-6 lg:grid-cols-[400px_1fr]">
+      <div className="grid flex-1 grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[400px_minmax(0,1fr)]">
         {/* ---------- live preview ---------- */}
         <div className="sticky top-2 z-20 lg:top-6">
           <PreviewCard
@@ -145,7 +146,7 @@ export function Studio() {
             {tab === "apariencia" && (
               <div
                 key="apariencia"
-                className="fade-up grid gap-x-8 gap-y-6 xl:grid-cols-2"
+                className="fade-up grid grid-cols-[minmax(0,1fr)] gap-x-8 gap-y-6 xl:grid-cols-2"
               >
                 <Field label="Tema">
                   <div className="grid grid-cols-2 gap-2">
@@ -233,10 +234,10 @@ export function Studio() {
             {tab === "voz" && (
               <div
                 key="voz"
-                className="fade-up grid gap-x-8 gap-y-6 xl:grid-cols-2"
+                className="fade-up grid grid-cols-[minmax(0,1fr)] gap-x-8 gap-y-6 xl:grid-cols-2"
               >
-                <Field label="Forma de hablar">
-                  <div className="grid grid-cols-2 gap-2">
+                <Field label="Forma de hablar" wide>
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                     {(Object.keys(TONES) as Tone[]).map((t) => (
                       <button
                         key={t}
@@ -245,16 +246,16 @@ export function Studio() {
                           setTimeout(play, 60);
                         }}
                         aria-pressed={s.tone === t}
-                        className={`rounded-2xl border px-3.5 py-3 text-left transition ${
+                        className={`min-w-0 rounded-2xl border px-3 py-2.5 text-left transition ${
                           s.tone === t
                             ? "border-[var(--accent)] bg-[color-mix(in_oklab,var(--accent)_12%,transparent)]"
                             : "border-line hover:bg-[var(--glass-solid)]"
                         }`}
                       >
-                        <span className="block text-sm font-medium">
+                        <span className="block truncate text-sm font-medium">
                           {TONES[t].label}
                         </span>
-                        <span className="block text-xs text-subtle">
+                        <span className="mt-0.5 block text-[11px] leading-snug text-subtle">
                           {TONES[t].hint}
                         </span>
                       </button>
@@ -292,7 +293,7 @@ export function Studio() {
             {tab === "contenido" && (
               <div
                 key="contenido"
-                className="fade-up grid gap-x-8 gap-y-6 xl:grid-cols-2"
+                className="fade-up grid grid-cols-[minmax(0,1fr)] gap-x-8 gap-y-6 xl:grid-cols-2"
               >
                 <Field label="¿Cómo te llamo?">
                   <input
@@ -707,6 +708,7 @@ function VoicePicker({
     needsPaid: false,
   });
   const [previewing, setPreviewing] = useState<string | null>(null);
+  const [view, setView] = useState<"rec" | "lib" | "mine">("rec");
   const sample = useRef<HTMLAudioElement | null>(null);
 
   useEffect(() => {
@@ -804,7 +806,47 @@ function VoicePicker({
           )}
         </p>
       )}
-      {list.status === "ready" && (
+      {list.status === "ready" && list.provider === "elevenlabs" && (
+        <CurrentVoice
+          id={selected ?? ""}
+          known={list.groups.flatMap((g) => g.voices).find((v) => v.id === selected)}
+          previewing={previewing}
+          onPreview={preview}
+        />
+      )}
+      {list.status === "ready" && list.provider === "elevenlabs" && (
+        <div role="tablist" aria-label="Dónde buscar voces" className="mb-3 inline-flex max-w-full gap-1 overflow-x-auto rounded-full border border-line bg-[var(--glass-solid)] p-1">
+          {(
+            [
+              ["rec", "Recomendadas"],
+              ["lib", "Explorar biblioteca"],
+              ["mine", "Mis voces"],
+            ] as const
+          ).map(([id, text]) => (
+            <button
+              key={id}
+              role="tab"
+              aria-selected={view === id}
+              onClick={() => setView(id)}
+              className={`rounded-full px-3.5 py-1.5 text-sm whitespace-nowrap transition ${view === id ? "bg-[var(--fg)] font-medium text-[var(--bg)] shadow" : "text-muted hover:text-fg"}`}
+            >
+              {text}
+            </button>
+          ))}
+        </div>
+      )}
+      {list.status === "ready" && list.provider === "elevenlabs" && view !== "rec" && (
+        <VoiceExplorer
+          key={view}
+          source={view === "mine" ? "mine" : "library"}
+          value={selected ?? ""}
+          onPick={(v) => {
+            rememberVoice(v);
+            onPick(v.id);
+          }}
+        />
+      )}
+      {list.status === "ready" && (list.provider !== "elevenlabs" || view === "rec") && (
         <div className="scrollbar-thin max-h-[300px] space-y-3 overflow-y-auto rounded-2xl border border-line p-2">
           {list.groups.map((g) => (
             <div key={g.title}>
@@ -823,7 +865,10 @@ function VoicePicker({
                   return (
                     <li key={v.id} className="flex items-center gap-1">
                       <button
-                        onClick={() => onPick(v.id)}
+                        onClick={() => {
+                          rememberVoice(v);
+                          onPick(v.id);
+                        }}
                         aria-pressed={on}
                         className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition ${
                           on
@@ -881,6 +926,44 @@ function VoicePicker({
         </div>
       )}
     </Field>
+  );
+}
+
+/** The voice in use, always visible, even when it is not on the page being browsed. */
+function CurrentVoice({
+  id,
+  known,
+  previewing,
+  onPreview,
+}: {
+  id: string;
+  known?: Voice;
+  previewing: string | null;
+  onPreview: (v: Voice) => void;
+}) {
+  const v: Voice | null = known ?? (id ? (recallVoice(id) ?? { id, name: "Voz elegida", description: "", previewUrl: null }) : null);
+  if (!v) return null;
+  return (
+    <div className="mb-3 flex items-center gap-3 rounded-2xl border border-[var(--accent)] bg-[color-mix(in_oklab,var(--accent)_8%,transparent)] px-3.5 py-2.5">
+      <span className="glass-pill grid size-7 shrink-0 place-items-center rounded-full">
+        <IconCheck size={13} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[11px] font-medium tracking-wider text-subtle uppercase">Voz actual</span>
+        <span className="block truncate text-sm font-medium">{v.name}</span>
+        {v.description && <span className="block truncate text-xs text-subtle">{v.description}</span>}
+      </span>
+      {v.previewUrl && (
+        <button
+          onClick={() => onPreview(v)}
+          className="grid size-9 shrink-0 place-items-center rounded-full border border-line text-subtle transition hover:bg-[var(--glass-solid)] hover:text-fg"
+          aria-label={previewing === v.id ? `Detener muestra de ${v.name}` : `Escuchar muestra de ${v.name}`}
+          title="Escuchar muestra"
+        >
+          {previewing === v.id ? <IconStop size={13} /> : <IconPlay size={13} />}
+        </button>
+      )}
+    </div>
   );
 }
 

@@ -1,4 +1,5 @@
 import { connection } from "next/server";
+import { auth } from "@/auth";
 import { DEFAULT_VOICE } from "../voice-default";
 
 /**
@@ -63,6 +64,9 @@ function describe(v: {
 export async function GET() {
   await connection(); // read env + provider at request time, never at build
   const meta = { request_id: null };
+  if (!(await auth())?.user) {
+    return Response.json({ error: { code: "unauthenticated", message: "Inicia sesión para continuar." }, meta }, { status: 401 });
+  }
   const key = process.env.ELEVENLABS_API_KEY;
 
   if (key) {
