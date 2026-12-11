@@ -51,3 +51,47 @@ export function useProviders(): ProviderCatalog {
   }, []);
   return catalog;
 }
+
+/** One model of a provider and whether the key can really use it. */
+export type ModelCheck = { id: string; available: boolean; /** Plain-words reason when it cannot. */ reason?: string; /** What the provider itself said, if anything. */ detail?: string };
+
+type WireCheck = { id: string; available: boolean; error?: { code: string; details?: { provider_message?: string } } };
+
+const REASON: Record<string, string> = {
+  LLM_NOT_CONFIGURED: "Tu key no tiene acceso a este modelo.",
+  LLM_KEY_INVALID: "El proveedor rechazó la key.",
+  LLM_QUOTA_EXCEEDED: "Sin cuota ahora mismo; puede funcionar más tarde.",
+  LLM_PROVIDER_UNAVAILABLE: "El proveedor falló en este intento; vuelve a probar.",
+};
+
+/**
+ * Asks the backend which models of a provider this key can really use. A provider can list a
+ * model and still refuse it for a given key, so the backend tries each one with a tiny call. The
+ * key is sent to be checked, not saved.
+ */
+export async function checkModels(provider: Provider, secret: string): Promise<{ ok: true; models: ModelCheck[] } | { ok: false; message: string }> {
+  try {
+    const res = await fetch("/api/backend/company/byok/models", {
+      method: "POST",
+      headers: { Accept: "application/json", "Content-Type": "application/json" },
+      body: JSON.stringify({ provider, secret: secret.trim() }),
+      cache: "no-store",
+    });
+    const json = (await res.json().catch(() => null)) as { data?: { models: WireCheck[] }; error?: unknown } | null;
+    if (res.status === 401) return { ok: false, message: "Tu sesión expiró. Inicia sesión de nuevo." };
+    if (res.status === 422) return { ok: false, message: "Revisa la key: parece incompleta o no es válida." };
+    if (!res.ok || !json?.data) return { ok: false, message: "No pudimos probar los modelos. Inténtalo de nuevo." };
+    return {
+      ok: true,
+      models: json.data.models.map((m) => ({
+        id: m.id,
+        available: m.available,
+        ...(m.error ? { reason: REASON[m.error.code] ?? "No respondió." } : {}),
+        ...(m.error?.details?.provider_message ? { detail: m.error.details.provider_message } : {}),
+      })),
+    };
+  } catch {
+    return { ok: false, message: "No pudimos conectar con el servidor. Inténtalo de nuevo." };
+  }
+}
+

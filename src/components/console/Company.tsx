@@ -26,7 +26,7 @@ import {
 import { Character } from "../character/Character";
 import Link from "next/link";
 import { IconBrain, IconCheck, IconChevron, IconGrid, IconKey, IconRules, IconSparkle, IconX } from "../icons";
-import { useProviders } from "@/lib/providers";
+import { checkModels, useProviders, type ModelCheck } from "@/lib/providers";
 import { SkillsTab } from "./Skills";
 import { VBars } from "./charts";
 import { Shell } from "./Shell";
@@ -428,14 +428,33 @@ function ProviderTab({ c }: { c: CompanyT }) {
   const [secret, setSecret] = useState("");
   const [show, setShow] = useState(false);
   const [err, setErr] = useState("");
+  // What the backend found when it tried each model with the key typed above (see "Probar modelos").
+  const [checks, setChecks] = useState<ModelCheck[] | null>(null);
+  const [checking, setChecking] = useState(false);
+  const verdict = (m: string) => checks?.find((x) => x.id === m);
 
   const pick = (pr: Provider) => {
     setProvider(pr);
     setModel(catalog[pr].models[0]);
+    setChecks(null);
+  };
+  const probe = async () => {
+    setChecking(true);
+    setErr("");
+    const r = await checkModels(provider, secret);
+    setChecking(false);
+    if (!r.ok) return setErr(r.message);
+    setChecks(r.models);
+    // Leave the choice on a model that works: the first one that answered, unless the current one did.
+    if (!r.models.find((m) => m.id === model)?.available) {
+      const first = r.models.find((m) => m.available);
+      if (first) setModel(first.id);
+    }
   };
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (secret.trim().length < 20) return setErr("Esa key parece incompleta. Cópiala completa desde tu proveedor.");
+    if (verdict(model)?.available === false) return setErr("Tu key no puede usar ese modelo. Elige uno marcado como disponible.");
     void saveByok({ provider, model, secret }).then((ok) => {
       if (!ok) return;
       setSecret("");
@@ -480,7 +499,10 @@ function ProviderTab({ c }: { c: CompanyT }) {
             {({ id }) => (
               <select id={id} className="input !py-2.5" value={model} onChange={(e) => setModel(e.target.value)}>
                 {(catalog[provider].models.includes(model) ? catalog[provider].models : [model, ...catalog[provider].models]).map((m) => (
-                  <option key={m}>{m}</option>
+                  <option key={m} value={m} disabled={verdict(m)?.available === false}>
+                    {m}
+                    {verdict(m) ? (verdict(m)?.available ? " · disponible" : " · no disponible") : ""}
+                  </option>
                 ))}
               </select>
             )}
@@ -507,6 +529,7 @@ function ProviderTab({ c }: { c: CompanyT }) {
                 onChange={(e) => {
                   setSecret(e.target.value);
                   setErr("");
+                  setChecks(null); // the results belong to the key that was tried
                 }}
               />
               <button type="button" aria-pressed={show} onClick={() => setShow((v) => !v)} className="absolute top-1/2 right-2 -translate-y-1/2 rounded-lg px-2.5 py-1.5 text-[13px] font-medium text-muted hover:text-fg">
@@ -515,7 +538,21 @@ function ProviderTab({ c }: { c: CompanyT }) {
             </div>
           )}
         </Field>
-        <div>
+        {checks && (
+          <ul className="grid gap-1.5 rounded-2xl border border-line bg-[var(--glass-solid)] px-4 py-3 text-[13.5px]" aria-label="Modelos probados con tu key">
+            {checks.map((m) => (
+              <li key={m.id} className="flex flex-wrap items-baseline gap-x-2" title={m.detail}>
+                <span aria-hidden>{m.available ? "✓" : "✗"}</span>
+                <code className="secret">{m.id}</code>
+                <span className={m.available ? "text-muted" : "text-danger"}>{m.available ? "responde" : m.reason}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <button className="cbtn" type="button" onClick={probe} disabled={secret.trim().length < 8 || checking}>
+            {checking ? "Probando…" : "Probar modelos con esta key"}
+          </button>
           <button className="cbtn cbtn--primary glass-pill" type="submit" disabled={!secret}>
             {c.byok ? "Actualizar" : "Conectar"}
           </button>
