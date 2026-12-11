@@ -46,6 +46,7 @@ const provider = () =>
       ? "openai"
       : null;
 
+const FALLBACK_MODEL = "eleven_multilingual_v2";
 const VOICE_ID = /^[A-Za-z0-9_-]{6,64}$/;
 
 async function synthesize(
@@ -57,9 +58,8 @@ async function synthesize(
   if (provider() === "elevenlabs") {
     const voice = voiceId ?? (process.env.ELEVENLABS_VOICE_ID || DEFAULT_VOICE);
     const st = EL_SETTINGS[tone];
-    return fetch(
-      `https://api.elevenlabs.io/v1/text-to-speech/${voice}?output_format=mp3_44100_128`,
-      {
+    const call = (model: string) =>
+      fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voice}?output_format=mp3_44100_128`, {
         method: "POST",
         headers: {
           "xi-api-key": process.env.ELEVENLABS_API_KEY!,
@@ -67,7 +67,7 @@ async function synthesize(
         },
         body: JSON.stringify({
           text,
-          model_id: process.env.ELEVENLABS_MODEL || "eleven_multilingual_v2",
+          model_id: model,
           language_code: "es",
           voice_settings: {
             stability:
@@ -82,8 +82,16 @@ async function synthesize(
             use_speaker_boost: true,
           },
         }),
-      },
-    );
+      });
+    // ELEVENLABS_TTS_MODEL is the one to set (for example eleven_v4_turbo); ELEVENLABS_MODEL is the older name.
+    const model = process.env.ELEVENLABS_TTS_MODEL || process.env.ELEVENLABS_MODEL || FALLBACK_MODEL;
+    const res = await call(model);
+    // A wrong model name or a setting the newer model rejects must not silence the voice: retry once with the safe model.
+    if ((res.status === 400 || res.status === 404 || res.status === 422) && model !== FALLBACK_MODEL) {
+      console.warn(`[tts] ElevenLabs rejected model "${model}" (${res.status}); retrying with ${FALLBACK_MODEL}.`);
+      return call(FALLBACK_MODEL);
+    }
+    return res;
   }
   const style =
     kind === "filler"
