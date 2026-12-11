@@ -21,8 +21,9 @@ import {
   type Platform,
 } from "@/lib/platform";
 import { Character, type BotState } from "../character/Character";
-import { IconBuilding, IconChevron, IconGrid, IconKey, IconMail, IconPulse, IconShield, IconX } from "../icons";
+import { IconBuilding, IconChat, IconChevron, IconGrid, IconKey, IconMail, IconPulse, IconShield, IconX } from "../icons";
 import { Donut, DotWeek, VBars } from "./charts";
+import { Tracking } from "./Tracking";
 import { Users } from "./Users";
 import { useSession } from "@/lib/auth";
 import { MuskFab } from "./MuskFab";
@@ -32,7 +33,7 @@ import { needsAttention, useSupport } from "@/lib/support";
 import { Shell } from "./Shell";
 import { Field, fmtAgo, fmtDate, fmtNum, fmtShort, SecretBanner, StatusPill, Switch } from "./ui";
 
-type Section = "resumen" | "empresas" | "keys" | "usuarios" | "logs" | "soporte";
+type Section = "resumen" | "empresas" | "keys" | "usuarios" | "logs" | "seguimiento" | "soporte";
 type Filter = "todas" | CompanyStatus;
 type Secret = { secret: string; label: string };
 
@@ -60,7 +61,7 @@ export function Admin() {
   usePanelNav(
     "/admin",
     useCallback(({ s, f }: { s: string; f?: string }) => {
-      if (s !== "resumen" && s !== "empresas" && s !== "keys" && s !== "usuarios" && s !== "logs" && s !== "soporte") s = "resumen";
+      if (s !== "resumen" && s !== "empresas" && s !== "keys" && s !== "usuarios" && s !== "logs" && s !== "seguimiento" && s !== "soporte") s = "resumen";
       setTicket(s === "soporte" ? f : undefined);
       setFilter(s === "empresas" && (f === "pending" || f === "approved" || f === "rejected" || f === "suspended") ? f : "todas");
       setSection(s as Section);
@@ -75,7 +76,7 @@ export function Admin() {
 
   return (
     <Shell
-      title={{ resumen: "Plataforma", empresas: "Empresas", keys: "Keys", usuarios: "Usuarios", logs: "Logs", soporte: "Soporte" }[section]}
+      title={{ resumen: "Plataforma", empresas: "Empresas", keys: "Keys", usuarios: "Usuarios", logs: "Logs", seguimiento: "Seguimiento", soporte: "Soporte" }[section]}
       subtitle="Administración"
       tour={session ? { id: `admin.${session.email}`, steps: ADMIN_TOUR } : undefined}
       active={section}
@@ -86,6 +87,7 @@ export function Admin() {
         { id: "keys", label: "Keys", icon: <IconKey size={19} />, tip: "Emite y revoca las keys que conectan apps con Musk" },
         { id: "usuarios", label: "Usuarios", icon: <IconShield size={19} />, tip: "Cuentas de la plataforma: crea usuarios del equipo, cambia contraseñas y desactiva accesos" },
         { id: "soporte", label: "Soporte", icon: <IconMail size={19} />, badge: needsAttention(support.tickets, "super") || undefined, hot: needsAttention(support.tickets, "super") > 0, tip: "Solicitudes de ayuda de las empresas" },
+        { id: "seguimiento", label: "Seguimiento", icon: <IconChat size={19} />, tip: "Qué le pasa a cada cliente de cada empresa: lo que escribe y sus problemas de conexión" },
         { id: "logs", label: "Logs", icon: <IconPulse size={19} />, tip: "Qué pasó en la plataforma y cada llamada que hacen las apps de las empresas" },
       ]}
     >
@@ -103,6 +105,7 @@ export function Admin() {
       {section === "keys" && <Keys p={p} onSecret={setSecret} />}
       {section === "usuarios" && <Users />}
       {section === "logs" && <Logs p={p} role="super" />}
+      {section === "seguimiento" && <Tracking companies={p.companies} />}
       {section === "soporte" && <AdminSupport key={ticket ?? "all"} initialId={ticket} />}
       <Copilot p={p} pending={pending.length} onSecret={setSecret} />
     </Shell>
