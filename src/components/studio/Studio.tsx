@@ -119,7 +119,7 @@ export function Studio() {
         </div>
       </header>
 
-      <div className="grid flex-1 items-start gap-6 lg:grid-cols-[400px_1fr]">
+      <div className="grid flex-1 grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[400px_minmax(0,1fr)]">
         {/* ---------- live preview ---------- */}
         <div className="sticky top-2 z-20 lg:top-6">
           <PreviewCard
@@ -146,7 +146,7 @@ export function Studio() {
             {tab === "apariencia" && (
               <div
                 key="apariencia"
-                className="fade-up grid gap-x-8 gap-y-6 xl:grid-cols-2"
+                className="fade-up grid grid-cols-[minmax(0,1fr)] gap-x-8 gap-y-6 xl:grid-cols-2"
               >
                 <Field label="Tema">
                   <div className="grid grid-cols-2 gap-2">
@@ -234,10 +234,10 @@ export function Studio() {
             {tab === "voz" && (
               <div
                 key="voz"
-                className="fade-up grid gap-x-8 gap-y-6 xl:grid-cols-2"
+                className="fade-up grid grid-cols-[minmax(0,1fr)] gap-x-8 gap-y-6 xl:grid-cols-2"
               >
                 <Field label="Forma de hablar">
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                     {(Object.keys(TONES) as Tone[]).map((t) => (
                       <button
                         key={t}
@@ -246,16 +246,16 @@ export function Studio() {
                           setTimeout(play, 60);
                         }}
                         aria-pressed={s.tone === t}
-                        className={`flex min-w-0 items-baseline gap-2 rounded-2xl border px-3.5 py-2.5 text-left transition ${
+                        className={`min-w-0 rounded-2xl border px-3 py-2.5 text-left transition ${
                           s.tone === t
                             ? "border-[var(--accent)] bg-[color-mix(in_oklab,var(--accent)_12%,transparent)]"
                             : "border-line hover:bg-[var(--glass-solid)]"
                         }`}
                       >
-                        <span className="shrink-0 text-sm font-medium">
+                        <span className="block truncate text-sm font-medium">
                           {TONES[t].label}
                         </span>
-                        <span className="min-w-0 truncate text-xs text-subtle">
+                        <span className="mt-0.5 block text-[11px] leading-snug text-subtle">
                           {TONES[t].hint}
                         </span>
                       </button>
@@ -293,7 +293,7 @@ export function Studio() {
             {tab === "contenido" && (
               <div
                 key="contenido"
-                className="fade-up grid gap-x-8 gap-y-6 xl:grid-cols-2"
+                className="fade-up grid grid-cols-[minmax(0,1fr)] gap-x-8 gap-y-6 xl:grid-cols-2"
               >
                 <Field label="¿Cómo te llamo?">
                   <input

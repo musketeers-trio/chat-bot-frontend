@@ -62,7 +62,7 @@ const fail = (status: number, code: string, message: string) => Response.json({ 
 
 export async function GET(request: Request) {
   await connection();
-  if (!(await auth())?.user?.id) return fail(401, "unauthenticated", "Inicia sesión para continuar.");
+  if (!(await auth())?.user) return fail(401, "unauthenticated", "Inicia sesión para continuar.");
   const key = process.env.ELEVENLABS_API_KEY;
   if (!key) return fail(501, "tts_disabled", "La voz neuronal no está configurada.");
 
