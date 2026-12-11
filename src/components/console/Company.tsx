@@ -27,7 +27,8 @@ import {
 } from "@/lib/platform";
 import { Character } from "../character/Character";
 import Link from "next/link";
-import { IconBrain, IconBuilding, IconCheck, IconMail, IconChevron, IconGrid, IconKey, IconRules, IconX } from "../icons";
+import { IconBrain, IconBuilding, IconCheck, IconMail, IconChevron, IconGrid, IconKey, IconRules, IconSparkle, IconX } from "../icons";
+import { SkillsTab } from "./Skills";
 import { VBars } from "./charts";
 import { ChangePassword } from "./ChangePassword";
 import { MuskFab } from "./MuskFab";
@@ -36,7 +37,7 @@ import { needsAttention, useSupport } from "@/lib/support";
 import { Shell } from "./Shell";
 import { Field, fmtDate, fmtNum, SecretBanner, StatusPill, Switch } from "./ui";
 
-type Section = "resumen" | "keys" | "ia" | "reglas" | "perfil" | "soporte";
+type Section = "resumen" | "keys" | "skills" | "ia" | "reglas" | "perfil" | "soporte";
 
 const COMPANY_TOUR = [
   { title: "Bienvenido a tu panel", body: "Aquí conectas tu app con Musk y decides cómo se comporta tu asistente. Te lo muestro en 30 segundos." },
@@ -58,7 +59,7 @@ export function Company() {
   const support = useSupport();
   usePanelNav(
     useCallback(({ s, f }: { s: string; f?: string }) => {
-      if (s === "resumen" || s === "keys" || s === "ia" || s === "reglas" || s === "perfil" || s === "soporte") setSection(s);
+      if (s === "resumen" || s === "keys" || s === "skills" || s === "ia" || s === "reglas" || s === "perfil" || s === "soporte") setSection(s);
       if (s === "soporte") setTicket(f);
     }, []),
   );
@@ -80,7 +81,7 @@ export function Company() {
   const missingAi = live && !c.byok;
   return (
     <Shell
-      title={section === "resumen" || !live ? c.name : { keys: "Keys y conexión", ia: "Proveedor de IA", reglas: "Reglas y límites", perfil: "Perfil de la empresa", soporte: "Soporte" }[section]}
+      title={section === "resumen" || !live ? c.name : { keys: "Keys y conexión", skills: "Skills", ia: "Proveedor de IA", reglas: "Reglas y límites", perfil: "Perfil de la empresa", soporte: "Soporte" }[section]}
       subtitle="Mi panel"
       tour={live ? { id: `empresa.${session.email}`, steps: COMPANY_TOUR } : undefined}
       active={section}
@@ -90,6 +91,7 @@ export function Company() {
           ? [
               { id: "resumen", label: "Resumen", icon: <IconGrid size={19} />, tip: "Estado de tu asistente y siguientes pasos" },
               { id: "keys", label: "Keys", icon: <IconKey size={19} />, badge: activeKeys(keysOf(p, c.id)).length || undefined, tip: "Crea las keys con las que tu app se conecta a Musk" },
+              { id: "skills", label: "Skills", icon: <IconSparkle size={19} />, tip: "Dile al asistente qué puede hacer en tu app" },
               { id: "ia", label: "Tu IA", icon: <IconBrain size={19} />, badge: missingAi ? "!" : undefined, hot: missingAi, tip: "Conecta tu proveedor de IA (tu propia key)" },
               { id: "reglas", label: "Reglas", icon: <IconRules size={19} />, tip: "Qué puede decir tu asistente y tus límites de uso" },
               { id: "perfil", label: "Perfil", icon: <IconBuilding size={19} />, tip: "El nombre y el sitio web de tu empresa" },
@@ -366,6 +368,7 @@ function Approved({ c, p, section, go, ticket }: { c: CompanyT; p: Platform; sec
       </>}
 
       {section === "keys" && <KeysTab c={c} p={p} onSecret={setSecret} />}
+      {section === "skills" && <SkillsTab />}
       {section === "ia" && <ProviderTab c={c} />}
       {section === "reglas" && <RulesTab c={c} />}
       {section === "perfil" && <ProfileTab c={c} />}
@@ -472,11 +475,22 @@ function Connection() {
   return (
     <section className="glass panel" aria-label="Conexión">
       <h2 className="text-lg font-semibold">Conecta tu app</h2>
-      <p className="mt-1 text-sm text-muted">Haz la llamada desde tu servidor, nunca desde el navegador de tus usuarios. La key va en la cabecera.</p>
-      <pre className="secret mt-4 overflow-x-auto rounded-2xl border border-line bg-[var(--glass-solid)] p-4 text-[12.5px] leading-relaxed">{`curl ${base}/chat/messages \\
+      <p className="mt-1 text-sm text-muted">
+        Haz las llamadas desde tu servidor, nunca desde el navegador de tus usuarios. La key va en la cabecera. Las respuestas salen de tu propio proveedor de IA (sección «Tu IA»).
+      </p>
+      <pre className="secret mt-4 overflow-x-auto rounded-2xl border border-line bg-[var(--glass-solid)] p-4 text-[12.5px] leading-relaxed">{`# 1. Abre una conversación y guarda su id
+curl -X POST ${base}/conversations \\
+  -H "Authorization: Bearer mk_live_…"
+
+# 2. Envía un mensaje (la respuesta se genera en segundo plano)
+curl -X POST ${base}/conversations/ID/messages \\
   -H "Authorization: Bearer mk_live_…" \\
   -H "Content-Type: application/json" \\
-  -d '{"message":"Hola"}'`}</pre>
+  -d '{"text":"Hola"}'
+
+# 3. Lee la respuesta con el id del "run" que devolvió el paso 2
+curl -N ${base}/runs/RUN_ID/events \\
+  -H "Authorization: Bearer mk_live_…"`}</pre>
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <button className="cbtn" onClick={test} disabled={state === "testing"}>
           {state === "testing" ? "Probando…" : "Probar conexión"}
@@ -556,6 +570,11 @@ function ProviderTab({ c }: { c: CompanyT }) {
             )}
           </Field>
         </div>
+        {provider !== "google" && (
+          <p role="note" className="rounded-2xl border border-line bg-[var(--glass-solid)] px-4 py-3 text-[13px] text-muted">
+            Hoy solo las keys de Google responden. Puedes guardar la de {PROVIDERS[provider].label}, pero las llamadas que la necesiten fallarán hasta que lo soportemos.
+          </p>
+        )}
         <Field label={c.byok ? "Reemplazar la key" : "Key del proveedor"} hint="Se guarda cifrada y no se vuelve a mostrar." error={err}>
           {({ id, describedBy }) => (
             <div className="relative">

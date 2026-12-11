@@ -1,0 +1,226 @@
+"use client";
+
+/**
+ * The company's skills: capabilities of its own app (for example "create a service in SOS") that
+ * the assistant may call. Everything goes through /api/backend/skills. The signing secret comes
+ * back once, when a skill is created or its secret is rotated, and is never kept here.
+ */
+
+export type Outcome<T = undefined> = { ok: true; data: T } | { ok: false; message: string };
+
+export type FieldType = "string" | "number" | "integer" | "boolean";
+/** One argument the assistant must pass. The form builds the strict JSON Schema from these. */
+export type SkillField = { name: string; type: FieldType; description: string; required: boolean };
+
+export const FIELD_TYPES: Record<FieldType, string> = {
+  string: "Texto",
+  number: "Número",
+  integer: "Número entero",
+  boolean: "Sí / No",
+};
+
+export type Skill = {
+  id: string;
+  slug: string;
+  description: string;
+  url: string;
+  schema: Record<string, unknown>;
+  timeoutMs: number;
+  idempotent: boolean;
+  enabled: boolean;
+  version: number;
+  updatedAt: number;
+};
+
+type Wire = {
+  id: string;
+  slug: string;
+  description: string;
+  url: string;
+  input_schema: Record<string, unknown>;
+  timeout_ms: number;
+  idempotent: boolean;
+  enabled: boolean;
+  version: number;
+  updated_at: string;
+};
+const toSkill = (w: Wire): Skill => ({
+  id: w.id,
+  slug: w.slug,
+  description: w.description,
+  url: w.url,
+  schema: w.input_schema,
+  timeoutMs: w.timeout_ms,
+  idempotent: w.idempotent,
+  enabled: w.enabled,
+  version: w.version,
+  updatedAt: Date.parse(w.updated_at),
+});
+
+export type SkillDraft = {
+  slug: string;
+  description: string;
+  url: string;
+  fields: SkillField[];
+  timeoutSeconds: number;
+  idempotent: boolean;
+};
+
+export type TestReport = { ok: boolean; status: number | null; durationMs: number; message: string };
+
+/* ---------- the strict schema, built from the form ---------- */
+
+export const SLUG = /^[a-z][a-z0-9_]{1,63}$/;
+/** Argument names: letters, numbers and _, because every model provider accepts exactly that. */
+export const FIELD_NAME = /^[a-zA-Z_][a-zA-Z0-9_]{0,63}$/;
+
+/**
+ * The strict dialect the backend accepts: no extra properties, every property listed in
+ * `required`, and an optional one written as a type or `null`.
+ */
+export function fieldsToSchema(fields: SkillField[]): Record<string, unknown> {
+  const properties: Record<string, unknown> = {};
+  for (const f of fields) {
+    const description = f.description.trim();
+    properties[f.name] = {
+      type: f.required ? f.type : [f.type, "null"],
+      ...(description ? { description } : {}),
+    };
+  }
+  return { type: "object", additionalProperties: false, properties, required: fields.map((f) => f.name) };
+}
+
+/** The other direction, for editing. `null` when the schema was written by hand with more than the form can show. */
+export function schemaToFields(schema: Record<string, unknown>): SkillField[] | null {
+  const props = schema.properties;
+  if (typeof props !== "object" || props === null) return null;
+  const fields: SkillField[] = [];
+  for (const [name, raw] of Object.entries(props as Record<string, unknown>)) {
+    if (typeof raw !== "object" || raw === null) return null;
+    const node = raw as Record<string, unknown>;
+    if (Object.keys(node).some((k) => k !== "type" && k !== "description")) return null;
+    const t = node.type;
+    const base = Array.isArray(t) ? t.find((x) => x !== "null") : t;
+    const required = !Array.isArray(t);
+    if (base !== "string" && base !== "number" && base !== "integer" && base !== "boolean") return null;
+    if (Array.isArray(t) && (t.length !== 2 || !t.includes("null"))) return null;
+    fields.push({ name, type: base, description: typeof node.description === "string" ? node.description : "", required });
+  }
+  return fields;
+}
+
+/** What is wrong with the fields, in plain words, or `undefined`. */
+export function fieldsProblem(fields: SkillField[]): string | undefined {
+  const seen = new Set<string>();
+  for (const f of fields) {
+    if (!FIELD_NAME.test(f.name)) return `El campo «${f.name || "sin nombre"}» necesita un nombre con letras, números y _ (sin espacios).`;
+    if (seen.has(f.name)) return `El campo «${f.name}» está repetido.`;
+    seen.add(f.name);
+  }
+  return fields.length > 30 ? "Máximo 30 campos." : undefined;
+}
+
+/** Non-blocking advice: the model reads the description to decide when to use the skill. */
+export function descriptionHint(description: string): string | undefined {
+  const sentences = description.split(/[.!?]+/).filter((s) => s.trim().length > 3).length;
+  return sentences < 3 ? "Escribe al menos tres frases: qué hace, cuándo usarla y cuándo no. Con eso el asistente decide mejor." : undefined;
+}
+
+/** What the model receives for the test form: typed values from the typed fields. */
+export function testArguments(fields: SkillField[], values: Record<string, string>): { args: Record<string, unknown> } | { error: string } {
+  const args: Record<string, unknown> = {};
+  for (const f of fields) {
+    const raw = (values[f.name] ?? "").trim();
+    if (raw === "") {
+      if (f.required && f.type !== "boolean") return { error: `Falta el campo «${f.name}».` };
+      args[f.name] = f.type === "boolean" && f.required ? false : null;
+      continue;
+    }
+    if (f.type === "string") args[f.name] = raw;
+    else if (f.type === "boolean") args[f.name] = raw === "true";
+    else {
+      const n = Number(raw);
+      if (!Number.isFinite(n) || (f.type === "integer" && !Number.isInteger(n))) return { error: `«${f.name}» debe ser un número${f.type === "integer" ? " entero" : ""}.` };
+      args[f.name] = n;
+    }
+  }
+  return { args };
+}
+
+/* ---------- calls ---------- */
+
+function explain(status: number, error?: { message?: string; details?: { fields?: string[] } }): string {
+  const field = error?.details?.fields?.[0];
+  if (status === 401) return "Tu sesión expiró. Inicia sesión de nuevo.";
+  if (status === 404) return "No encontramos esa skill.";
+  if (status === 409) return "Ya tienes una skill con ese nombre.";
+  if (status === 422) {
+    if (field === "slug") return "El nombre necesita 2 a 64 caracteres: minúsculas, números y _, empezando por una letra.";
+    if (field === "description") return "La descripción necesita entre 10 y 2000 caracteres.";
+    if (field === "url") return "La dirección debe empezar por https:// y apuntar a un servidor público (no localhost ni redes internas).";
+    if (field === "timeout_ms") return "El tiempo máximo debe estar entre 1 y 30 segundos.";
+    if (field === "input_schema") return "Los campos no son válidos. Revisa nombres y tipos.";
+    if (field === "arguments") return "Los datos de prueba no coinciden con los campos de la skill.";
+    if (field === "company") return "Tu empresa no está activa.";
+  }
+  if (status === 500) return "Las skills no están disponibles en este servidor todavía.";
+  return "No pudimos completar la acción. Inténtalo de nuevo.";
+}
+
+async function call<T>(method: string, path: string, body?: unknown): Promise<Outcome<T>> {
+  try {
+    const res = await fetch(`/api/backend/${path}`, {
+      method,
+      headers: { Accept: "application/json", ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      cache: "no-store",
+    });
+    const json = (await res.json().catch(() => null)) as { data?: T; error?: { message?: string; details?: { fields?: string[] } } } | null;
+    if (!res.ok || !json || json.error) return { ok: false, message: explain(res.status, json?.error) };
+    return { ok: true, data: json.data as T };
+  } catch {
+    return { ok: false, message: "No pudimos conectar con el servidor. Inténtalo de nuevo." };
+  }
+}
+
+export async function listSkills(): Promise<Outcome<Skill[]>> {
+  const r = await call<Wire[]>("GET", "skills");
+  return r.ok ? { ok: true, data: r.data.map(toSkill) } : r;
+}
+
+const bodyOf = (d: SkillDraft) => ({
+  description: d.description.trim(),
+  url: d.url.trim(),
+  input_schema: fieldsToSchema(d.fields),
+  timeout_ms: Math.round(d.timeoutSeconds * 1000),
+  idempotent: d.idempotent,
+});
+
+export async function createSkill(d: SkillDraft): Promise<Outcome<{ skill: Skill; secret: string }>> {
+  const r = await call<{ skill: Wire; secret: string }>("POST", "skills", { slug: d.slug.trim(), ...bodyOf(d) });
+  return r.ok ? { ok: true, data: { skill: toSkill(r.data.skill), secret: r.data.secret } } : r;
+}
+
+/** `keepSchema` leaves the schema as it is (a skill whose schema the form cannot show). */
+export async function updateSkill(id: string, d: SkillDraft, keepSchema: boolean): Promise<Outcome<Skill>> {
+  const { input_schema, ...rest } = bodyOf(d);
+  const r = await call<{ skill: Wire }>("PATCH", `skills/${id}`, keepSchema ? rest : { ...rest, input_schema });
+  return r.ok ? { ok: true, data: toSkill(r.data.skill) } : r;
+}
+
+export async function setSkillEnabled(id: string, enabled: boolean): Promise<Outcome<Skill>> {
+  const r = await call<{ skill: Wire }>("PATCH", `skills/${id}`, { enabled });
+  return r.ok ? { ok: true, data: toSkill(r.data.skill) } : r;
+}
+
+export const deleteSkill = (id: string) => call("DELETE", `skills/${id}`);
+
+export async function rotateSkillSecret(id: string): Promise<Outcome<{ skill: Skill; secret: string }>> {
+  const r = await call<{ skill: Wire; secret: string }>("POST", `skills/${id}/rotate-secret`, {});
+  return r.ok ? { ok: true, data: { skill: toSkill(r.data.skill), secret: r.data.secret } } : r;
+}
+
+export async function testSkill(id: string, args: Record<string, unknown>): Promise<Outcome<TestReport>> {
+  const r = await call<{ ok: boolean; status: number | null; duration_ms: number; message: string }>("POST", `skills/${id}/test`, { arguments: args });
+  return r.ok ? { ok: true, data: { ok: r.data.ok, status: r.data.status, durationMs: r.data.duration_ms, message: r.data.message } } : r;
+}
