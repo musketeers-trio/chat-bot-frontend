@@ -640,8 +640,10 @@ function CompanyDetail({ id, c, p, onSecret }: { id: string; c: Company; p: Plat
 
   return (
     <div id={id} className="rise grid gap-5 rounded-2xl border border-line bg-[var(--glass-solid)] p-4 sm:p-5 lg:grid-cols-2">
-      <div className="grid content-start gap-4">
-        <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-2 text-sm">
+      <div className="grid content-start gap-5">
+        <section aria-label="Datos de la empresa">
+        <p className="mb-3 text-sm font-medium">Datos de {c.name}</p>
+        <dl className="grid grid-cols-[8.5rem_1fr] gap-x-5 gap-y-2.5 text-sm">
           <dt className="text-subtle">Dominio</dt>
           <dd>{c.domain}</dd>
           <dt className="text-subtle">Proveedor de IA</dt>
@@ -657,32 +659,33 @@ function CompanyDetail({ id, c, p, onSecret }: { id: string; c: Company; p: Plat
             </>
           )}
         </dl>
+        </section>
 
-        <div>
-          <p className="mb-2 text-sm font-medium">Tope que puede usar</p>
-          <div className="grid grid-cols-2 gap-3">
+        <section aria-label="Tope de uso">
+          <p className="mb-3 text-sm font-medium">Tope que puede usar</p>
+          <div className="grid grid-cols-2 items-end gap-3">
             <Field label="Requests por minuto">
-              {({ id: i }) => <input id={i} inputMode="numeric" className="input !py-2.5" value={rpm} onChange={(e) => setRpm(e.target.value.replace(/\D/g, ""))} />}
+              {({ id: i }) => <input id={i} inputMode="numeric" className="input !h-11 !py-0" value={rpm} onChange={(e) => setRpm(e.target.value.replace(/\D/g, ""))} />}
             </Field>
             <Field label="Tokens por mes">
-              {({ id: i }) => <input id={i} inputMode="numeric" className="input !py-2.5" value={tokens} onChange={(e) => setTokens(e.target.value.replace(/\D/g, ""))} />}
+              {({ id: i }) => <input id={i} inputMode="numeric" className="input !h-11 !py-0" value={tokens} onChange={(e) => setTokens(e.target.value.replace(/\D/g, ""))} />}
             </Field>
           </div>
-          <button className="cbtn mt-3" disabled={!capValid || !capChanged} onClick={() => setCap(c.id, { rpm: rpmN, monthlyTokens: tokN })}>
+          <button className="cbtn mt-3 !h-11" disabled={!capValid || !capChanged} onClick={() => setCap(c.id, { rpm: rpmN, monthlyTokens: tokN })}>
             Guardar tope
           </button>
-        </div>
+        </section>
       </div>
 
-      <div>
-        <p className="mb-2 text-sm font-medium">Keys de {c.name}</p>
+      <section aria-label="Keys">
+        <p className="mb-3 text-sm font-medium">Keys de {c.name}</p>
         {ks.length === 0 && <p className="text-sm text-muted">Todavía no tiene keys.</p>}
         {ks.map((k) => (
           <KeyLine key={k.id} k={k} />
         ))}
         {c.status === "approved" && (
           <form
-            className="mt-3 flex flex-col gap-2 sm:flex-row"
+            className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center"
             onSubmit={(e) => {
               e.preventDefault();
               if (!label.trim()) return;
@@ -693,13 +696,13 @@ function CompanyDetail({ id, c, p, onSecret }: { id: string; c: Company; p: Plat
               });
             }}
           >
-            <input aria-label="Nombre de la nueva key" placeholder="Nombre de la key" className="input !py-2.5 flex-1" value={label} onChange={(e) => setLabel(e.target.value)} />
-            <button className="cbtn cbtn--primary glass-pill" type="submit" disabled={!label.trim()}>
+            <input aria-label="Nombre de la nueva key" placeholder="Nombre de la key" className="input !h-11 !py-0 flex-1" value={label} onChange={(e) => setLabel(e.target.value)} />
+            <button className="cbtn cbtn--primary glass-pill !h-11" type="submit" disabled={!label.trim()}>
               Emitir key
             </button>
           </form>
         )}
-      </div>
+      </section>
     </div>
   );
 }
