@@ -16,6 +16,7 @@ import {
   resubmitCompany,
   revokeKey,
   saveByok,
+  saveProfile,
   saveRules,
   usePlatform,
   ackCompany,
@@ -26,13 +27,13 @@ import {
 } from "@/lib/platform";
 import { Character } from "../character/Character";
 import Link from "next/link";
-import { IconBrain, IconCheck, IconChevron, IconGrid, IconKey, IconRules, IconX } from "../icons";
+import { IconBrain, IconBuilding, IconCheck, IconChevron, IconGrid, IconKey, IconRules, IconX } from "../icons";
 import { VBars } from "./charts";
 import { MuskFab } from "./MuskFab";
 import { Shell } from "./Shell";
 import { Field, fmtDate, fmtNum, SecretBanner, StatusPill, Switch } from "./ui";
 
-type Section = "resumen" | "keys" | "ia" | "reglas";
+type Section = "resumen" | "keys" | "ia" | "reglas" | "perfil";
 
 const COMPANY_TOUR = [
   { title: "Bienvenido a tu panel", body: "Aquí conectas tu app con Musk y decides cómo se comporta tu asistente. Te lo muestro en 30 segundos." },
@@ -52,7 +53,7 @@ export function Company() {
   const [section, setSection] = useState<Section>("resumen");
   usePanelNav(
     useCallback(({ s }: { s: string }) => {
-      if (s === "resumen" || s === "keys" || s === "ia" || s === "reglas") setSection(s);
+      if (s === "resumen" || s === "keys" || s === "ia" || s === "reglas" || s === "perfil") setSection(s);
     }, []),
   );
   if (!p || !session) return null;
@@ -73,7 +74,7 @@ export function Company() {
   const missingAi = live && !c.byok;
   return (
     <Shell
-      title={section === "resumen" || !live ? c.name : { keys: "Keys y conexión", ia: "Proveedor de IA", reglas: "Reglas y límites" }[section]}
+      title={section === "resumen" || !live ? c.name : { keys: "Keys y conexión", ia: "Proveedor de IA", reglas: "Reglas y límites", perfil: "Perfil de la empresa" }[section]}
       subtitle="Mi panel"
       tour={live ? { id: `empresa.${session.email}`, steps: COMPANY_TOUR } : undefined}
       active={section}
@@ -85,6 +86,7 @@ export function Company() {
               { id: "keys", label: "Keys", icon: <IconKey size={19} />, badge: activeKeys(keysOf(p, c.id)).length || undefined, tip: "Crea las keys con las que tu app se conecta a Musk" },
               { id: "ia", label: "Tu IA", icon: <IconBrain size={19} />, badge: missingAi ? "!" : undefined, hot: missingAi, tip: "Conecta tu proveedor de IA (tu propia key)" },
               { id: "reglas", label: "Reglas", icon: <IconRules size={19} />, tip: "Qué puede decir tu asistente y tus límites de uso" },
+              { id: "perfil", label: "Perfil", icon: <IconBuilding size={19} />, tip: "El nombre y el sitio web de tu empresa" },
             ]
           : undefined
       }
@@ -359,6 +361,7 @@ function Approved({ c, p, section, go }: { c: CompanyT; p: Platform; section: Se
       {section === "keys" && <KeysTab c={c} p={p} onSecret={setSecret} />}
       {section === "ia" && <ProviderTab c={c} />}
       {section === "reglas" && <RulesTab c={c} />}
+      {section === "perfil" && <ProfileTab c={c} />}
     </>
   );
 }
@@ -580,6 +583,84 @@ function ProviderTab({ c }: { c: CompanyT }) {
 }
 
 /* Rules + limits */
+const DOMAIN_RE = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
+/** "https://www.Acme.com/ruta" -> "www.acme.com" */
+const cleanDomain = (v: string) => v.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/[/?#].*$/, "");
+
+function ProfileTab({ c }: { c: CompanyT }) {
+  const [name, setName] = useState(c.name);
+  const [domain, setDomain] = useState(c.domain);
+  const [saved, setSaved] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const nameT = name.replace(/\s+/g, " ").trim();
+  const domainT = cleanDomain(domain);
+  const nameErr = nameT.length < 2 ? "Escribe el nombre de tu empresa." : nameT.length > 60 ? "Máximo 60 caracteres." : "";
+  const domainErr = !DOMAIN_RE.test(domainT) ? "Escribe el sitio web, por ejemplo acme.com." : "";
+  const changed = nameT !== c.name || domainT !== c.domain;
+
+  return (
+    <div className="grid gap-5 lg:grid-cols-2">
+      <section className="glass panel" aria-label="Datos de la empresa">
+        <h2 className="text-lg font-semibold">Datos de la empresa</h2>
+        <p className="mt-1 text-sm text-muted">Tu cuenta sigue activa mientras los editas. Cada cambio queda en el historial de actividad.</p>
+        <form
+          className="mt-4 grid gap-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (nameErr || domainErr || !changed || busy) return;
+            setBusy(true);
+            void saveProfile({ name: nameT, domain: domainT }).then((ok) => {
+              setSaved(ok);
+              setBusy(false);
+              if (ok) {
+                setName(nameT);
+                setDomain(domainT);
+              }
+            });
+          }}
+        >
+          <Field label="Nombre de la empresa" error={name !== c.name ? nameErr : ""}>
+            {({ id, describedBy }) => (
+              <input id={id} aria-describedby={describedBy} className="input !py-2.5" maxLength={80} value={name} onChange={(e) => (setName(e.target.value), setSaved(false))} autoComplete="organization" />
+            )}
+          </Field>
+          <Field label="Sitio web" hint="Sin https://. Lo usamos para verificar que la empresa es real." error={domain !== c.domain ? domainErr : ""}>
+            {({ id, describedBy }) => (
+              <input id={id} aria-describedby={describedBy} className="input !py-2.5" inputMode="url" value={domain} onChange={(e) => (setDomain(e.target.value), setSaved(false))} autoCapitalize="none" spellCheck={false} />
+            )}
+          </Field>
+          <div className="flex items-center gap-3">
+            <button type="submit" className="cbtn cbtn--primary glass-pill" disabled={!!nameErr || !!domainErr || !changed || busy}>
+              {busy ? "Guardando…" : "Guardar cambios"}
+            </button>
+            <span role="status" className="text-sm text-muted">
+              {saved && !changed && "Guardado"}
+            </span>
+          </div>
+        </form>
+      </section>
+
+      <section className="glass panel self-start" aria-label="Acceso a la cuenta">
+        <h2 className="text-lg font-semibold">Acceso</h2>
+        <p className="mt-1 text-sm text-muted">Con este correo inicias sesión, por eso no se edita aquí. Si necesitas cambiarlo, escríbele al equipo de Musk.</p>
+        <div className="mt-4 grid gap-3">
+          <div className="rounded-2xl border border-line px-4 py-3">
+            <p className="text-xs text-subtle">Correo de acceso</p>
+            <p className="mt-0.5 break-all text-[15px]">{c.adminEmail}</p>
+          </div>
+          <div className="rounded-2xl border border-line px-4 py-3">
+            <p className="text-xs text-subtle">Estado</p>
+            <p className="mt-1">
+              <StatusPill status={c.status} />
+            </p>
+          </div>
+          <p className="text-sm text-muted">Para cambiar tu contraseña usa el ícono de la llave, arriba a la derecha.</p>
+        </div>
+      </section>
+    </div>
+  );
+}
+
 function RulesTab({ c }: { c: CompanyT }) {
   const [rules, setRules] = useState<Rules>(c.rules);
   const [rpm, setRpm] = useState(String(c.limits.rpm));

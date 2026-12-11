@@ -282,4 +282,7 @@ export const saveRules = (rules: Rules, limits: Limits): Promise<boolean> =>
     }),
   );
 
+/** The company edits its own name and website. The sign-in email is not editable here. */
+export const saveProfile = (v: { name: string; domain: string }): Promise<boolean> => flag(() => callConsole("PUT", "company/profile", v));
+
 export const resubmitCompany = (): Promise<boolean> => flag(() => callConsole("POST", "company/resubmit", {}));
