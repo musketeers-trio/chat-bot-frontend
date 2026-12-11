@@ -283,47 +283,57 @@ function Copilot({ p, pending, onSecret }: { p: Platform; pending: number; onSec
     pending > 0 ? `Tienes ${pending} ${pending === 1 ? "empresa esperando" : "empresas esperando"} tu visto bueno.` : "Todo al día. No hay nadie esperando.";
 
   return (
-    <section className="hero glass rise" aria-label="Musk, tu copiloto" data-tour="copilot">
-      <div className="hero__orb" aria-hidden>
-        <Character state={state} mood={pending === 0 && msgs.length === 0 ? "happy" : mood} size={132} interactive={false} />
+    <section className="cp glass rise" aria-label="Musk, tu copiloto" data-tour="copilot">
+      <div className="cp__side">
+        <div className="cp__orb" aria-hidden>
+          <Character state={state} mood={pending === 0 && msgs.length === 0 ? "happy" : mood} size={112} interactive={false} />
+        </div>
+        <div className="min-w-0">
+          <p className="text-sm text-subtle">Musk · tu copiloto</p>
+          <h2 className="cp__title mt-1">{headline}</h2>
+        </div>
       </div>
-      <div className="hero__body">
-        <p className="text-sm text-subtle">Musk · tu copiloto</p>
-        <h2 className="hero__title mt-1">{headline}</h2>
 
-        {msgs.length > 0 && (
-          <div className="mt-4 grid max-h-[240px] gap-2 overflow-y-auto pr-1" aria-live="polite">
-            {msgs.map((m) => (
-              <div key={m.id} className="grid gap-2">
-                <p className="msg" data-who={m.who}>
-                  {m.text}
-                </p>
-                {m.confirm && (
-                  <div className="flex gap-2">
-                    <button className="cbtn cbtn--primary glass-pill" onClick={() => confirm(m)}>
-                      {m.confirm.label}
-                    </button>
-                    <button className="cbtn" onClick={() => setMsgs((l) => l.map((x) => (x.id === m.id ? { ...x, confirm: undefined } : x)))}>
-                      Cancelar
-                    </button>
-                  </div>
-                )}
-              </div>
-            ))}
-            {busy && (
-              <p className="msg flex items-center gap-1.5 text-muted" data-who="musk" role="status">
-                <span className="typing-dot" />
-                <span className="typing-dot" />
-                <span className="typing-dot" />
-                <span className="sr-only">Musk está pensando</span>
+      <div className="cp__chat">
+        <div className="cp__msgs" aria-live="polite">
+          {msgs.length === 0 && !busy && <p className="cp__hint">Pídele algo con tus palabras o toca una sugerencia.</p>}
+          {msgs.map((m) => (
+            <div key={m.id} className="grid gap-2">
+              <p className="msg" data-who={m.who}>
+                {m.text}
               </p>
-            )}
-            <div ref={end} />
-          </div>
-        )}
+              {m.confirm && (
+                <div className="flex gap-2">
+                  <button className="cbtn cbtn--primary glass-pill" onClick={() => confirm(m)}>
+                    {m.confirm.label}
+                  </button>
+                  <button className="cbtn" onClick={() => setMsgs((l) => l.map((x) => (x.id === m.id ? { ...x, confirm: undefined } : x)))}>
+                    Cancelar
+                  </button>
+                </div>
+              )}
+            </div>
+          ))}
+          {busy && (
+            <p className="msg flex items-center gap-1.5 text-muted" data-who="musk" role="status">
+              <span className="typing-dot" />
+              <span className="typing-dot" />
+              <span className="typing-dot" />
+              <span className="sr-only">Musk está pensando</span>
+            </p>
+          )}
+          <div ref={end} />
+        </div>
 
+        <div className="flex flex-wrap gap-2">
+          {SUGGESTIONS.map((s) => (
+            <button key={s} className="sugg" onClick={() => send(s)}>
+              {s}
+            </button>
+          ))}
+        </div>
         <form
-          className="cmd glass mt-4"
+          className="cmd glass"
           onSubmit={(e) => {
             e.preventDefault();
             send(text);
@@ -342,13 +352,6 @@ function Copilot({ p, pending, onSecret }: { p: Platform; pending: number; onSec
             Enviar
           </button>
         </form>
-        <div className="mt-3 flex flex-wrap gap-2">
-          {SUGGESTIONS.map((s) => (
-            <button key={s} className="sugg" onClick={() => send(s)}>
-              {s}
-            </button>
-          ))}
-        </div>
       </div>
     </section>
   );

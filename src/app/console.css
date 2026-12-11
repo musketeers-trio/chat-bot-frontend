@@ -289,6 +289,91 @@
   letter-spacing: -0.03em;
   text-wrap: balance;
 }
+/* copilot: Musk + status on the left, the chat in its own fixed-height column */
+.cp {
+  position: relative;
+  display: grid;
+  gap: 16px;
+  padding: 20px;
+  border-radius: 32px;
+  overflow: hidden;
+}
+.cp::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(50% 80% at 0% 30%, color-mix(in oklab, var(--accent) 20%, transparent), transparent 70%);
+}
+.cp__side,
+.cp__chat {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+}
+.cp__side {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.cp__orb {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+}
+.cp__title {
+  font-size: clamp(20px, 2.4vw, 28px);
+  line-height: 1.12;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+.cp__chat {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.cp__msgs {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 260px;
+  overflow-y: auto;
+  padding-right: 4px;
+  overscroll-behavior: contain;
+}
+.cp__msgs > :first-child {
+  margin-top: auto; /* few messages sit at the bottom, next to the composer */
+}
+.cp__hint {
+  margin: auto 0;
+  text-align: center;
+  font-size: 14px;
+  color: var(--fg-muted);
+}
+@media (min-width: 900px) {
+  .cp {
+    grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+    gap: 28px;
+    padding: 28px 32px;
+  }
+  .cp__side {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 18px;
+  }
+  .cp__orb {
+    width: 150px;
+    height: 150px;
+  }
+  .cp__msgs {
+    height: 320px;
+  }
+}
+
 .cmd {
   display: flex;
   align-items: center;
