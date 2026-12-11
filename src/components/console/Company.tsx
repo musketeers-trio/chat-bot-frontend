@@ -27,14 +27,16 @@ import {
 } from "@/lib/platform";
 import { Character } from "../character/Character";
 import Link from "next/link";
-import { IconBrain, IconBuilding, IconCheck, IconChevron, IconGrid, IconKey, IconRules, IconX } from "../icons";
+import { IconBrain, IconBuilding, IconCheck, IconMail, IconChevron, IconGrid, IconKey, IconRules, IconX } from "../icons";
 import { VBars } from "./charts";
 import { ChangePassword } from "./ChangePassword";
 import { MuskFab } from "./MuskFab";
+import { CompanySupport } from "./Support";
+import { needsAttention, useSupport } from "@/lib/support";
 import { Shell } from "./Shell";
 import { Field, fmtDate, fmtNum, SecretBanner, StatusPill, Switch } from "./ui";
 
-type Section = "resumen" | "keys" | "ia" | "reglas" | "perfil";
+type Section = "resumen" | "keys" | "ia" | "reglas" | "perfil" | "soporte";
 
 const COMPANY_TOUR = [
   { title: "Bienvenido a tu panel", body: "Aquí conectas tu app con Musk y decides cómo se comporta tu asistente. Te lo muestro en 30 segundos." },
@@ -52,9 +54,12 @@ export function Company() {
   const p = usePlatform();
   const session = useSession();
   const [section, setSection] = useState<Section>("resumen");
+  const [ticket, setTicket] = useState<string | undefined>();
+  const support = useSupport();
   usePanelNav(
-    useCallback(({ s }: { s: string }) => {
-      if (s === "resumen" || s === "keys" || s === "ia" || s === "reglas" || s === "perfil") setSection(s);
+    useCallback(({ s, f }: { s: string; f?: string }) => {
+      if (s === "resumen" || s === "keys" || s === "ia" || s === "reglas" || s === "perfil" || s === "soporte") setSection(s);
+      if (s === "soporte") setTicket(f);
     }, []),
   );
   if (!p || !session) return null;
@@ -75,7 +80,7 @@ export function Company() {
   const missingAi = live && !c.byok;
   return (
     <Shell
-      title={section === "resumen" || !live ? c.name : { keys: "Keys y conexión", ia: "Proveedor de IA", reglas: "Reglas y límites", perfil: "Perfil de la empresa" }[section]}
+      title={section === "resumen" || !live ? c.name : { keys: "Keys y conexión", ia: "Proveedor de IA", reglas: "Reglas y límites", perfil: "Perfil de la empresa", soporte: "Soporte" }[section]}
       subtitle="Mi panel"
       tour={live ? { id: `empresa.${session.email}`, steps: COMPANY_TOUR } : undefined}
       active={section}
@@ -88,11 +93,12 @@ export function Company() {
               { id: "ia", label: "Tu IA", icon: <IconBrain size={19} />, badge: missingAi ? "!" : undefined, hot: missingAi, tip: "Conecta tu proveedor de IA (tu propia key)" },
               { id: "reglas", label: "Reglas", icon: <IconRules size={19} />, tip: "Qué puede decir tu asistente y tus límites de uso" },
               { id: "perfil", label: "Perfil", icon: <IconBuilding size={19} />, tip: "El nombre y el sitio web de tu empresa" },
+              { id: "soporte", label: "Soporte", icon: <IconMail size={19} />, badge: needsAttention(support.tickets, "company") || undefined, hot: needsAttention(support.tickets, "company") > 0, tip: "Escribe al equipo de Musk si necesitas ayuda" },
             ]
           : undefined
       }
     >
-      {live ? <Approved c={c} p={p} section={section} go={setSection} /> : <NotApproved c={c} />}
+      {live ? <Approved c={c} p={p} section={section} go={setSection} ticket={ticket} /> : <NotApproved c={c} />}
       {live && <CompanyMusk c={c} p={p} go={setSection} />}
     </Shell>
   );
@@ -228,7 +234,7 @@ function CompanyMusk({ c, p, go }: { c: CompanyT; p: Platform; go: (s: Section) 
 
 /* ---------- live ---------- */
 
-function Approved({ c, p, section, go }: { c: CompanyT; p: Platform; section: Section; go: (s: Section) => void }) {
+function Approved({ c, p, section, go, ticket }: { c: CompanyT; p: Platform; section: Section; go: (s: Section) => void; ticket: string | undefined }) {
   const [secret, setSecret] = useState<{ secret: string; label: string } | null>(null);
   const hasKey = activeKeys(keysOf(p, c.id)).length > 0;
   const hasAi = !!c.byok;
@@ -363,6 +369,7 @@ function Approved({ c, p, section, go }: { c: CompanyT; p: Platform; section: Se
       {section === "ia" && <ProviderTab c={c} />}
       {section === "reglas" && <RulesTab c={c} />}
       {section === "perfil" && <ProfileTab c={c} />}
+      {section === "soporte" && <CompanySupport key={ticket ?? "all"} initialId={ticket} />}
     </>
   );
 }
