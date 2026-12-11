@@ -1084,3 +1084,13 @@ html[data-theme="light"][data-season="navidad"] {
   color: #fff;
   background: #ef4444;
 }
+
+/* Tailwind 4 resets buttons to the default arrow: anything clickable shows the hand again */
+@layer base {
+  :where(button, [role="button"], summary, select, label[for], input[type="checkbox"], input[type="radio"], input[type="submit"]):not(:disabled) {
+    cursor: pointer;
+  }
+  :where(button, input, select, textarea):disabled {
+    cursor: not-allowed;
+  }
+}
