@@ -2480,3 +2480,496 @@
     padding: 4px 0 0;
   }
 }
+
+/* ---------- logs: activity + API usage ---------- */
+.lg {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.lg__box {
+  min-width: 0;
+  padding: 18px 20px 20px;
+}
+.lg__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.lg__search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 220px;
+  min-width: 0;
+  height: 42px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-solid);
+  color: var(--fg-muted);
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.lg__search:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 22%, transparent);
+}
+.lg__search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  background: transparent;
+  border: 0;
+  outline: 0;
+  color: var(--fg);
+  font-size: 14.5px;
+}
+.lg__select {
+  height: 42px;
+  max-width: 100%;
+  padding: 0 34px 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--glass-border);
+  background-color: var(--glass-solid);
+  color: var(--fg);
+  font-size: 14px;
+}
+.lg__btn {
+  height: 42px;
+  gap: 7px;
+}
+.lg__live {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 42px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-solid);
+  font-size: 14px;
+  color: var(--fg-muted);
+  transition: color 0.2s, border-color 0.2s;
+}
+.lg__live i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--fg) 30%, transparent);
+}
+.lg__live[data-on="true"] {
+  color: var(--fg);
+  border-color: color-mix(in oklab, #10b981 55%, transparent);
+}
+.lg__live[data-on="true"] i {
+  background: #10b981;
+  animation: hotdot 1.8s ease-out infinite;
+  box-shadow: 0 0 0 0 color-mix(in oklab, #10b981 60%, transparent);
+}
+.lg__live:disabled,
+.lg__btn:disabled {
+  opacity: 0.5;
+}
+.lg__count {
+  margin: 14px 4px 4px;
+  font-size: 13px;
+  color: var(--fg-muted);
+}
+.lg__empty {
+  padding: 36px 8px;
+  text-align: center;
+  font-size: 14.5px;
+  color: var(--fg-muted);
+}
+.lg__day {
+  margin-top: 10px;
+}
+.lg__dayname {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 8px 4px;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: capitalize;
+  color: var(--fg-muted);
+  background: linear-gradient(var(--glass-solid) 70%, transparent);
+}
+.lg__ev {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  gap: 14px;
+  align-items: baseline;
+  padding: 11px 4px;
+  border-top: 1px solid color-mix(in oklab, var(--fg) 7%, transparent);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.lg__ev time {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--fg-muted);
+}
+.lg__ev mark {
+  border-radius: 4px;
+  padding: 0 2px;
+  background: color-mix(in oklab, var(--accent) 26%, transparent);
+  color: inherit;
+}
+.lg__note,
+.lg__err {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 14px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  font-size: 13.5px;
+  background: color-mix(in oklab, #f59e0b 14%, transparent);
+  border: 1px solid color-mix(in oklab, #f59e0b 35%, transparent);
+}
+.lg__err {
+  margin: 14px 0 0;
+  background: color-mix(in oklab, var(--danger) 12%, transparent);
+  border-color: color-mix(in oklab, var(--danger) 35%, transparent);
+}
+.lg__link {
+  font-weight: 600;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.lg__state {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 44px 12px;
+  text-align: center;
+}
+.lg__state b {
+  font-size: 17px;
+}
+.lg__state p {
+  max-width: 44ch;
+  font-size: 14.5px;
+  color: var(--fg-muted);
+}
+.lg__state .cbtn {
+  margin-top: 8px;
+}
+.lg__skel {
+  display: grid;
+  gap: 10px;
+  padding-top: 18px;
+}
+.lg__skel i {
+  height: 46px;
+  border-radius: 14px;
+  background: linear-gradient(90deg, color-mix(in oklab, var(--fg) 6%, transparent), color-mix(in oklab, var(--fg) 12%, transparent), color-mix(in oklab, var(--fg) 6%, transparent));
+  background-size: 200% 100%;
+  animation: lgshim 1.4s linear infinite;
+}
+@keyframes lgshim {
+  to {
+    background-position: -200% 0;
+  }
+}
+.lg__sum {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 18px 0 8px;
+  border-radius: 20px;
+  border: 1px solid color-mix(in oklab, var(--fg) 8%, transparent);
+  background: color-mix(in oklab, var(--fg) 3%, transparent);
+}
+.lg__stat {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding: 14px 18px;
+}
+.lg__stat + .lg__stat {
+  border-left: 1px solid color-mix(in oklab, var(--fg) 8%, transparent);
+}
+.lg__stat p {
+  font-size: 12.5px;
+  color: var(--fg-muted);
+}
+.lg__stat b {
+  font-size: clamp(20px, 2.2vw, 26px);
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.lg__stat[data-bad="true"] b {
+  color: var(--danger);
+}
+.lg__stat small {
+  font-size: 12px;
+  color: var(--fg-muted);
+}
+.lg__scroll {
+  margin-top: 6px;
+  overflow-x: auto;
+}
+.lg__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.lg__table th {
+  padding: 10px 12px;
+  text-align: left;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  color: var(--fg-muted);
+}
+.lg__table td {
+  padding: 11px 12px;
+  vertical-align: middle;
+  border-top: 1px solid color-mix(in oklab, var(--fg) 7%, transparent);
+}
+.lg__table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.lg__row {
+  transition: background 0.15s;
+}
+.lg__row:hover,
+.lg__row[data-open="true"] {
+  background: color-mix(in oklab, var(--fg) 4%, transparent);
+}
+.lg__row td:first-child {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--fg-muted);
+}
+.lg__row code,
+.lg__detail code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12.5px;
+}
+.lg__ep {
+  max-width: 340px;
+  overflow-wrap: anywhere;
+}
+.lg__ep b {
+  margin-right: 6px;
+  font-size: 11.5px;
+  letter-spacing: 0.03em;
+  color: var(--fg-muted);
+}
+.lg__st {
+  display: inline-block;
+  min-width: 44px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  text-align: center;
+  font-size: 12.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--c);
+  background: color-mix(in oklab, var(--c) 13%, transparent);
+}
+.lg__st[data-s="ok"] {
+  --c: #0f9d6c;
+}
+.lg__st[data-s="warn"] {
+  --c: #c27a06;
+}
+.lg__st[data-s="error"] {
+  --c: var(--danger);
+}
+.lg__tog button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  color: var(--fg-muted);
+  transition: background 0.15s, color 0.15s;
+}
+.lg__tog button:hover {
+  background: color-mix(in oklab, var(--fg) 8%, transparent);
+  color: var(--fg);
+}
+.lg__tog svg {
+  transition: transform 0.2s;
+}
+.lg__detail td {
+  padding: 4px 12px 16px;
+  border-top: 0;
+  background: color-mix(in oklab, var(--fg) 4%, transparent);
+}
+.lg__detail dl {
+  display: grid;
+  gap: 8px;
+  padding: 10px 4px 0;
+}
+.lg__detail dl > div {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr);
+  gap: 12px;
+  align-items: baseline;
+}
+.lg__detail dt {
+  font-size: 12.5px;
+  color: var(--fg-muted);
+}
+.lg__detail dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+.lg__errline dd {
+  color: var(--danger);
+}
+.lg__copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  border: 1px solid var(--glass-border);
+}
+.lg__priv {
+  margin-top: 12px;
+  padding-left: 4px;
+  font-size: 12px;
+  color: var(--fg-muted);
+}
+.lg__more {
+  display: grid;
+  place-items: center;
+  padding-top: 16px;
+}
+
+@media (max-width: 899px) {
+  .lg__sum {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .lg__stat:nth-child(3) {
+    border-left: 0;
+  }
+  .lg__stat:nth-child(n + 3) {
+    border-top: 1px solid color-mix(in oklab, var(--fg) 8%, transparent);
+  }
+}
+/* phones: each call becomes a small card instead of a table that scrolls sideways */
+@media (max-width: 719px) {
+  .lg__box {
+    padding: 14px 12px 16px;
+  }
+  .lg__ev {
+    grid-template-columns: 48px minmax(0, 1fr);
+    gap: 10px;
+  }
+  .lg__table thead {
+    display: none;
+  }
+  .lg__table,
+  .lg__table tbody {
+    display: block;
+  }
+  .lg__row {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 10px;
+    margin-top: 8px;
+    padding: 12px 12px 10px;
+    border-radius: 16px;
+    border: 1px solid color-mix(in oklab, var(--fg) 8%, transparent);
+  }
+  .lg__row td {
+    padding: 0;
+    border: 0;
+    min-width: 0;
+  }
+  .lg__row td[data-l="Endpoint"] {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .lg__row td[data-l="Estado"] {
+    grid-column: 2;
+    grid-row: 1;
+    margin-right: 38px;
+  }
+  .lg__row td[data-l="Hora"] {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    font-size: 12.5px;
+  }
+  .lg__row td[data-l="Empresa"],
+  .lg__row td[data-l="Key"],
+  .lg__row td[data-l="Latencia"],
+  .lg__row td[data-l="Tokens"] {
+    grid-column: 1 / -1;
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+  }
+  .lg__row td[data-l]:not([data-l="Hora"]):not([data-l="Endpoint"]):not([data-l="Estado"])::before {
+    content: attr(data-l);
+    color: var(--fg-muted);
+  }
+  .lg__tog {
+    position: absolute;
+    top: 8px;
+    right: 6px;
+  }
+  .lg__detail {
+    display: block;
+  }
+  .lg__detail td {
+    display: block;
+    border-radius: 0 0 16px 16px;
+  }
+  .lg__detail dl > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lg__skel i,
+  .lg__live[data-on="true"] i {
+    animation: none;
+  }
+}
+
+.lg > [role="tablist"] {
+  justify-self: start;
+}
+
+.lg__bar--sub {
+  margin-top: 10px;
+}
+.lg__bar .lg__search {
+  flex: 1 1 260px;
+}
+.lg .chips {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+
+/* eight sections on a phone: keep every label readable, scroll sideways if the screen is very narrow */
+.bnav {
+  grid-auto-columns: minmax(54px, 1fr);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.bnav::-webkit-scrollbar {
+  display: none;
+}

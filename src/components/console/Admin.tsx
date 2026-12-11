@@ -27,17 +27,18 @@ import { Users } from "./Users";
 import { useSession } from "@/lib/auth";
 import { MuskFab } from "./MuskFab";
 import { AdminSupport } from "./Support";
+import { Logs } from "./Logs";
 import { needsAttention, useSupport } from "@/lib/support";
 import { Shell } from "./Shell";
 import { Field, fmtAgo, fmtDate, fmtNum, fmtShort, SecretBanner, StatusPill, Switch } from "./ui";
 
-type Section = "resumen" | "empresas" | "keys" | "usuarios" | "actividad" | "soporte";
+type Section = "resumen" | "empresas" | "keys" | "usuarios" | "logs" | "soporte";
 type Filter = "todas" | CompanyStatus;
 type Secret = { secret: string; label: string };
 
 const ADMIN_TOUR = [
   { title: "Bienvenido a Administración", body: "Te muestro en 30 segundos cómo funciona el panel. Puedes saltarlo cuando quieras." },
-  { target: ['[data-tour="nav"]'], title: "Secciones", body: "Resumen, Empresas, Keys y Actividad. El número te avisa cuando algo espera por ti." },
+  { target: ['[data-tour="nav"]'], title: "Secciones", body: "Resumen, Empresas, Keys, Soporte y Logs. El número te avisa cuando algo espera por ti." },
   { target: ['[data-tour="copilot"]'], title: "Musk, tu copiloto", body: "Escríbele con tus palabras: “¿qué hay pendiente?” o “aprueba a Nubex”. Antes de actuar te pide confirmación." },
   { target: ['[data-tour="kpis"]'], title: "Los números clave", body: "Empresas por aprobar, activas y keys vigentes. El punto naranja significa que algo te espera." },
   { target: ['[data-tour="todo"]'], title: "Por hacer", body: "Tus pendientes en orden. Toca uno y te llevo directo a resolverlo." },
@@ -59,7 +60,7 @@ export function Admin() {
   usePanelNav(
     "/admin",
     useCallback(({ s, f }: { s: string; f?: string }) => {
-      if (s !== "resumen" && s !== "empresas" && s !== "keys" && s !== "usuarios" && s !== "actividad" && s !== "soporte") s = "resumen";
+      if (s !== "resumen" && s !== "empresas" && s !== "keys" && s !== "usuarios" && s !== "logs" && s !== "soporte") s = "resumen";
       setTicket(s === "soporte" ? f : undefined);
       setFilter(s === "empresas" && (f === "pending" || f === "approved" || f === "rejected" || f === "suspended") ? f : "todas");
       setSection(s as Section);
@@ -74,7 +75,7 @@ export function Admin() {
 
   return (
     <Shell
-      title={{ resumen: "Plataforma", empresas: "Empresas", keys: "Keys", usuarios: "Usuarios", actividad: "Actividad", soporte: "Soporte" }[section]}
+      title={{ resumen: "Plataforma", empresas: "Empresas", keys: "Keys", usuarios: "Usuarios", logs: "Logs", soporte: "Soporte" }[section]}
       subtitle="Administración"
       tour={session ? { id: `admin.${session.email}`, steps: ADMIN_TOUR } : undefined}
       active={section}
@@ -85,7 +86,7 @@ export function Admin() {
         { id: "keys", label: "Keys", icon: <IconKey size={19} />, tip: "Emite y revoca las keys que conectan apps con Musk" },
         { id: "usuarios", label: "Usuarios", icon: <IconShield size={19} />, tip: "Cuentas de la plataforma: crea usuarios del equipo, cambia contraseñas y desactiva accesos" },
         { id: "soporte", label: "Soporte", icon: <IconMail size={19} />, badge: needsAttention(support.tickets, "super") || undefined, hot: needsAttention(support.tickets, "super") > 0, tip: "Solicitudes de ayuda de las empresas" },
-        { id: "actividad", label: "Actividad", icon: <IconPulse size={19} />, tip: "Historial de todo lo que pasó en la plataforma" },
+        { id: "logs", label: "Logs", icon: <IconPulse size={19} />, tip: "Qué pasó en la plataforma y cada llamada que hacen las apps de las empresas" },
       ]}
     >
       {secret && <SecretBanner secret={secret.secret} label={secret.label} onDone={() => setSecret(null)} />}
@@ -101,7 +102,7 @@ export function Admin() {
       )}
       {section === "keys" && <Keys p={p} onSecret={setSecret} />}
       {section === "usuarios" && <Users />}
-      {section === "actividad" && <Activity p={p} />}
+      {section === "logs" && <Logs p={p} role="super" />}
       {section === "soporte" && <AdminSupport key={ticket ?? "all"} initialId={ticket} />}
       <Copilot p={p} pending={pending.length} onSecret={setSecret} />
     </Shell>
@@ -840,21 +841,3 @@ function RevokeButton({ id, disabled }: { id: string; disabled: boolean }) {
 }
 
 /* ---------- activity ---------- */
-
-function Activity({ p }: { p: Platform }) {
-  return (
-    <section className="glass panel" aria-label="Actividad">
-      {p.log.length === 0 && <p className="py-8 text-center text-sm text-muted">Sin actividad todavía.</p>}
-      <ul>
-        {p.log.map((l) => (
-          <li key={l.id} className="flex items-baseline justify-between gap-4 border-t border-line py-3 first:border-0">
-            <span className="text-[15px]">{l.text}</span>
-            <time className="shrink-0 text-sm text-subtle" dateTime={new Date(l.at).toISOString()}>
-              {fmtAgo(l.at)}
-            </time>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
