@@ -26,6 +26,7 @@ import {
 import { Character } from "../character/Character";
 import Link from "next/link";
 import { IconBrain, IconCheck, IconChevron, IconGrid, IconKey, IconRules, IconSparkle, IconX } from "../icons";
+import { useProviders } from "@/lib/providers";
 import { SkillsTab } from "./Skills";
 import { VBars } from "./charts";
 import { Shell } from "./Shell";
@@ -421,15 +422,16 @@ curl -N ${base}/runs/RUN_ID/events \\
 
 /* BYOK */
 function ProviderTab({ c }: { c: CompanyT }) {
+  const catalog = useProviders();
   const [provider, setProvider] = useState<Provider>(c.byok?.provider ?? "openai");
-  const [model, setModel] = useState(c.byok?.model ?? PROVIDERS[c.byok?.provider ?? "openai"].models[0]);
+  const [model, setModel] = useState(c.byok?.model ?? catalog[c.byok?.provider ?? "openai"].models[0]);
   const [secret, setSecret] = useState("");
   const [show, setShow] = useState(false);
   const [err, setErr] = useState("");
 
   const pick = (pr: Provider) => {
     setProvider(pr);
-    setModel(PROVIDERS[pr].models[0]);
+    setModel(catalog[pr].models[0]);
   };
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -466,7 +468,7 @@ function ProviderTab({ c }: { c: CompanyT }) {
           <Field label="Proveedor">
             {({ id }) => (
               <select id={id} className="input !py-2.5" value={provider} onChange={(e) => pick(e.target.value as Provider)}>
-                {Object.entries(PROVIDERS).map(([k, v]) => (
+                {Object.entries(catalog).map(([k, v]) => (
                   <option key={k} value={k}>
                     {v.label}
                   </option>
@@ -477,16 +479,16 @@ function ProviderTab({ c }: { c: CompanyT }) {
           <Field label="Modelo">
             {({ id }) => (
               <select id={id} className="input !py-2.5" value={model} onChange={(e) => setModel(e.target.value)}>
-                {PROVIDERS[provider].models.map((m) => (
+                {(catalog[provider].models.includes(model) ? catalog[provider].models : [model, ...catalog[provider].models]).map((m) => (
                   <option key={m}>{m}</option>
                 ))}
               </select>
             )}
           </Field>
         </div>
-        {provider !== "google" && (
+        {!catalog[provider].supported && (
           <p role="note" className="rounded-2xl border border-line bg-[var(--glass-solid)] px-4 py-3 text-[13px] text-muted">
-            Hoy solo las keys de Google responden. Puedes guardar la de {PROVIDERS[provider].label}, pero las llamadas que la necesiten fallarán hasta que lo soportemos.
+            Hoy solo las keys de Google responden. Puedes guardar la de {catalog[provider].label}, pero las llamadas que la necesiten fallarán hasta que lo soportemos.
           </p>
         )}
         <Field label={c.byok ? "Reemplazar la key" : "Key del proveedor"} hint="Se guarda cifrada y no se vuelve a mostrar." error={err}>
