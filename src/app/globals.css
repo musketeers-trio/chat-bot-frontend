@@ -1094,3 +1094,104 @@ html[data-theme="light"][data-season="navidad"] {
     cursor: not-allowed;
   }
 }
+
+/* ---------- chat header: panel button + account menu ---------- */
+.panelbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  height: 40px;
+  padding: 0 15px 0 12px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--fg-muted);
+}
+.panelbtn:hover {
+  color: var(--fg);
+}
+@media (max-width: 639px) {
+  .panelbtn {
+    width: 40px;
+    padding: 0;
+    justify-content: center;
+  }
+  .panelbtn span {
+    display: none;
+  }
+}
+.acct__btn {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--bg);
+  background: var(--fg);
+  transition: transform 0.15s, box-shadow 0.2s;
+}
+.acct__btn:hover {
+  transform: translateY(-1px);
+}
+.acct__btn[aria-expanded="true"] {
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 35%, transparent);
+}
+.acct {
+  position: fixed;
+  z-index: 150;
+  display: grid;
+  gap: 2px;
+  padding: 8px;
+  border-radius: 22px;
+  background: var(--bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: 0 30px 60px -24px rgba(0, 0, 0, 0.5);
+  animation: tourFade 0.2s ease-out;
+}
+.acct__who {
+  padding: 8px 12px 10px;
+  font-size: 12.5px;
+  color: var(--fg-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.acct__item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 11px 12px;
+  border-radius: 14px;
+  font-size: 14.5px;
+  text-align: left;
+  color: var(--fg);
+  transition: background 0.2s;
+}
+.acct__item:hover,
+.acct__item:focus-visible {
+  background: var(--glass-solid);
+  outline: none;
+}
+.acct__item span {
+  flex: 1;
+}
+.acct__item small {
+  font-size: 12.5px;
+  color: var(--fg-muted);
+}
+.acct__item small[data-on="true"] {
+  color: #10b981;
+}
+.acct__item--out {
+  color: var(--danger, #e5484d);
+}
+.acct__sep {
+  margin: 4px 8px;
+  border: 0;
+  border-top: 1px solid var(--glass-border);
+}
