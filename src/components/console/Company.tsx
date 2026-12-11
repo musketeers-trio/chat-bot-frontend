@@ -382,11 +382,22 @@ function Connection() {
   return (
     <section className="glass panel" aria-label="Conexión">
       <h2 className="text-lg font-semibold">Conecta tu app</h2>
-      <p className="mt-1 text-sm text-muted">Haz la llamada desde tu servidor, nunca desde el navegador de tus usuarios. La key va en la cabecera.</p>
-      <pre className="secret mt-4 overflow-x-auto rounded-2xl border border-line bg-[var(--glass-solid)] p-4 text-[12.5px] leading-relaxed">{`curl ${base}/chat/messages \\
+      <p className="mt-1 text-sm text-muted">
+        Haz las llamadas desde tu servidor, nunca desde el navegador de tus usuarios. La key va en la cabecera. Las respuestas salen de tu propio proveedor de IA (sección «Tu IA»).
+      </p>
+      <pre className="secret mt-4 overflow-x-auto rounded-2xl border border-line bg-[var(--glass-solid)] p-4 text-[12.5px] leading-relaxed">{`# 1. Abre una conversación y guarda su id
+curl -X POST ${base}/conversations \\
+  -H "Authorization: Bearer mk_live_…"
+
+# 2. Envía un mensaje (la respuesta se genera en segundo plano)
+curl -X POST ${base}/conversations/ID/messages \\
   -H "Authorization: Bearer mk_live_…" \\
   -H "Content-Type: application/json" \\
-  -d '{"message":"Hola"}'`}</pre>
+  -d '{"text":"Hola"}'
+
+# 3. Lee la respuesta con el id del "run" que devolvió el paso 2
+curl -N ${base}/runs/RUN_ID/events \\
+  -H "Authorization: Bearer mk_live_…"`}</pre>
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <button className="cbtn" onClick={test} disabled={state === "testing"}>
           {state === "testing" ? "Probando…" : "Probar conexión"}
@@ -466,6 +477,11 @@ function ProviderTab({ c }: { c: CompanyT }) {
             )}
           </Field>
         </div>
+        {provider !== "google" && (
+          <p role="note" className="rounded-2xl border border-line bg-[var(--glass-solid)] px-4 py-3 text-[13px] text-muted">
+            Hoy solo las keys de Google responden. Puedes guardar la de {PROVIDERS[provider].label}, pero las llamadas que la necesiten fallarán hasta que lo soportemos.
+          </p>
+        )}
         <Field label={c.byok ? "Reemplazar la key" : "Key del proveedor"} hint="Se guarda cifrada y no se vuelve a mostrar." error={err}>
           {({ id, describedBy }) => (
             <div className="relative">
