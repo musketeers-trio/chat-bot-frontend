@@ -975,11 +975,30 @@
   align-items: center;
 }
 @media (min-width: 768px) {
+  /* the two sides take what they need and the sections get the rest, so nothing can spill out of the bar */
   .console__bar {
-    grid-template-columns: 1fr auto 1fr;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .console__bar > .snav {
+    justify-self: center;
+    max-width: 100%;
   }
   .console__bar > :last-child {
     justify-self: end;
+  }
+}
+/* not much room: only the open section keeps its label (the others are icons with a tooltip) */
+@media (min-width: 768px) and (max-width: 1279px) {
+  .snav__item:not([data-active="true"]) > span {
+    display: none;
+  }
+  .snav__item {
+    padding: 0 12px;
+  }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  .brand__text {
+    display: none;
   }
 }
 .tool,
