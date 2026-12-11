@@ -5,8 +5,8 @@ import { changeMyPassword } from "@/lib/users";
 import { IconKey } from "../icons";
 import { Field } from "./ui";
 
-/** A button in the header that opens a dialog to change one's own password. Both consoles use it. */
-export function ChangePassword() {
+/** A button (the key in the header, or a "Cambiar" button inside a profile row) that opens a dialog to change one's own password. Both consoles use it. */
+export function ChangePassword({ variant = "tool" }: { variant?: "tool" | "row" }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
@@ -42,16 +42,22 @@ export function ChangePassword() {
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => dialog.current?.showModal()}
-        className="tool"
-        aria-label="Cambiar mi contraseña"
-        data-tip="Cambiar mi contraseña"
-        data-tip-pos="bottom"
-      >
-        <IconKey />
-      </button>
+      {variant === "row" ? (
+        <button type="button" onClick={() => dialog.current?.showModal()} className="cbtn glass-pill" aria-label="Cambiar mi contraseña">
+          Cambiar
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={() => dialog.current?.showModal()}
+          className="tool"
+          aria-label="Cambiar mi contraseña"
+          data-tip="Cambiar mi contraseña"
+          data-tip-pos="bottom"
+        >
+          <IconKey />
+        </button>
+      )}
       <dialog ref={dialog} onClose={close} aria-labelledby="pw-title" className="glass panel m-auto w-[min(92vw,26rem)] rounded-3xl p-6 text-fg backdrop:bg-black/50">
         <h2 id="pw-title" className="text-lg font-semibold">
           Cambiar mi contraseña

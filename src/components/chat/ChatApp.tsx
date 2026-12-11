@@ -10,9 +10,9 @@ import { RotatingWords } from "../RotatingWords";
 import { LightBars } from "../LightBars";
 import { useChat } from "@/lib/use-chat";
 import { Character } from "../character/Character";
-import { ThemeToggle } from "../ThemeToggle";
-import { homeFor, logout, useSession } from "@/lib/auth";
-import { IconBulb, IconGrid, IconList, IconLogout, IconMail, IconMenu, IconPlus, IconShield, IconSliders, IconSparkle, IconVolume, IconVolumeOff } from "../icons";
+import { homeFor, useSession } from "@/lib/auth";
+import { AccountMenu } from "./AccountMenu";
+import { IconBulb, IconGrid, IconList, IconMail, IconMenu, IconPlus, IconShield, IconSparkle } from "../icons";
 import { usePref } from "@/lib/prefs";
 import { Composer } from "./Composer";
 import { Messages } from "./Messages";
@@ -38,9 +38,8 @@ function chatTour(name: string, superAdmin: boolean): TourStep[] {
     { target: ['[data-tour="voice"]'], title: "O háblame", body: "Toca Voz y conversamos en voz alta, como en una llamada." },
     { target: ['[data-tour="starters"]'], title: "Ideas para empezar", body: "¿No sabes qué preguntar? Toca una de estas." },
     { target: ['aside[data-tour="history"]', 'button[data-tour="history"]'], title: "Tus conversaciones", body: "Aquí quedan todas, para que las retomes cuando quieras." },
-    { target: ['[data-tour="sound"]'], title: "Mi voz", body: "Activa o silencia la voz con la que leo mis respuestas." },
     { target: ['[data-tour="bell"]'], title: "Notificaciones", body: "Aquí te aviso lo importante: aprobaciones y lo que te falta configurar." },
-    { target: ['[data-tour="personalize"]'], title: "Personalízame", body: "Cambia mi nombre, mi voz y mi forma de hablar." },
+    { target: ['[data-tour="account"]'], title: "Tu cuenta", body: "Aquí activas o silencias mi voz, me personalizas (nombre, voz y forma de hablar), cambias el tema y cierras sesión." },
     {
       target: ['[data-tour="panel"]'],
       title: superAdmin ? "Administración" : "Tu panel",
@@ -202,48 +201,20 @@ export function ChatApp() {
                 <IconPlus size={15} /> Nuevo
               </button>
             )}
-            <button
-              onClick={toggleSound}
-              className="glass glass-hover grid size-10 place-items-center rounded-full text-muted hover:text-fg"
-              aria-label={sound ? `Silenciar la voz de ${settings.name}` : `Activar la voz de ${settings.name}`}
-              aria-pressed={sound}
-              data-tour="sound"
-              data-tip={sound ? "Voz activada: Musk lee sus respuestas" : "Voz silenciada"} data-tip-pos="bottom"
-            >
-              {sound ? <IconVolume /> : <IconVolumeOff />}
-            </button>
-            <Link
-              href="/personalizar"
-              data-tour="personalize"
-              className="glass glass-hover grid size-10 place-items-center rounded-full text-muted hover:text-fg"
-              aria-label={`Personalizar a ${settings.name}`}
-              data-tip="Personaliza nombre, voz y estilo" data-tip-pos="bottom"
-            >
-              <IconSliders />
-            </Link>
-            <ThemeToggle />
+            {session && <Notifications className="glass glass-hover" />}
             {session && (
-              <>
-                <Notifications className="glass glass-hover" />
-                <Link
-                  href={homeFor(session.role)}
-                  data-tour="panel"
-                  className="glass glass-hover grid size-10 place-items-center rounded-full text-muted hover:text-fg"
-                  aria-label={session.role === "super" ? "Ir a Administración" : "Ir a mi panel"}
-                  data-tip={session.role === "super" ? "Administración: empresas, keys y actividad" : "Mi panel: keys, IA y reglas"} data-tip-pos="bottom" data-tip-align="end"
-                >
-                  {session.role === "super" ? <IconShield /> : <IconGrid />}
-                </Link>
-                <button
-                  onClick={logout}
-                  className="glass glass-hover grid size-10 place-items-center rounded-full text-muted hover:text-fg"
-                  aria-label="Cerrar sesión"
-                  data-tip="Cerrar sesión" data-tip-pos="bottom" data-tip-align="end"
-                >
-                  <IconLogout />
-                </button>
-              </>
+              <Link
+                href={homeFor(session.role)}
+                data-tour="panel"
+                className="panelbtn glass glass-hover"
+                aria-label={session.role === "super" ? "Ir a Administración" : "Ir a mi panel"}
+                data-tip={session.role === "super" ? "Administración: empresas, keys y actividad" : "Mi panel: keys, IA y reglas"} data-tip-pos="bottom" data-tip-align="end"
+              >
+                {session.role === "super" ? <IconShield size={18} /> : <IconGrid size={18} />}
+                <span>{session.role === "super" ? "Administración" : "Mi panel"}</span>
+              </Link>
             )}
+            <AccountMenu name={settings.name} sound={sound} onToggleSound={toggleSound} />
           </div>
         </header>
 

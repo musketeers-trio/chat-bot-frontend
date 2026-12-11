@@ -45,7 +45,7 @@ export const DEFAULTS: Settings = {
   costume: "burbuja",
   season: "auto",
   prefs: {},
-  theme: "dark",
+  theme: "light",
 };
 
 export const ACCENTS: { label: string; hex: string }[] = [
@@ -90,7 +90,7 @@ function sanitize(raw: Partial<Settings>): Settings {
   // old default said "tócame para hablar": tapping now makes it react instead
   if (s.subtitle.startsWith("Escríbeme o tócame para hablar por voz")) s.subtitle = DEFAULTS.subtitle;
   if (!Array.isArray(s.starters)) s.starters = DEFAULTS.starters;
-  if (s.theme !== "light") s.theme = "dark";
+  if (s.theme !== "dark") s.theme = "light";
   s.prefs =
     typeof s.prefs === "object" && s.prefs !== null && !Array.isArray(s.prefs)
       ? Object.fromEntries(Object.entries(s.prefs).filter(([, v]) => typeof v === "boolean"))
@@ -274,7 +274,7 @@ export function useApplyLook() {
     }
     root.dataset.header = s.header;
   }, [s.accent, s.header]);
-  // The saved theme applies once the settings are read (before that: dark, or what was picked).
+  // The saved theme applies once the settings are read (before that: light, or what was picked).
   useEffect(() => {
     if (ready) document.documentElement.dataset.theme = s.theme;
   }, [ready, s.theme]);

@@ -11,7 +11,7 @@ const subscribe = (cb: () => void) => {
   window.addEventListener(EVENT, cb);
   return () => window.removeEventListener(EVENT, cb);
 };
-const getTheme = (): Theme => (document.documentElement.dataset.theme === "light" ? "light" : "dark");
+const getTheme = (): Theme => (document.documentElement.dataset.theme === "dark" ? "dark" : "light");
 
 /** Switches the app theme. It is saved with the person's settings (in the backend database). */
 export function setTheme(next: Theme) {
@@ -22,11 +22,11 @@ export function setTheme(next: Theme) {
 
 /** Current theme, reactive. */
 export function useTheme() {
-  return useSyncExternalStore(subscribe, getTheme, () => "dark" as Theme);
+  return useSyncExternalStore(subscribe, getTheme, () => "light" as Theme);
 }
 
 export function ThemeToggle() {
-  const theme = useSyncExternalStore(subscribe, getTheme, () => "dark" as Theme);
+  const theme = useSyncExternalStore(subscribe, getTheme, () => "light" as Theme);
   const next: Theme = theme === "dark" ? "light" : "dark";
 
   return (
