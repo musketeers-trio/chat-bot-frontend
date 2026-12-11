@@ -1,0 +1,487 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import {
+  createSkill,
+  deleteSkill,
+  descriptionHint,
+  FIELD_TYPES,
+  fieldsProblem,
+  listSkills,
+  rotateSkillSecret,
+  schemaToFields,
+  setSkillEnabled,
+  SLUG,
+  testArguments,
+  testSkill,
+  updateSkill,
+  type FieldType,
+  type Skill,
+  type SkillDraft,
+  type SkillField,
+  type TestReport,
+} from "@/lib/skills";
+import { Field, fmtAgo, SecretBanner, Switch } from "./ui";
+
+const EMPTY: SkillDraft = { slug: "", description: "", url: "", fields: [], timeoutSeconds: 5, idempotent: false };
+const NEW_FIELD: SkillField = { name: "", type: "string", description: "", required: true };
+
+/** Skills: capabilities of the company's own app that the assistant may call. */
+export function SkillsTab() {
+  const [skills, setSkills] = useState<Skill[] | null>(null);
+  const [loadError, setLoadError] = useState("");
+  const [editing, setEditing] = useState<{ id: string | null; draft: SkillDraft; keepSchema: boolean } | null>(null);
+  const [secret, setSecret] = useState<{ secret: string; slug: string; rotated: boolean } | null>(null);
+  const [notice, setNotice] = useState("");
+
+  const refresh = useCallback(async () => {
+    const r = await listSkills();
+    if (r.ok) {
+      setSkills(r.data);
+      setLoadError("");
+    } else setLoadError(r.message);
+  }, []);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the list lives on the server; this loads it when the tab opens
+    void refresh();
+  }, [refresh]);
+
+  const edit = (s: Skill) => {
+    const fields = schemaToFields(s.schema);
+    setEditing({
+      id: s.id,
+      keepSchema: fields === null,
+      draft: { slug: s.slug, description: s.description, url: s.url, fields: fields ?? [], timeoutSeconds: s.timeoutMs / 1000, idempotent: s.idempotent },
+    });
+  };
+
+  return (
+    <div className="grid gap-5">
+      {secret && (
+        <SecretBanner
+          secret={secret.secret}
+          label={secret.slug}
+          title={secret.rotated ? `Nuevo secreto de «${secret.slug}»` : `Skill «${secret.slug}» creada`}
+          hint="Es el secreto con el que firmamos cada llamada a tu servidor. Cópialo ahora y guárdalo en tu servidor: no se vuelve a mostrar."
+          onDone={() => setSecret(null)}
+        />
+      )}
+
+      <section className="glass panel" aria-label="Skills">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="max-w-2xl">
+            <h2 className="text-lg font-semibold">Skills</h2>
+            <p className="mt-1 text-sm text-muted">
+              Una skill es algo que tu app sabe hacer, por ejemplo «crear un servicio» o «consultar un pedido». Tú dices qué hace y qué datos necesita; cuando la persona lo pide en el chat, Musk llama a tu servidor con esos datos, firmados.
+            </p>
+          </div>
+          {!editing && (
+            <button className="cbtn cbtn--primary glass-pill" onClick={() => setEditing({ id: null, draft: EMPTY, keepSchema: false })}>
+              Nueva skill
+            </button>
+          )}
+        </div>
+        <p className="mt-3 rounded-2xl border border-line bg-[var(--glass-solid)] px-4 py-3 text-[13.5px] text-muted">
+          Ojo: el asistente ejecuta tus skills por su cuenta cuando decide que hacen falta, sin pedir confirmación. Valida siempre los datos en tu servidor y evita acciones que no se puedan deshacer.
+        </p>
+        {notice && (
+          <p role="status" className="mt-3 text-sm text-muted">
+            {notice}
+          </p>
+        )}
+      </section>
+
+      {editing && (
+        <SkillForm
+          key={editing.id ?? "new"}
+          initial={editing.draft}
+          isNew={editing.id === null}
+          keepSchema={editing.keepSchema}
+          onCancel={() => setEditing(null)}
+          onSave={async (draft) => {
+            if (editing.id === null) {
+              const r = await createSkill(draft);
+              if (!r.ok) return r.message;
+              setSecret({ secret: r.data.secret, slug: r.data.skill.slug, rotated: false });
+            } else {
+              const r = await updateSkill(editing.id, draft, editing.keepSchema);
+              if (!r.ok) return r.message;
+              setNotice(`Guardamos «${r.data.slug}» (versión ${r.data.version}).`);
+            }
+            setEditing(null);
+            await refresh();
+            return undefined;
+          }}
+        />
+      )}
+
+      <section aria-label="Tus skills" className="grid gap-3">
+        {loadError && <p className="text-sm text-danger">{loadError}</p>}
+        {skills === null && !loadError && <p className="py-6 text-center text-sm text-muted">Cargando…</p>}
+        {skills?.length === 0 && !editing && (
+          <div className="glass panel text-center">
+            <p className="text-[15px] font-medium">Aún no tienes skills.</p>
+            <p className="mt-1 text-sm text-muted">Crea la primera para que el asistente pueda hacer cosas en tu app.</p>
+          </div>
+        )}
+        {skills?.map((s) => (
+          <SkillCard
+            key={s.id}
+            s={s}
+            onEdit={() => edit(s)}
+            onChanged={async (message) => {
+              if (message) setNotice(message);
+              await refresh();
+            }}
+            onSecret={(value) => setSecret({ secret: value, slug: s.slug, rotated: true })}
+          />
+        ))}
+      </section>
+
+      <VerifyHelp />
+    </div>
+  );
+}
+
+function SkillForm({
+  initial,
+  isNew,
+  keepSchema,
+  onSave,
+  onCancel,
+}: {
+  initial: SkillDraft;
+  isNew: boolean;
+  keepSchema: boolean;
+  onSave: (d: SkillDraft) => Promise<string | undefined>;
+  onCancel: () => void;
+}) {
+  const [d, setD] = useState<SkillDraft>(initial);
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const set = <K extends keyof SkillDraft>(k: K, v: SkillDraft[K]) => setD((x) => ({ ...x, [k]: v }));
+  const setField = (i: number, patch: Partial<SkillField>) => set("fields", d.fields.map((f, j) => (j === i ? { ...f, ...patch } : f)));
+  const hint = descriptionHint(d.description);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isNew && !SLUG.test(d.slug.trim())) return setErr("El nombre necesita 2 a 64 caracteres: minúsculas, números y _, empezando por una letra.");
+    if (d.description.trim().length < 10) return setErr("Cuéntale al asistente qué hace esta skill (mínimo 10 caracteres).");
+    if (!/^https?:\/\//i.test(d.url.trim())) return setErr("La dirección debe empezar por https://");
+    const problem = keepSchema ? undefined : fieldsProblem(d.fields);
+    if (problem) return setErr(problem);
+    if (!(d.timeoutSeconds >= 1 && d.timeoutSeconds <= 30)) return setErr("El tiempo máximo debe estar entre 1 y 30 segundos.");
+    setBusy(true);
+    setErr("");
+    const message = await onSave(d);
+    setBusy(false);
+    if (message) setErr(message);
+  };
+
+  return (
+    <form className="glass panel grid gap-4" onSubmit={submit} noValidate aria-label={isNew ? "Nueva skill" : "Editar skill"}>
+      <h2 className="text-lg font-semibold">{isNew ? "Nueva skill" : `Editar «${initial.slug}»`}</h2>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Nombre" hint={isNew ? "Minúsculas, números y _. Es el nombre que ve el asistente, por ejemplo crear_servicio." : "El nombre no se puede cambiar."}>
+          {({ id, describedBy }) => (
+            <input id={id} aria-describedby={describedBy} className="input !py-2.5" placeholder="crear_servicio" value={d.slug} disabled={!isNew} onChange={(e) => set("slug", e.target.value)} />
+          )}
+        </Field>
+        <Field label="Dirección de tu servidor" hint="Recibe un POST firmado con los datos. Debe ser https y público.">
+          {({ id, describedBy }) => (
+            <input id={id} aria-describedby={describedBy} className="input !py-2.5" placeholder="https://api.tuapp.com/musk/crear-servicio" value={d.url} onChange={(e) => set("url", e.target.value)} />
+          )}
+        </Field>
+      </div>
+
+      <Field
+        label="¿Qué hace?"
+        hint={hint ?? "El asistente lee esto para decidir cuándo usar la skill."}
+      >
+        {({ id, describedBy }) => (
+          <textarea
+            id={id}
+            aria-describedby={describedBy}
+            className="input min-h-28 !py-2.5"
+            placeholder="Crea un servicio de grúa en SOS. Úsala cuando la persona pida una grúa y ya haya dado su dirección. No la uses para consultar el estado de un servicio."
+            value={d.description}
+            onChange={(e) => set("description", e.target.value)}
+          />
+        )}
+      </Field>
+
+      <fieldset className="grid gap-3">
+        <legend className="text-sm font-medium">Datos que necesita</legend>
+        {keepSchema ? (
+          <p className="text-sm text-muted">Esta skill se creó con un esquema que este formulario no puede mostrar. Sus campos se conservan tal cual; puedes cambiar lo demás.</p>
+        ) : (
+          <>
+            {d.fields.length === 0 && <p className="text-sm text-muted">Sin datos: la skill se llama sin argumentos.</p>}
+            {d.fields.map((f, i) => (
+              <div key={i} className="grid gap-2 rounded-2xl border border-line bg-[var(--glass-solid)] p-3 sm:grid-cols-[1fr_9rem_auto]">
+                <input aria-label={`Nombre del campo ${i + 1}`} className="input !py-2" placeholder="direccion" value={f.name} onChange={(e) => setField(i, { name: e.target.value })} />
+                <select aria-label={`Tipo del campo ${i + 1}`} className="input !py-2" value={f.type} onChange={(e) => setField(i, { type: e.target.value as FieldType })}>
+                  {Object.entries(FIELD_TYPES).map(([k, v]) => (
+                    <option key={k} value={k}>
+                      {v}
+                    </option>
+                  ))}
+                </select>
+                <button type="button" className="cbtn !h-9" onClick={() => set("fields", d.fields.filter((_, j) => j !== i))}>
+                  Quitar
+                </button>
+                <input aria-label={`Descripción del campo ${i + 1}`} className="input !py-2 sm:col-span-2" placeholder="Qué dato es (opcional pero ayuda)" value={f.description} onChange={(e) => setField(i, { description: e.target.value })} />
+                <label className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" checked={f.required} onChange={(e) => setField(i, { required: e.target.checked })} />
+                  Obligatorio
+                </label>
+              </div>
+            ))}
+            <div>
+              <button type="button" className="cbtn !h-9" onClick={() => set("fields", [...d.fields, { ...NEW_FIELD }])}>
+                Agregar dato
+              </button>
+            </div>
+          </>
+        )}
+      </fieldset>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Tiempo máximo de respuesta (segundos)" hint="Entre 1 y 30. Si tu servidor tarda más, el asistente recibe un aviso de que no respondió.">
+          {({ id, describedBy }) => (
+            <input id={id} aria-describedby={describedBy} type="number" min={1} max={30} className="input !py-2.5" value={d.timeoutSeconds} onChange={(e) => set("timeoutSeconds", Number(e.target.value))} />
+          )}
+        </Field>
+        <Switch checked={d.idempotent} onChange={(v) => set("idempotent", v)} label="Se puede repetir sin efectos dobles" hint="Si tu servidor falla o no responde, volvemos a llamar una vez (con el mismo webhook-id)." />
+      </div>
+
+      {err && (
+        <p role="alert" className="text-sm text-danger">
+          {err}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <button className="cbtn cbtn--primary glass-pill" type="submit" disabled={busy}>
+          {busy ? "Guardando…" : isNew ? "Crear skill" : "Guardar cambios"}
+        </button>
+        <button className="cbtn" type="button" onClick={onCancel} disabled={busy}>
+          Cancelar
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function SkillCard({ s, onEdit, onChanged, onSecret }: { s: Skill; onEdit: () => void; onChanged: (message?: string) => Promise<void>; onSecret: (secret: string) => void }) {
+  const [sure, setSure] = useState<"delete" | "rotate" | null>(null);
+  const [testing, setTesting] = useState(false);
+  const [err, setErr] = useState("");
+  const fields = schemaToFields(s.schema);
+
+  const run = async (action: () => Promise<{ ok: boolean; message?: string }>, done?: string) => {
+    setErr("");
+    const r = await action();
+    if (!r.ok) return setErr(r.message ?? "No pudimos completar la acción.");
+    await onChanged(done);
+  };
+
+  return (
+    <article className="glass panel" aria-label={`Skill ${s.slug}`}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="flex flex-wrap items-center gap-2">
+            <code className="secret text-[15px] font-semibold">{s.slug}</code>
+            <span className="pill" data-s={s.enabled ? "approved" : "suspended"}>
+              {s.enabled ? "Activa" : "Apagada"}
+            </span>
+            <span className="text-xs text-subtle">versión {s.version} · {fmtAgo(s.updatedAt)}</span>
+          </p>
+          <p className="mt-1.5 text-sm text-muted">{s.description}</p>
+          <p className="secret mt-1.5 truncate text-[13px] text-subtle">{s.url}</p>
+          <p className="mt-1 text-[13px] text-subtle">
+            {fields === null ? "Esquema avanzado" : fields.length === 0 ? "Sin datos" : `Datos: ${fields.map((f) => f.name + (f.required ? "" : "?")).join(", ")}`} · {s.timeoutMs / 1000} s{s.idempotent ? " · repetible" : ""}
+          </p>
+        </div>
+        <Switchless enabled={s.enabled} onToggle={() => run(() => setSkillEnabled(s.id, !s.enabled), s.enabled ? `Apagamos «${s.slug}»: el asistente ya no la ve.` : `Activamos «${s.slug}».`)} />
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <button className="cbtn !h-8" onClick={() => setTesting((v) => !v)} aria-expanded={testing}>
+          Probar
+        </button>
+        <button className="cbtn !h-8" onClick={onEdit}>
+          Editar
+        </button>
+        {sure === "rotate" ? (
+          <span className="flex items-center gap-2 text-sm">
+            ¿Cambiar el secreto? El anterior deja de funcionar ya.
+            <button
+              className="cbtn cbtn--danger !h-8"
+              onClick={() => {
+                setSure(null);
+                void rotateSkillSecret(s.id).then((r) => (r.ok ? (onSecret(r.data.secret), onChanged()) : setErr(r.message)));
+              }}
+            >
+              Sí
+            </button>
+            <button className="cbtn !h-8" onClick={() => setSure(null)}>
+              No
+            </button>
+          </span>
+        ) : (
+          <button className="cbtn !h-8" onClick={() => setSure("rotate")}>
+            Cambiar secreto
+          </button>
+        )}
+        {sure === "delete" ? (
+          <span className="flex items-center gap-2 text-sm">
+            ¿Eliminar?
+            <button
+              className="cbtn cbtn--danger !h-8"
+              onClick={() => {
+                setSure(null);
+                void run(() => deleteSkill(s.id), `Eliminamos «${s.slug}».`);
+              }}
+            >
+              Sí
+            </button>
+            <button className="cbtn !h-8" onClick={() => setSure(null)}>
+              No
+            </button>
+          </span>
+        ) : (
+          <button className="cbtn !h-8" onClick={() => setSure("delete")}>
+            Eliminar
+          </button>
+        )}
+      </div>
+      {err && (
+        <p role="alert" className="mt-2 text-sm text-danger">
+          {err}
+        </p>
+      )}
+      {testing && <TestPanel s={s} fields={fields} />}
+    </article>
+  );
+}
+
+/** A compact on/off, so a skill can be paused without deleting it. */
+function Switchless({ enabled, onToggle }: { enabled: boolean; onToggle: () => void }) {
+  return (
+    <button type="button" role="switch" aria-checked={enabled} aria-label={enabled ? "Apagar la skill" : "Activar la skill"} onClick={onToggle} className="switch" data-on={enabled}>
+      <span />
+    </button>
+  );
+}
+
+function TestPanel({ s, fields }: { s: Skill; fields: SkillField[] | null }) {
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [raw, setRaw] = useState("{}");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const [report, setReport] = useState<TestReport | null>(null);
+
+  const send = async (e: React.FormEvent) => {
+    e.preventDefault();
+    let args: Record<string, unknown>;
+    if (fields === null) {
+      try {
+        const parsed: unknown = JSON.parse(raw);
+        if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) throw new Error();
+        args = parsed as Record<string, unknown>;
+      } catch {
+        return setErr("Escribe un objeto JSON válido.");
+      }
+    } else {
+      const built = testArguments(fields, values);
+      if ("error" in built) return setErr(built.error);
+      args = built.args;
+    }
+    setBusy(true);
+    setErr("");
+    setReport(null);
+    const r = await testSkill(s.id, args);
+    setBusy(false);
+    if (r.ok) setReport(r.data);
+    else setErr(r.message);
+  };
+
+  return (
+    <form className="mt-4 grid gap-3 rounded-2xl border border-line bg-[var(--glass-solid)] p-4" onSubmit={send} aria-label={`Probar ${s.slug}`}>
+      <p className="text-sm text-muted">
+        Enviamos una llamada de prueba (<code>mode: &quot;test&quot;</code>) con datos inventados por ti, firmada igual que una real. Úsala para comprobar la dirección, la firma y la respuesta.
+      </p>
+      {fields === null ? (
+        <textarea aria-label="Datos de prueba en JSON" className="input secret min-h-20 !py-2" value={raw} onChange={(e) => setRaw(e.target.value)} />
+      ) : (
+        fields.map((f) => (
+          <Field key={f.name} label={`${f.name}${f.required ? "" : " (opcional)"}`} hint={f.description || undefined}>
+            {({ id, describedBy }) =>
+              f.type === "boolean" ? (
+                <select id={id} aria-describedby={describedBy} className="input !py-2" value={values[f.name] ?? ""} onChange={(e) => setValues((v) => ({ ...v, [f.name]: e.target.value }))}>
+                  <option value="">{f.required ? "No" : "Sin valor"}</option>
+                  <option value="true">Sí</option>
+                  <option value="false">No</option>
+                </select>
+              ) : (
+                <input id={id} aria-describedby={describedBy} className="input !py-2" value={values[f.name] ?? ""} onChange={(e) => setValues((v) => ({ ...v, [f.name]: e.target.value }))} />
+              )
+            }
+          </Field>
+        ))
+      )}
+      <div>
+        <button className="cbtn cbtn--primary glass-pill" type="submit" disabled={busy}>
+          {busy ? "Enviando…" : "Enviar prueba"}
+        </button>
+      </div>
+      {err && (
+        <p role="alert" className="text-sm text-danger">
+          {err}
+        </p>
+      )}
+      {report && (
+        <div role="status" className="rounded-2xl border border-line px-4 py-3 text-sm">
+          <p className="font-medium">
+            {report.ok ? "Tu servidor respondió bien" : "La prueba falló"}
+            {report.status !== null && ` · HTTP ${report.status}`} · {report.durationMs} ms
+          </p>
+          {report.message && <pre className="secret mt-2 max-h-48 overflow-auto text-[13px] whitespace-pre-wrap break-words text-muted">{report.message}</pre>}
+        </div>
+      )}
+    </form>
+  );
+}
+
+const SNIPPET = `import { createHmac, timingSafeEqual } from "node:crypto";
+
+// secret: the whsec_... value shown when you created the skill
+export function verify(secret, headers, rawBody) {
+  const id = headers["webhook-id"];
+  const ts = headers["webhook-timestamp"];
+  if (Math.abs(Date.now() / 1000 - Number(ts)) > 300) return false; // 5 min
+  const key = Buffer.from(secret.replace("whsec_", ""), "base64");
+  const expected = createHmac("sha256", key).update(\`\${id}.\${ts}.\${rawBody}\`).digest("base64");
+  return headers["webhook-signature"].split(" ").some((s) => {
+    const given = Buffer.from(s.split(",")[1] ?? "");
+    return given.length === Buffer.byteLength(expected) && timingSafeEqual(given, Buffer.from(expected));
+  });
+}`;
+
+function VerifyHelp() {
+  return (
+    <details className="glass panel">
+      <summary className="cursor-pointer text-[15px] font-semibold">Cómo recibe tu servidor la llamada</summary>
+      <div className="mt-3 grid gap-3 text-sm text-muted">
+        <p>
+          Musk hace un <b>POST</b> con JSON: <code>call_id</code>, <code>skill</code>, <code>version</code>, <code>arguments</code>, <code>conversation_id</code>, <code>run_id</code> y <code>mode</code> (<code>live</code> o <code>test</code>). Responde con un 2xx y un JSON con el resultado: eso es lo que lee el asistente.
+        </p>
+        <p>
+          Verifica la firma de los encabezados <code>webhook-id</code>, <code>webhook-timestamp</code> y <code>webhook-signature</code> (Standard Webhooks) sobre el cuerpo <b>sin modificar</b> y rechaza lo que no coincida. El <code>webhook-id</code> es el mismo en los reintentos: úsalo para no repetir efectos.
+        </p>
+        <pre className="secret overflow-auto rounded-2xl border border-line bg-[var(--glass-solid)] p-3 text-[12.5px]">{SNIPPET}</pre>
+      </div>
+    </details>
+  );
+}
