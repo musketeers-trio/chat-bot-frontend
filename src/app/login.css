@@ -268,3 +268,14 @@
 .login-google:disabled {
   opacity: 0.5;
 }
+
+/* the seasonal hat sticks out above Musk: lift the bubble */
+.net:has(.od-santa) .say {
+  margin-bottom: 18px;
+}
+@media (min-width: 1024px) {
+  .net:has(.od-santa) .say {
+    top: calc(-14px - 420px * var(--k, 1) * 0.2);
+    margin-bottom: 0;
+  }
+}

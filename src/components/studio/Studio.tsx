@@ -25,6 +25,7 @@ import {
   type Tone,
 } from "@/lib/settings";
 import { COSTUMES } from "@/lib/costumes";
+import { SEASON_PREFS, type SeasonPref } from "@/lib/season";
 import { OrbAvatar } from "../character/Orb";
 import {
   browserVoices,
@@ -176,6 +177,18 @@ export function Studio() {
                       </Tile>
                     ))}
                   </div>
+                </Field>
+                <Field label="Temporada">
+                  <div className="grid grid-cols-3 gap-2">
+                    {SEASON_PREFS.map((o) => (
+                      <Tile key={o.id} on={s.season === o.id} onClick={() => set({ season: o.id })} label={o.label}>
+                        <SeasonThumb kind={o.id} />
+                      </Tile>
+                    ))}
+                  </div>
+                  <p className="mt-2 text-xs text-subtle">
+                    {s.season === "off" ? "Sin decoración de temporada." : `${SEASON_PREFS.find((o) => o.id === s.season)?.hint}: Musk se pone gorro, cae nieve y los colores se vuelven festivos.`}
+                  </p>
                 </Field>
                 <Field label="Color de acento">
                   <div className="flex flex-wrap items-center gap-2.5">
@@ -489,6 +502,27 @@ function Field({
       </h3>
       {children}
     </div>
+  );
+}
+
+function SeasonThumb({ kind }: { kind: SeasonPref }) {
+  const xmas = kind !== "off";
+  return (
+    <span
+      className="relative block h-10 w-full overflow-hidden rounded-lg"
+      style={{
+        background: xmas
+          ? "radial-gradient(60% 80% at 25% 30%, rgba(220,38,38,.55), transparent 70%), radial-gradient(60% 80% at 80% 70%, rgba(22,163,74,.5), transparent 70%), #0b1226"
+          : "radial-gradient(60% 80% at 30% 30%, color-mix(in oklab, var(--accent) 55%, transparent), transparent 70%), #0b1226",
+      }}
+      aria-hidden
+    >
+      {xmas &&
+        [12, 30, 52, 70, 86, 44, 22, 62].map((x, i) => (
+          <i key={i} className="absolute size-1 rounded-full bg-white/80" style={{ left: `${x}%`, top: `${(i * 23) % 80 + 8}%` }} />
+        ))}
+      {kind === "auto" && <b className="absolute right-1.5 bottom-1 text-[9px] font-semibold text-white/80">AUTO</b>}
+    </span>
   );
 }
 

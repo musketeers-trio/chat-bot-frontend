@@ -1399,3 +1399,235 @@
     border-radius: 0 0 24px 24px;
   }
 }
+
+/* =====================================================================
+   v4: compact notices instead of big hero cards
+   ===================================================================== */
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 10px 10px 14px;
+  border-radius: 20px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--fg);
+  background: color-mix(in oklab, #10b981 12%, var(--glass-solid));
+  border: 1px solid color-mix(in oklab, #10b981 35%, transparent);
+}
+.notice__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: #fff;
+  background: #10b981;
+}
+.notice__text {
+  flex: 1;
+  min-width: 0;
+}
+.notice__text span {
+  color: var(--fg-muted);
+}
+.notice__close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  color: var(--fg-muted);
+}
+.notice__close:hover {
+  color: var(--fg);
+  background: color-mix(in oklab, var(--fg) 8%, transparent);
+}
+
+/* connection status in one strip */
+.conn {
+  display: grid;
+  grid-template-columns: minmax(200px, auto) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 20px;
+  padding: 14px 14px 14px 20px;
+  border-radius: 26px;
+}
+.conn__state {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.conn__state b {
+  display: block;
+  font-size: 15px;
+  font-weight: 600;
+}
+.conn__state small {
+  display: block;
+  font-size: 13px;
+  color: var(--fg-muted);
+}
+.conn__dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #f59e0b;
+  box-shadow: 0 0 0 5px color-mix(in oklab, #f59e0b 20%, transparent);
+}
+.conn__state[data-live="true"] .conn__dot {
+  background: #10b981;
+  box-shadow: 0 0 0 5px color-mix(in oklab, #10b981 22%, transparent);
+}
+.conn .pipe__node {
+  padding: 6px 12px 6px 10px;
+  gap: 8px;
+  font-size: 13px;
+}
+.conn .pipe__node b,
+.conn .pipe__node strong {
+  font-size: 13.5px;
+}
+.conn__cta {
+  height: 42px !important;
+  white-space: nowrap;
+}
+@media (max-width: 900px) {
+  .conn {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .conn .pipe {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+@media (max-width: 560px) {
+  .conn {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 14px;
+    gap: 12px;
+  }
+  .conn .pipe {
+    grid-row: auto;
+    grid-template-columns: auto minmax(8px, 1fr) auto minmax(8px, 1fr) auto;
+    justify-items: stretch;
+    gap: 6px;
+  }
+  .conn .pipe__line {
+    width: auto !important;
+    height: 2px !important;
+    margin-left: 0;
+    background: repeating-linear-gradient(90deg, var(--l) 0 4px, transparent 4px 9px) !important;
+  }
+  .conn .pipe__node {
+    padding: 4px 8px 4px 6px;
+  }
+  .conn .pipe__node small,
+  .conn .pipe__node span > span:last-child {
+    display: none;
+  }
+  .conn__cta {
+    width: 100%;
+  }
+}
+
+/* calmer KPI tiles */
+.ov .tile {
+  padding: 18px 20px 16px;
+  border-radius: 24px;
+}
+.ov .tile__n {
+  font-size: clamp(32px, 3vw, 42px);
+  margin-top: 6px;
+}
+.ov .tile__n--sm {
+  font-size: clamp(20px, 1.8vw, 24px);
+  line-height: 1.2;
+  margin-top: 10px;
+  letter-spacing: -0.02em;
+}
+.ov .tile__hint {
+  padding-top: 10px;
+  font-size: 13px;
+}
+
+/* phones/tablets: the three numbers side by side, compact */
+@media (max-width: 899px) {
+  .ov {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .ov > * {
+    grid-column: 1 / -1;
+  }
+  .ov > .c4[data-tour="kpis"],
+  .ov > .c4[data-tour="kpis"] ~ .c4 {
+    grid-column: auto;
+    padding: 14px 14px 12px;
+    border-radius: 20px;
+  }
+  .ov > .c4 .tile__label {
+    font-size: 12px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ov > .c4 .tile__n {
+    font-size: 28px;
+  }
+  .ov > .c4 .tile__n--sm {
+    font-size: 15px;
+    margin-top: 8px;
+  }
+  .ov > .c4 .tile__hint {
+    display: none;
+  }
+}
+
+/* Musk lives in the status strip, "saying" how things are */
+.conn__musk {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 64px;
+  height: 64px;
+  margin: -8px 0 -8px -6px;
+}
+.conn__say {
+  position: relative;
+  padding: 7px 14px 8px;
+  border-radius: 16px 16px 16px 4px;
+  background: color-mix(in oklab, var(--fg) 5%, transparent);
+  border: 1px solid var(--glass-border);
+}
+.conn__say b::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 7px;
+  vertical-align: 2px;
+  border-radius: 50%;
+  background: #f59e0b;
+}
+.conn__state[data-live="true"] .conn__say b::before {
+  background: #10b981;
+}
+.conn {
+  grid-template-columns: minmax(260px, auto) minmax(0, 1fr) auto;
+}
+@media (max-width: 900px) {
+  .conn {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+@media (max-width: 560px) {
+  .conn {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
