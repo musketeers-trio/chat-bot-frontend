@@ -2446,3 +2446,37 @@
     animation: none;
   }
 }
+
+
+/* the fold button lives next to the logo, always in sight */
+@media (min-width: 768px) {
+  .rail__top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .rail__top .rail__brand {
+    min-width: 0;
+    padding: 4px 0 4px 8px;
+  }
+  .rail__top .rail__toggle {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid var(--glass-border);
+    background: var(--glass-solid);
+    color: var(--fg);
+  }
+  .console[data-rail="true"] .rail__top {
+    flex-direction: column;
+    gap: 10px;
+  }
+  .console[data-rail="true"] .rail__top .rail__brand {
+    padding: 4px 0 0;
+  }
+}

@@ -92,7 +92,20 @@ export function Shell<T extends string>({
       <div className="console" data-nav={nav ? "true" : "false"} data-rail={folded ? "true" : "false"}>
         {nav && (
           <aside className="rail glass" aria-label="Panel">
-            <div className="rail__brand">{brand}</div>
+            <div className="rail__top">
+              <div className="rail__brand">{brand}</div>
+            <button
+              type="button"
+              className="rail__toggle"
+              onClick={toggleRail}
+              aria-pressed={folded}
+              aria-label={folded ? "Expandir el menú" : "Contraer el menú"}
+              data-tip={folded ? "Expandir el menú" : "Contraer el menú"}
+              data-tip-pos="right"
+            >
+              <IconChevron size={16} style={{ transform: folded ? "none" : "rotate(180deg)" }} />
+            </button>
+            </div>
 
             <nav className="rnav" ref={navRef} aria-label="Secciones" data-tour="nav">
               <span className="rnav__glider" aria-hidden />
@@ -131,18 +144,6 @@ export function Shell<T extends string>({
               </Link>
             </div>
 
-            <button
-              type="button"
-              className="rail__toggle"
-              onClick={toggleRail}
-              aria-pressed={folded}
-              aria-label={folded ? "Expandir el menú" : "Contraer el menú"}
-              data-tip={folded ? "Expandir el menú" : undefined}
-              data-tip-pos="right"
-            >
-              <IconChevron size={16} style={{ transform: folded ? "none" : "rotate(180deg)" }} />
-              <span>Contraer</span>
-            </button>
           </aside>
         )}
 
