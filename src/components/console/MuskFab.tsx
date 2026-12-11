@@ -94,6 +94,7 @@ export function MuskFab({
         aria-label={tip}
         onClick={open}
       >
+        <span className="cpfab__ring" aria-hidden />
         <Character state={state} mood={mood} size={52} interactive={false} />
         {!!badge && <span className="cpfab__dot">{badge}</span>}
       </button>

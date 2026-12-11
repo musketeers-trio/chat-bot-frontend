@@ -303,7 +303,11 @@
   cursor: pointer;
   transition: transform 0.2s;
 }
-.cpfab[data-attn="true"]::after {
+.cpfab__ring {
+  display: none;
+}
+.cpfab[data-attn="true"] .cpfab__ring {
+  display: block;
   content: "";
   position: absolute;
   inset: -2px;
@@ -321,7 +325,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .cpfab[data-attn="true"]::after {
+  .cpfab[data-attn="true"] .cpfab__ring {
     animation: none;
   }
 }
