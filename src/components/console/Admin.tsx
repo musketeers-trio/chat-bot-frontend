@@ -25,6 +25,7 @@ import { IconBuilding, IconChevron, IconGrid, IconKey, IconPulse, IconShield, Ic
 import { Donut, DotWeek, VBars } from "./charts";
 import { Users } from "./Users";
 import { useSession } from "@/lib/auth";
+import { MuskFab } from "./MuskFab";
 import { Shell } from "./Shell";
 import { Field, fmtAgo, fmtDate, fmtNum, fmtShort, SecretBanner, StatusPill, Switch } from "./ui";
 
@@ -295,19 +296,15 @@ function Copilot({ p, pending, onSecret }: { p: Platform; pending: number; onSec
   return createPortal(
     <>
       {!open && (
-        <button
-          type="button"
-          className="cpfab glass"
-          data-tour="copilot"
-          data-tip={pending > 0 ? `Pregúntale a Musk · ${pending} por aprobar` : "Pregúntale a Musk"}
-          data-tip-pos="top"
-          data-tip-align="end"
-          aria-label="Abrir el chat con Musk"
-          onClick={() => setOpen(true)}
-        >
-          <Character state={state} mood={pending === 0 && msgs.length === 0 ? "happy" : mood} size={52} interactive={false} />
-          {pending > 0 && <span className="cpfab__dot">{pending}</span>}
-        </button>
+        <MuskFab
+          badge={pending}
+          nudge={pending > 0 ? `${pending === 1 ? "Hay 1 empresa esperando" : `Hay ${pending} empresas esperando`} tu visto bueno. ¿Te ayudo?` : undefined}
+          nudgeKey={`admin.pending.${pending}`}
+          tip={pending > 0 ? `Pregúntale a Musk · ${pending} por aprobar` : "Pregúntale a Musk"}
+          state={state}
+          mood={pending === 0 && msgs.length === 0 ? "happy" : mood}
+          onOpen={() => setOpen(true)}
+        />
       )}
       {open && (
         <section className="cpwin glass" role="dialog" aria-label="Chat con Musk">

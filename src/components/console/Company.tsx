@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { apiBaseUrl, apiIsLive, testConnection } from "@/lib/api";
 import { useSession } from "@/lib/auth";
 import { usePanelNav } from "@/lib/panel-nav";
@@ -27,6 +28,7 @@ import { Character } from "../character/Character";
 import Link from "next/link";
 import { IconBrain, IconCheck, IconChevron, IconGrid, IconKey, IconRules, IconX } from "../icons";
 import { VBars } from "./charts";
+import { MuskFab } from "./MuskFab";
 import { Shell } from "./Shell";
 import { Field, fmtDate, fmtNum, SecretBanner, StatusPill, Switch } from "./ui";
 
@@ -39,6 +41,7 @@ const COMPANY_TOUR = [
   { target: ['[data-tour="kpis"]'], title: "Tus números", body: "Keys activas, tu proveedor de IA y cuántas solicitudes por minuto puede hacer tu app." },
   { target: ['[data-tour="steps"]'], title: "Siguientes pasos", body: "Lo que te falta para dejar tu asistente listo. Toca uno y te llevo." },
   { target: ['[data-tour="tools"]'], title: "Atajos", body: "Ir al chat para probar tu asistente, cambiar el tema y cerrar sesión." },
+  { target: ['[data-tour="copilot"]'], title: "Musk te acompaña", body: "Esta burbuja te dice qué te falta y te lleva directo. Cuando todo esté listo, te lleva al chat." },
   { target: ['[data-tour="help"]'], title: "¿Te perdiste?", body: "Toca aquí y te repito este recorrido cuando quieras." },
 ];
 
@@ -87,6 +90,7 @@ export function Company() {
       }
     >
       {live ? <Approved c={c} p={p} section={section} go={setSection} /> : <NotApproved c={c} />}
+      {live && <CompanyMusk c={c} p={p} go={setSection} />}
     </Shell>
   );
 }
@@ -145,6 +149,77 @@ function NotApproved({ c }: { c: CompanyT }) {
         )}
       </div>
     </section>
+  );
+}
+
+/* ---------- Musk's floating guide: what is missing, and a way into the chat ---------- */
+
+function CompanyMusk({ c, p, go }: { c: CompanyT; p: Platform; go: (s: Section) => void }) {
+  const [open, setOpen] = useState(false);
+  const hasKey = activeKeys(keysOf(p, c.id)).length > 0;
+  const hasAi = !!c.byok;
+  const todo: { id: Section; title: string; sub: string }[] = [];
+  if (!hasKey) todo.push({ id: "keys", title: "Crea tu primera key", sub: "Es lo que conecta tu app con Musk" });
+  if (!hasAi) todo.push({ id: "ia", title: "Conecta tu proveedor de IA", sub: "Musk usa tu propia key, sin intermediarios" });
+  const ready = todo.length === 0;
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+
+  if (typeof document === "undefined") return null;
+  if (!open) {
+    return (
+      <MuskFab
+        badge={todo.length}
+        nudge={ready ? "Tu asistente está en vivo. ¿Lo probamos en el chat?" : todo.length === 1 ? "Te falta 1 paso para salir en vivo. Te llevo." : "Te faltan 2 pasos para salir en vivo. Te llevo."}
+        nudgeKey={`empresa.${c.id}.${todo.length}`}
+        tip={ready ? "Musk · ir al chat" : `Musk · te faltan ${todo.length} ${todo.length === 1 ? "paso" : "pasos"}`}
+        mood={ready ? "happy" : "neutral"}
+        onOpen={() => setOpen(true)}
+      />
+    );
+  }
+  return createPortal(
+    <section className="cpwin cpwin--guide glass" role="dialog" aria-label="Musk te guía">
+      <header className="cpwin__head">
+        <div className="cpwin__orb" aria-hidden>
+          <Character state="idle" mood={ready ? "happy" : "neutral"} size={44} interactive={false} />
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="text-xs text-subtle">Musk · tu guía</p>
+          <p className="cpwin__title">{ready ? "Todo listo. Tu asistente está en vivo." : todo.length === 1 ? "Te falta 1 paso para salir en vivo." : "Te faltan 2 pasos para salir en vivo."}</p>
+        </div>
+        <button type="button" className="cpwin__x" aria-label="Cerrar" data-tip="Cerrar" data-tip-pos="bottom" data-tip-align="end" onClick={() => setOpen(false)}>
+          <IconX size={16} />
+        </button>
+      </header>
+      <div className="grid gap-2">
+        {todo.map((t) => (
+          <button
+            key={t.id}
+            className="todo__item"
+            onClick={() => {
+              go(t.id);
+              setOpen(false);
+            }}
+          >
+            <span className="todo__t">
+              <b>{t.title}</b>
+              <small>{t.sub}</small>
+            </span>
+            <IconChevron size={16} />
+          </button>
+        ))}
+      </div>
+      <Link href="/" className="cbtn cbtn--primary glass-pill justify-center">
+        Ir al chat
+      </Link>
+    </section>,
+    document.body,
   );
 }
 
