@@ -9,8 +9,7 @@ import { ApiError } from "@/lib/api";
 import { signIn } from "next-auth/react";
 import { landingFor, login, register, useSession } from "@/lib/auth";
 import { useApplyLook } from "@/lib/settings";
-import { LightBars } from "../LightBars";
-import { ThemeToggle } from "../ThemeToggle";
+import { ThemeToggle, useTheme } from "../ThemeToggle";
 import { BotAvatar, Character } from "../character/Character";
 
 const Stage3D = dynamic(() => import("./Stage3D"), { ssr: false });
@@ -26,6 +25,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export function Login({ mode = "login", google = false, notice = "" }: { mode?: "login" | "register"; google?: boolean; notice?: string }) {
   const signup = mode === "register";
   useApplyLook();
+  const theme = useTheme();
   const router = useRouter();
   const session = useSession();
   const ids = { name: useId(), email: useId(), password: useId(), error: useId() };
@@ -175,27 +175,23 @@ export function Login({ mode = "login", google = false, notice = "" }: { mode?: 
     [phase],
   );
 
-  const lightMood = phase === "loading" ? "thinking" : phase === "ok" ? "speaking" : phase === "email" ? "listening" : "idle";
-
   return (
     <main className="login">
       <div className="login__theme">
         <ThemeToggle />
       </div>
 
-      {/* Stage: a flat field of color; Musk is the only thing that glows */}
-      <section className="login__stage" aria-hidden={false} onPointerMove={onStageMove} onPointerLeave={() => phase === "idle" && setGaze(null)}>
-        <Stage3D vibe={phase === "loading" ? "thinking" : phase === "ok" ? "ok" : phase === "error" ? "error" : phase === "email" || phase === "password" ? "typing" : "idle"} />
-        <div className="login__brand">
-          <BotAvatar size={30} />
-          <span>Musk</span>
-        </div>
-        <h2 className="login__headline">
-          Tu negocio,
-          <br />
-          <span>con voz propia.</span>
-        </h2>
+      {/* A single full-bleed scene: light that ripples where you point */}
+      <section className="login__stage" aria-hidden>
+        <Stage3D dark={theme === "dark"} vibe={phase === "loading" ? "thinking" : phase === "ok" ? "ok" : phase === "error" ? "error" : phase === "email" || phase === "password" ? "typing" : "idle"} />
+      </section>
+      <div className="login__brand">
+        <BotAvatar size={30} />
+        <span>Musk</span>
+      </div>
 
+      {/* Card */}
+      <section className="login__side" onPointerMove={onStageMove} onPointerLeave={() => phase === "idle" && setGaze(null)}>
         <div className="net" data-phase={phase}>
           <div className="net__core" ref={coreRef}>
             <Character state={botState} mood={mood} size={420} interactive={false} gaze={gaze} intro label="Musk" />
@@ -205,11 +201,6 @@ export function Login({ mode = "login", google = false, notice = "" }: { mode?: 
             {say}
           </p>
         </div>
-        <LightBars mood={lightMood} />
-      </section>
-
-      {/* Card */}
-      <section className="login__side">
         <div className="login-card" data-shake={shake}>
           <h1 className="login-title">{signup ? "Solicita acceso" : "Inicia sesión"}</h1>
           <p className="login-lede">

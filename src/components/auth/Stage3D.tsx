@@ -1,143 +1,126 @@
 "use client";
 
 import { Canvas, useFrame } from "@react-three/fiber";
-import { Environment, Lightformer, MeshDistortMaterial } from "@react-three/drei";
 import { useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 
 /** How the scene feels, driven by what the person is doing in the form. */
 export type Vibe = "idle" | "typing" | "thinking" | "error" | "ok";
 
-const TARGET: Record<Vibe, { distort: number; speed: number; spin: number; grow: number }> = {
-  idle: { distort: 0.32, speed: 1.1, spin: 0.12, grow: 1 },
-  typing: { distort: 0.5, speed: 2.2, spin: 0.25, grow: 1.04 },
-  thinking: { distort: 0.7, speed: 4.2, spin: 0.9, grow: 1 },
-  error: { distort: 0.95, speed: 6, spin: 0.2, grow: 0.96 },
-  ok: { distort: 0.22, speed: 0.8, spin: 1.4, grow: 1.22 },
+const TARGET: Record<Vibe, { energy: number; speed: number; hue: number }> = {
+  idle: { energy: 1, speed: 0.55, hue: 0 },
+  typing: { energy: 1.5, speed: 0.9, hue: 0 },
+  thinking: { energy: 1.9, speed: 2.4, hue: 0 },
+  error: { energy: 2.6, speed: 3.2, hue: 1 },
+  ok: { energy: 0.5, speed: 1.2, hue: 2 },
 };
 
-const damp = THREE.MathUtils.damp;
+const VERT = /* glsl */ `
+  uniform float uTime;
+  uniform float uEnergy;
+  uniform vec2 uPointer;
+  uniform float uSize;
+  varying float vFade;
+  varying float vLift;
+  void main() {
+    vec3 p = position;
+    float t = uTime;
+    // slow rolling swell
+    float h = sin(p.x * 0.55 + t) * 0.22 + sin(p.z * 0.7 - t * 0.8) * 0.2 + sin((p.x + p.z) * 0.35 + t * 0.5) * 0.18;
+    // ripple that spreads from the cursor
+    float d = distance(p.xz, uPointer);
+    h += sin(d * 3.2 - t * 3.0) * exp(-d * 0.55) * 0.55;
+    h *= uEnergy;
+    p.y += h;
+    vec4 mv = modelViewMatrix * vec4(p, 1.0);
+    gl_Position = projectionMatrix * mv;
+    gl_PointSize = uSize * (1.0 / -mv.z) * (1.0 + h * 0.6);
+    vFade = smoothstep(30.0, 8.0, -mv.z);
+    vLift = clamp(h * 1.8 + 0.55, 0.0, 1.0);
+  }
+`;
+const FRAG = /* glsl */ `
+  uniform vec3 uLow;
+  uniform vec3 uHigh;
+  uniform float uAlpha;
+  varying float vFade;
+  varying float vLift;
+  void main() {
+    vec2 c = gl_PointCoord - 0.5;
+    float r = length(c);
+    if (r > 0.5) discard;
+    float a = smoothstep(0.5, 0.15, r) * vFade * uAlpha;
+    gl_FragColor = vec4(mix(uLow, uHigh, vLift), a);
+  }
+`;
 
-function Scene({ vibe, pointer }: { vibe: Vibe; pointer: React.RefObject<[number, number]> }) {
-  const world = useRef<THREE.Group>(null);
-  const rings = useRef<THREE.Group>(null);
-  const blobA = useRef<THREE.Mesh>(null);
-  const blobB = useRef<THREE.Mesh>(null);
-  const matA = useRef<{ distort: number; speed: number }>(null);
-  const matB = useRef<{ distort: number; speed: number }>(null);
-  const dust = useRef<THREE.Points>(null);
+const PALETTE = {
+  dark: { low: "#5a78ff", high: "#e4eaff", alpha: 0.95, size: 62, error: "#ff7a66", ok: "#5cf2b4" },
+  light: { low: "#2b4cff", high: "#0a0c1b", alpha: 0.5, size: 30, error: "#d93a26", ok: "#0e9f6e" },
+};
 
-  const positions = useMemo(() => {
-    const n = 110;
-    const a = new Float32Array(n * 3);
-    // deterministic scatter (pure render): a golden-angle shell with varying radius
-    for (let i = 0; i < n; i++) {
-      const r = 2.2 + ((i * 0.6180339) % 1) * 3.4;
-      const t = i * 2.399963;
-      const y = ((i * 0.7548776) % 1) * 2 - 1;
-      const s = Math.sqrt(1 - y * y);
-      a[i * 3] = Math.cos(t) * s * r;
-      a[i * 3 + 1] = y * r * 0.75;
-      a[i * 3 + 2] = Math.sin(t) * s * r - 1;
+function Field({ vibe, dark, pointer }: { vibe: Vibe; dark: boolean; pointer: React.RefObject<[number, number]> }) {
+  const mat = useRef<THREE.ShaderMaterial>(null);
+  const group = useRef<THREE.Group>(null);
+  const geo = useMemo(() => {
+    const nx = 150;
+    const nz = 90;
+    const arr = new Float32Array(nx * nz * 3);
+    let i = 0;
+    for (let z = 0; z < nz; z++) {
+      for (let x = 0; x < nx; x++) {
+        arr[i++] = (x / (nx - 1) - 0.5) * 30;
+        arr[i++] = 0;
+        arr[i++] = (z / (nz - 1) - 0.5) * 18;
+      }
     }
-    return a;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(arr, 3));
+    return g;
   }, []);
-
-  useFrame((state, dt) => {
-    const k = TARGET[vibe];
-    const [px, py] = pointer.current ?? [0, 0];
-    const t = state.clock.elapsedTime;
-    if (world.current) {
-      // parallax: the whole world leans toward the cursor
-      world.current.rotation.y = damp(world.current.rotation.y, px * 0.35, 3, dt);
-      world.current.rotation.x = damp(world.current.rotation.x, -py * 0.25, 3, dt);
-      const g = damp(world.current.scale.x, k.grow, 3, dt);
-      world.current.scale.setScalar(g);
-    }
-    if (rings.current) {
-      rings.current.rotation.z += dt * k.spin * 0.35;
-      rings.current.rotation.y += dt * k.spin * 0.18;
-    }
-    for (const [mesh, mat, dir] of [
-      [blobA.current, matA.current, 1],
-      [blobB.current, matB.current, -1],
-    ] as const) {
-      if (mesh) {
-        mesh.rotation.y += dt * 0.15 * dir * (0.4 + k.speed * 0.3);
-        mesh.rotation.x += dt * 0.09 * dir;
-      }
-      if (mat) {
-        mat.distort = damp(mat.distort, k.distort, 2.5, dt);
-        mat.speed = damp(mat.speed, k.speed, 2.5, dt);
-      }
-    }
-    if (blobA.current) blobA.current.position.y = -1.0 + Math.sin(t * 0.6) * 0.12;
-    if (blobB.current) blobB.current.position.y = 1.5 + Math.cos(t * 0.5) * 0.1;
-    if (dust.current) dust.current.rotation.y = t * 0.02 + px * 0.1;
-  });
-
-  return (
-    <group ref={world}>
-      {/* liquid chrome: one big blob low right, a small one high left */}
-      <mesh ref={blobA} position={[2.6, -1.5, -3.2]} scale={0.95}>
-        <icosahedronGeometry args={[1, 64]} />
-        <MeshDistortMaterial
-          ref={matA as never}
-          color="#cdd6ff"
-          metalness={0.85}
-          roughness={0.22}
-          iridescence={1}
-          iridescenceIOR={1.7}
-          iridescenceThicknessRange={[180, 820]}
-          envMapIntensity={1.6}
-          distort={0.32}
-          speed={1.1}
-        />
-      </mesh>
-
-      {/* thin orbits around Musk */}
-      <group ref={rings} position={[0, 0, -0.6]}>
-        {[2.1, 2.7].map((r, i) => (
-          <mesh key={r} rotation={[1.1 + i * 0.35, i * 0.6, i * 0.9]}>
-            <torusGeometry args={[r, 0.008, 8, 220]} />
-            <meshBasicMaterial color="#cfd8ff" transparent opacity={0.2 - i * 0.05} />
-          </mesh>
-        ))}
-        {/* three small satellites that ride the rings */}
-        <Satellite r={2.1} phase={0} />
-      </group>
-
-      <points ref={dust}>
-        <bufferGeometry>
-          <bufferAttribute attach="attributes-position" args={[positions, 3]} />
-        </bufferGeometry>
-        <pointsMaterial color="#aebcff" size={0.028} sizeAttenuation transparent opacity={0.5} depthWrite={false} />
-      </points>
-
-      <Environment resolution={256} frames={1}>
-        <Lightformer form="rect" intensity={1.6} position={[0, 6, 0]} scale={[16, 16, 1]} rotation-x={Math.PI / 2} color="#dfe6ff" />
-        <Lightformer form="rect" intensity={2.4} position={[-6, 1, 3]} scale={[7, 7, 1]} color="#ffffff" />
-        <Lightformer form="rect" intensity={2.2} position={[6, -1, 3]} scale={[7, 7, 1]} color="#6f8bff" />
-        <Lightformer form="circle" intensity={1.8} position={[0, -5, 2]} scale={8} color="#ff9ad5" />
-        <Lightformer form="circle" intensity={1.4} position={[0, 2, -6]} scale={8} color="#7ff0d0" />
-      </Environment>
-    </group>
+  const uniforms = useMemo(
+    () => ({
+      uTime: { value: 0 },
+      uEnergy: { value: 1 },
+      uPointer: { value: new THREE.Vector2(0, 0) },
+      uSize: { value: 62 },
+      uLow: { value: new THREE.Color() },
+      uHigh: { value: new THREE.Color() },
+      uAlpha: { value: 0.9 },
+    }),
+    [],
   );
-}
+  const cur = useRef({ energy: 1, speed: 0.55, t: 0 });
+  const tmp = useMemo(() => new THREE.Color(), []);
 
-function Satellite({ r, phase }: { r: number; phase: number }) {
-  const ref = useRef<THREE.Mesh>(null);
-  useFrame((s) => {
-    const a = s.clock.elapsedTime * 0.5 + phase;
-    ref.current?.position.set(Math.cos(a) * r, Math.sin(a) * r, 0);
+  useFrame((_, dt) => {
+    const k = TARGET[vibe];
+    const c = cur.current;
+    c.energy = THREE.MathUtils.damp(c.energy, k.energy, 2.2, dt);
+    c.speed = THREE.MathUtils.damp(c.speed, k.speed, 2.2, dt);
+    c.t += dt * c.speed;
+    const [px, py] = pointer.current ?? [0, 0];
+    const u = mat.current?.uniforms;
+    if (!u) return;
+    u.uTime.value = c.t;
+    u.uEnergy.value = c.energy;
+    u.uPointer.value.set(THREE.MathUtils.damp(u.uPointer.value.x, px * 9, 6, dt), THREE.MathUtils.damp(u.uPointer.value.y, 1 + py * 4, 6, dt));
+    const pal = PALETTE[dark ? "dark" : "light"];
+    u.uLow.value.set(pal.low);
+    u.uHigh.value.set(pal.high);
+    // error turns the field coral, success turns it mint
+    if (k.hue === 1) u.uHigh.value.lerp(tmp.set(pal.error), 0.9);
+    if (k.hue === 2) u.uHigh.value.lerp(tmp.set(pal.ok), 0.9);
+    u.uAlpha.value = pal.alpha;
+    u.uSize.value = pal.size;
+    if (group.current) group.current.rotation.z = THREE.MathUtils.damp(group.current.rotation.z, -px * 0.05, 2, dt);
   });
-  // the satellite lives in the ring's local frame through its own tilted group
+
   return (
-    <group rotation={[1.1 + (r - 2.0) * 0.5, (r - 2.0) * 0.8, (r - 2.0) * 1.2]}>
-      <mesh ref={ref}>
-        <sphereGeometry args={[0.045, 16, 16]} />
-        <meshBasicMaterial color="#ffffff" />
-      </mesh>
+    <group ref={group} position={[0, -0.6, 0]}>
+      <points geometry={geo}>
+        <shaderMaterial ref={mat} vertexShader={VERT} fragmentShader={FRAG} uniforms={uniforms} transparent depthWrite={false} blending={dark ? THREE.AdditiveBlending : THREE.NormalBlending} />
+      </points>
     </group>
   );
 }
@@ -151,8 +134,8 @@ function canWebGL() {
   }
 }
 
-/** Real-time 3D backdrop for the login stage. Skips itself when the device can't or shouldn't run it. */
-export default function Stage3D({ vibe }: { vibe: Vibe }) {
+/** Real-time 3D backdrop for the login: a field of light that swells, ripples from the cursor and reacts to the form. */
+export default function Stage3D({ vibe, dark }: { vibe: Vibe; dark: boolean }) {
   const [ok] = useState(() => !window.matchMedia("(prefers-reduced-motion: reduce)").matches && canWebGL());
   const pointer = useRef<[number, number]>([0, 0]);
   if (!ok) return null;
@@ -165,8 +148,8 @@ export default function Stage3D({ vibe }: { vibe: Vibe }) {
         pointer.current = [((e.clientX - r.left) / r.width) * 2 - 1, ((e.clientY - r.top) / r.height) * 2 - 1];
       }}
     >
-      <Canvas dpr={[1, 1.5]} camera={{ position: [0, 0, 7], fov: 38 }} gl={{ alpha: true, antialias: true }}>
-        <Scene vibe={vibe} pointer={pointer} />
+      <Canvas dpr={[1, 1.75]} camera={{ position: [0, 3.4, 10], fov: 42, near: 0.1, far: 60 }} onCreated={({ camera }) => camera.lookAt(0, -1.1, 0)} gl={{ alpha: true, antialias: true }}>
+        <Field vibe={vibe} dark={dark} pointer={pointer} />
       </Canvas>
     </div>
   );
