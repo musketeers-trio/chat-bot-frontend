@@ -28,7 +28,7 @@ function Scene({ vibe, pointer }: { vibe: Vibe; pointer: React.RefObject<[number
   const dust = useRef<THREE.Points>(null);
 
   const positions = useMemo(() => {
-    const n = 260;
+    const n = 110;
     const a = new Float32Array(n * 3);
     // deterministic scatter (pure render): a golden-angle shell with varying radius
     for (let i = 0; i < n; i++) {
@@ -79,7 +79,7 @@ function Scene({ vibe, pointer }: { vibe: Vibe; pointer: React.RefObject<[number
   return (
     <group ref={world}>
       {/* liquid chrome: one big blob low right, a small one high left */}
-      <mesh ref={blobA} position={[2.2, -1.0, -2.6]} scale={1.15}>
+      <mesh ref={blobA} position={[2.6, -1.5, -3.2]} scale={0.95}>
         <icosahedronGeometry args={[1, 64]} />
         <MeshDistortMaterial
           ref={matA as never}
@@ -94,41 +94,24 @@ function Scene({ vibe, pointer }: { vibe: Vibe; pointer: React.RefObject<[number
           speed={1.1}
         />
       </mesh>
-      <mesh ref={blobB} position={[-2.5, 1.5, -2.8]} scale={0.55}>
-        <icosahedronGeometry args={[1, 48]} />
-        <MeshDistortMaterial
-          ref={matB as never}
-          color="#cdd6ff"
-          metalness={0.85}
-          roughness={0.25}
-          iridescence={1}
-          iridescenceIOR={1.5}
-          iridescenceThicknessRange={[120, 640]}
-          envMapIntensity={1.5}
-          distort={0.32}
-          speed={1.1}
-        />
-      </mesh>
 
       {/* thin orbits around Musk */}
       <group ref={rings} position={[0, 0, -0.6]}>
-        {[2.0, 2.45, 3.0].map((r, i) => (
+        {[2.1, 2.7].map((r, i) => (
           <mesh key={r} rotation={[1.1 + i * 0.35, i * 0.6, i * 0.9]}>
             <torusGeometry args={[r, 0.008, 8, 220]} />
-            <meshBasicMaterial color="#cfd8ff" transparent opacity={0.3 - i * 0.07} />
+            <meshBasicMaterial color="#cfd8ff" transparent opacity={0.2 - i * 0.05} />
           </mesh>
         ))}
         {/* three small satellites that ride the rings */}
-        <Satellite r={2.0} phase={0} />
-        <Satellite r={2.45} phase={2.1} />
-        <Satellite r={3.0} phase={4.2} />
+        <Satellite r={2.1} phase={0} />
       </group>
 
       <points ref={dust}>
         <bufferGeometry>
           <bufferAttribute attach="attributes-position" args={[positions, 3]} />
         </bufferGeometry>
-        <pointsMaterial color="#aebcff" size={0.028} sizeAttenuation transparent opacity={0.7} depthWrite={false} />
+        <pointsMaterial color="#aebcff" size={0.028} sizeAttenuation transparent opacity={0.5} depthWrite={false} />
       </points>
 
       <Environment resolution={256} frames={1}>
