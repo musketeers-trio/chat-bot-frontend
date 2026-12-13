@@ -3,7 +3,7 @@
 import "@/app/login.css";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { ApiError } from "@/lib/api";
 import { signIn } from "next-auth/react";
 import { landingFor, login, register, useSession } from "@/lib/auth";
@@ -153,6 +153,25 @@ export function Login({ mode = "login", google = false, notice = "" }: { mode?: 
     setGaze(null);
   };
 
+  // At rest, Musk's eyes follow the cursor around the stage (desktop only)
+  const coreRef = useRef<HTMLDivElement>(null);
+  const raf = useRef(0);
+  const onStageMove = useCallback(
+    (e: React.PointerEvent) => {
+      if (phase !== "idle" || e.pointerType !== "mouse" || !isDesktop()) return;
+      const { clientX, clientY } = e;
+      cancelAnimationFrame(raf.current);
+      raf.current = requestAnimationFrame(() => {
+        const r = coreRef.current?.getBoundingClientRect();
+        if (!r) return;
+        const x = (clientX - (r.left + r.width / 2)) / (window.innerWidth * 0.35);
+        const y = (clientY - (r.top + r.height / 2)) / (window.innerHeight * 0.35);
+        setGaze([Math.max(-1, Math.min(1, x)), Math.max(-1, Math.min(1, y))]);
+      });
+    },
+    [phase],
+  );
+
   const lightMood = phase === "loading" ? "thinking" : phase === "ok" ? "speaking" : phase === "email" ? "listening" : "idle";
 
   return (
@@ -161,36 +180,42 @@ export function Login({ mode = "login", google = false, notice = "" }: { mode?: 
         <ThemeToggle />
       </div>
 
-      {/* Stage */}
-      <section className="login__stage" aria-hidden={false}>
-        <div className="slide-in-left flex items-center gap-2.5">
-          <BotAvatar size={32} />
-          <span className="text-lg font-semibold tracking-tight">Musk</span>
+      {/* Stage: a flat field of color; Musk is the only thing that glows */}
+      <section className="login__stage" aria-hidden={false} onPointerMove={onStageMove} onPointerLeave={() => phase === "idle" && setGaze(null)}>
+        <div className="login__brand">
+          <BotAvatar size={30} />
+          <span>Musk</span>
         </div>
+        <h2 className="login__headline">
+          Tu negocio,
+          <br />
+          <span>con voz propia.</span>
+        </h2>
 
         <div className="net" data-phase={phase}>
-          <div className="net__core">
+          <div className="net__core" ref={coreRef}>
             <Character state={botState} mood={mood} size={420} interactive={false} gaze={gaze} intro label="Musk" />
           </div>
 
-          <p key={say} className="say glass" aria-live="polite">
+          <p key={say} className="say" aria-live="polite">
             {say}
           </p>
         </div>
+        <LightBars mood={lightMood} />
       </section>
 
       {/* Card */}
       <section className="login__side">
-        <div className="login-card glass rise" data-shake={shake} style={{ animationDelay: "0.1s" }}>
-          <h1 className="mt-2 text-[28px] leading-tight font-semibold tracking-tight">{signup ? "Solicita acceso" : "Inicia sesión"}</h1>
-          <p className="mt-1.5 text-[15px] text-muted">
+        <div className="login-card" data-shake={shake}>
+          <h1 className="login-title">{signup ? "Solicita acceso" : "Inicia sesión"}</h1>
+          <p className="login-lede">
             {signup ? "Cuéntanos de tu empresa. El equipo de Musk la revisa y te abre la consola." : "Entra para conectar tus apps y configurar a Musk."}
           </p>
 
-          <form onSubmit={onSubmit} noValidate className="mt-7 space-y-4">
+          <form onSubmit={onSubmit} noValidate className="login-form">
             {signup && (
               <div>
-                <label htmlFor={ids.name} className="mb-1.5 block text-sm font-medium">
+                <label htmlFor={ids.name} className="login-label">
                   Nombre de la empresa
                 </label>
                 <input
@@ -208,7 +233,7 @@ export function Login({ mode = "login", google = false, notice = "" }: { mode?: 
                   onBlur={blurField}
                   aria-invalid={fieldErr.name ? true : undefined}
                   aria-describedby={fieldErr.name ? `${ids.name}-err` : undefined}
-                  className="input !py-3 !text-[15px]"
+                  className="login-field"
                 />
                 {fieldErr.name && (
                   <p id={`${ids.name}-err`} className="field-error">
@@ -218,7 +243,7 @@ export function Login({ mode = "login", google = false, notice = "" }: { mode?: 
               </div>
             )}
             <div>
-              <label htmlFor={ids.email} className="mb-1.5 block text-sm font-medium">
+              <label htmlFor={ids.email} className="login-label">
                 Correo de trabajo
               </label>
               <input
@@ -240,7 +265,7 @@ export function Login({ mode = "login", google = false, notice = "" }: { mode?: 
                 onBlur={blurField}
                 aria-invalid={fieldErr.email ? true : undefined}
                 aria-describedby={fieldErr.email ? `${ids.email}-err` : undefined}
-                className="input !py-3 !text-[15px]"
+                className="login-field"
               />
               {fieldErr.email && (
                 <p id={`${ids.email}-err`} className="field-error">
@@ -250,10 +275,10 @@ export function Login({ mode = "login", google = false, notice = "" }: { mode?: 
             </div>
 
             <div>
-              <label htmlFor={ids.password} className="mb-1.5 block text-sm font-medium">
+              <label htmlFor={ids.password} className="login-label">
                 Contraseña
               </label>
-              <div className="relative">
+              <div className="login-pw">
                 <input
                   ref={passRef}
                   id={ids.password}
@@ -270,7 +295,7 @@ export function Login({ mode = "login", google = false, notice = "" }: { mode?: 
                   onBlur={blurField}
                   aria-invalid={fieldErr.password ? true : undefined}
                   aria-describedby={[fieldErr.password ? `${ids.password}-err` : "", formErr ? ids.error : ""].filter(Boolean).join(" ") || undefined}
-                  className="input !py-3 !pr-12 !text-[15px]"
+                  className="login-field login-field--pw"
                 />
                 <button
                   type="button"
@@ -283,7 +308,7 @@ export function Login({ mode = "login", google = false, notice = "" }: { mode?: 
                   aria-label={show ? "Ocultar contraseña" : "Mostrar contraseña"}
                   aria-controls={ids.password}
                   disabled={busy}
-                  className="absolute top-1/2 right-2 -translate-y-1/2 rounded-lg p-2 text-muted transition hover:text-fg"
+                  className="login-eye"
                 >
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                     <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
@@ -305,7 +330,7 @@ export function Login({ mode = "login", google = false, notice = "" }: { mode?: 
               </p>
             )}
 
-            <button type="submit" disabled={busy} className="login-submit glass-pill" aria-live="polite">
+            <button type="submit" disabled={busy} className="login-submit" aria-live="polite">
               {phase === "loading" ? (
                 <span className="flex items-center gap-1.5" role="status">
                   <span className="typing-dot" />
@@ -343,16 +368,15 @@ export function Login({ mode = "login", google = false, notice = "" }: { mode?: 
             </>
           )}
 
-          <p className="mt-6 text-center text-[14.5px] text-muted">
+          <p className="login-switch">
             {signup ? "¿Ya tienes cuenta? " : "¿Tu empresa aún no está? "}
-            <Link href={signup ? "/login" : "/registro"} className="font-medium text-fg underline decoration-[var(--accent)] underline-offset-4 hover:text-[var(--accent)]">
+            <Link href={signup ? "/login" : "/registro"} className="login-switch__link">
               {signup ? "Inicia sesión" : "Solicita acceso"}
             </Link>
           </p>
         </div>
       </section>
 
-      <LightBars mood={lightMood} />
     </main>
   );
 }
