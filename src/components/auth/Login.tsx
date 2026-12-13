@@ -3,6 +3,7 @@
 import "@/app/login.css";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { ApiError } from "@/lib/api";
 import { signIn } from "next-auth/react";
@@ -11,6 +12,8 @@ import { useApplyLook } from "@/lib/settings";
 import { LightBars } from "../LightBars";
 import { ThemeToggle } from "../ThemeToggle";
 import { BotAvatar, Character } from "../character/Character";
+
+const Stage3D = dynamic(() => import("./Stage3D"), { ssr: false });
 
 type Phase = "idle" | "email" | "password" | "loading" | "ok" | "error";
 
@@ -182,6 +185,7 @@ export function Login({ mode = "login", google = false, notice = "" }: { mode?: 
 
       {/* Stage: a flat field of color; Musk is the only thing that glows */}
       <section className="login__stage" aria-hidden={false} onPointerMove={onStageMove} onPointerLeave={() => phase === "idle" && setGaze(null)}>
+        <Stage3D vibe={phase === "loading" ? "thinking" : phase === "ok" ? "ok" : phase === "error" ? "error" : phase === "email" || phase === "password" ? "typing" : "idle"} />
         <div className="login__brand">
           <BotAvatar size={30} />
           <span>Musk</span>
