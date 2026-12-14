@@ -1,7 +1,6 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { updateSettings } from "@/lib/settings";
 import { IconMoon, IconSun } from "./icons";
 
 type Theme = "dark" | "light";
@@ -13,10 +12,12 @@ const subscribe = (cb: () => void) => {
 };
 const getTheme = (): Theme => (document.documentElement.dataset.theme === "dark" ? "dark" : "light");
 
-/** Switches the app theme. It is saved with the person's settings (in the backend database). */
+/** Switches the app theme and remembers it. */
 export function setTheme(next: Theme) {
   document.documentElement.dataset.theme = next;
-  updateSettings({ theme: next });
+  try {
+    localStorage.setItem("cb.theme", next);
+  } catch {}
   window.dispatchEvent(new Event(EVENT));
 }
 
@@ -42,3 +43,6 @@ export function ThemeToggle() {
     </button>
   );
 }
+
+/** Runs before paint so the saved theme never flashes. Light by default. */
+export const themeScript = `try{var t=localStorage.getItem("cb.theme");document.documentElement.dataset.theme=t==="dark"?"dark":"light"}catch(e){document.documentElement.dataset.theme="light"}`;
