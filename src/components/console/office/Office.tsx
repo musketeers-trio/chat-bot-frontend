@@ -1,0 +1,390 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ENVS, ENV_GROUPS, MAX_FLOORS, ZONES, areaInfo, freeSeats, seatLabel, totalDesks, useOffice, type Env, type HireDraft } from "@/lib/assistants";
+import { useMyLook, saveMyLook } from "@/lib/office-me";
+import { answerNotice, raiseNotice, sampleNotice, useInbox } from "@/lib/office-inbox";
+import { pendingByAssistant, setOrderStatus, useTrace } from "@/lib/office-trace";
+import { useSettings } from "@/lib/settings";
+import { useTheme } from "../../ThemeToggle";
+import { Tabs } from "../ui";
+import { AssistantList } from "./AssistantList";
+import { AssistantPanel } from "./AssistantPanel";
+import { Avatar } from "./Avatar";
+import { FloorNav } from "./FloorNav";
+import { Hire } from "./Hire";
+import { Activity, Dock, InboxPanel, NoticeDialog } from "./Inbox";
+import { Modal } from "./Modal";
+import { areaSpot, buildLayout, hireSpot, placements, zoneSpot, type View } from "./layout";
+import { MyLook } from "./MyLook";
+import { OrganizeDialog } from "./OrganizeDialog";
+import type { SceneCmd } from "./OfficeScene";
+import { TraceView } from "./TraceView";
+import { canWebGL, useReducedMotion } from "./webgl";
+import "./office.css";
+
+// three.js stays out of the first load: it is only fetched when someone opens this section.
+const AvatarFactory = dynamic(() => import("./AvatarFactory"), { ssr: false });
+const OfficeScene = dynamic(() => import("./OfficeScene"), { ssr: false, loading: () => <div className="office__loading" role="status">Preparando la oficina…</div> });
+
+type Tab = "oficina" | "lista" | "historial";
+
+export function Office({ companyId, companyName, actor }: { companyId: string; companyName: string; actor: string }) {
+  const { list, config, capacity, full, hire, update, moveTo, remove, order, setEnv, addFloor, renameFloor, setZones, addArea, updateArea, removeArea, removeFloor } = useOffice(companyId, actor);
+  const events = useTrace(companyId);
+  const notices = useInbox(companyId);
+  const pending = useMemo(() => pendingByAssistant(events), [events]);
+  // Whoever has an open order is at work; everyone else has nothing to do and goes to the common areas by themselves.
+  const busyIds = useMemo(() => new Set(list.filter((a) => a.active && pending.has(a.id)).map((a) => a.id)), [list, pending]);
+  const open = useMemo(() => notices.filter((n) => n.status === "abierto" && list.some((a) => a.id === n.assistantId)), [notices, list]);
+  const waitingIds = useMemo(() => new Set(open.map((n) => n.assistantId)), [open]);
+  const [settings] = useSettings();
+  const dark = useTheme() === "dark";
+  const reduced = useReducedMotion();
+  const [gl] = useState(() => canWebGL());
+  const [tab, setTab] = useState<Tab>(() => (gl && !window.matchMedia("(max-width: 767px)").matches ? "oficina" : "lista"));
+  const [mode, setMode] = useState<View["mode"]>("solo");
+  const [focus, setFocus] = useState(0);
+  const [cmd, setCmd] = useState<SceneCmd>({ n: 0, kind: "fit" });
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [freshId, setFreshId] = useState<string | null>(null);
+  const [hiring, setHiring] = useState(false);
+  const [organizing, setOrganizing] = useState(false);
+  const [editingMe, setEditingMe] = useState(false);
+  const myLook = useMyLook(companyId, settings.accent);
+  const [inboxOpen, setInboxOpen] = useState(false);
+  const [noticeId, setNoticeId] = useState<string | null>(null);
+  const [near, setNear] = useState<string | null>(null);
+  const [filterId, setFilterId] = useState("");
+  const [layer, setLayer] = useState<HTMLElement | null>(null);
+  const timer = useRef<number | undefined>(undefined);
+
+  const floors = config.floors.length;
+  const view: View = useMemo(() => ({ mode, focus: Math.min(focus, floors - 1) }), [mode, focus, floors]);
+  const lay = useMemo(() => buildLayout(config, view), [config, view]);
+  const places = useMemo(() => placements(list, config, lay), [list, config, lay]);
+  const floorOf = useCallback((areaId: string) => areaInfo(config, areaId)?.floor ?? 0, [config]);
+  const visible = list.filter((a) => lay.shown.includes(floorOf(a.areaId)));
+  const counts = useMemo(() => config.floors.map((_, f) => list.filter((a) => floorOf(a.areaId) === f).length), [config, list, floorOf]);
+  const waitingByFloor = useMemo(() => config.floors.map((_, f) => open.filter((n) => floorOf(list.find((a) => a.id === n.assistantId)?.areaId ?? "") === f).length), [config, open, list, floorOf]);
+
+  // "+ Contratar" hangs over the desk the next hire gets, but only when that desk is in view.
+  const free = useMemo(() => freeSeats(config, list)[0] ?? null, [config, list]);
+  const hireAt = free ? hireSpot(config, lay, free) : null;
+  const anchors = useMemo(() => {
+    const out: { id: string; pos: [number, number, number] }[] = [];
+    if (hireAt) out.push({ id: "hire", pos: hireAt });
+    for (const f of lay.shown) {
+      if (mode === "solo") {
+        out.push({ id: `zone:cafe:${f}`, pos: zoneSpot("cafe", f, lay) });
+        out.push({ id: `zone:agua:${f}`, pos: zoneSpot("agua", f, lay) });
+        for (const z of lay.plans[f].zones) out.push({ id: `zone:${z.id}:${f}`, pos: zoneSpot(z.id, f, lay) });
+        if (lay.plans[f].areas.length > 1) for (const ap of lay.plans[f].areas) out.push({ id: `area:${ap.id}`, pos: areaSpot(f, ap, lay) });
+      } else {
+        const o = lay.origin(f);
+        out.push({ id: `floor:${f}`, pos: [o.x, 0.2, o.z + lay.plans[f].d / 2 - 0.4] });
+      }
+    }
+    return out;
+  }, [hireAt, lay, mode]);
+
+  const initial = (companyName.trim().charAt(0) || "•").toUpperCase();
+  const selected = list.find((a) => a.id === selectedId) ?? null;
+  const noticeOpen = open.find((n) => n.id === noticeId) ?? null;
+  const showScene = gl && tab === "oficina";
+  const stateOf = (a: { id: string; active: boolean }) => (!a.active ? "en pausa" : busyIds.has(a.id) ? "trabajando" : "descansando");
+  const send = (kind: SceneCmd["kind"], id?: string) => setCmd((c) => ({ n: c.n + 1, kind, id }));
+
+  const select = (id: string | null) => {
+    setSelectedId(id);
+    const a = list.find((x) => x.id === id);
+    if (a && mode === "solo") setFocus(floorOf(a.areaId));
+  };
+
+  /** Takes you (and the camera) to an assistant: its floor, then the walk. */
+  const goTo = (id: string) => {
+    const a = list.find((x) => x.id === id);
+    if (!a) return;
+    setTab("oficina");
+    setMode("solo");
+    setFocus(floorOf(a.areaId));
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => send("walk", id), 450);
+  };
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  const pick = (id: string) => select(id);
+
+  // Enter talks to whoever you are next to: first their notice, if they have one; if not, their card.
+  const keysOn = showScene && !hiring && !organizing && !editingMe && !noticeId && !selected && !inboxOpen && gl;
+  useEffect(() => {
+    if (!keysOn) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Enter" || e.repeat || e.metaKey || e.ctrlKey || e.altKey || !near) return;
+      const t = e.target as HTMLElement | null;
+      if (t?.closest?.("input, textarea, select, button, a, [role='dialog'], [role='alertdialog'], [contenteditable='true']")) return;
+      e.preventDefault();
+      const n = open.find((x) => x.assistantId === near);
+      if (n) setNoticeId(n.id);
+      else select(near);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  const onHire = (d: HireDraft) => {
+    const a = hire(d);
+    setHiring(false);
+    if (!a) return;
+    setMode("solo");
+    setFocus(floorOf(a.areaId));
+    setSelectedId(a.id);
+    setFreshId(a.id);
+    setTimeout(() => setFreshId(null), 1500);
+  };
+
+  const simulate = (ids: string[]) => {
+    ids.forEach((id, i) => {
+      const a = list.find((x) => x.id === id);
+      if (a) raiseNotice(companyId, a, sampleNotice(a, i + open.length));
+    });
+  };
+  const simulateSome = () => {
+    const ready = list.filter((a) => a.active && !waitingIds.has(a.id));
+    simulate(ready.slice(0, Math.min(3, Math.max(1, Math.ceil(ready.length / 3)))).map((a) => a.id));
+  };
+  const answer = (text: string) => {
+    if (noticeOpen) answerNotice(companyId, noticeOpen.id, text, actor);
+    setNoticeId(null);
+  };
+
+  const tool = "grid size-9 place-items-center rounded-full border border-line bg-[var(--glass-solid)] text-base transition hover:bg-[var(--glass-strong)]";
+  const nearA = near ? list.find((a) => a.id === near) : null;
+  const nearHas = near ? waitingIds.has(near) : false;
+  
+
+  return (
+    <div className="grid gap-4">
+      {gl && <AvatarFactory />}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <Tabs<Tab>
+            label="Cómo ver tu oficina"
+            value={tab}
+            onChange={setTab}
+            tabs={[
+              ...(gl ? [{ id: "oficina" as const, label: "Oficina" }] : []),
+              { id: "lista", label: "Lista", badge: list.length || undefined },
+              { id: "historial", label: "Historial" },
+            ]}
+          />
+          <p className="text-sm text-muted" aria-live="polite">
+            {list.length} de {capacity} puestos ocupados
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" className="cbtn" onClick={() => setInboxOpen((o) => !o)} aria-pressed={inboxOpen}>
+            Te toca{open.length > 0 && <b className="ml-1.5 rounded-full bg-[#ef4444] px-1.5 text-[12px] text-white">{open.length}</b>}
+          </button>
+          <button type="button" className="cbtn cbtn--primary glass-pill" disabled={full} onClick={() => setHiring(true)} data-tip={full ? "Todos los puestos están ocupados: agrega puestos o un piso en «Organizar»" : undefined} data-tip-pos="bottom" data-tip-align="end">
+            Contratar
+          </button>
+        </div>
+      </div>
+
+      {tab !== "historial" && (
+        <div className="grid gap-2.5" role="group" aria-label="Cómo es tu oficina">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm text-muted" id="env-label">
+                Escenario
+              </span>
+              <select id="env-select" aria-labelledby="env-label" className="input !h-9 !w-auto !py-1.5 !pr-8" value={config.env} onChange={(e) => setEnv(e.target.value as Env)}>
+                {ENV_GROUPS.map((g) => (
+                  <optgroup key={g.label} label={g.label}>
+                    {g.ids.map((e) => (
+                      <option key={e} value={e}>
+                        {ENVS[e].label}
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
+              </select>
+              <span className="hidden text-[13px] text-subtle sm:inline">{ENVS[config.env].hint}</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <button type="button" className="cbtn" onClick={() => setOrganizing(true)}>
+                Organizar pisos y áreas
+              </button>
+              <span className="text-[13px] text-subtle">
+                {floors} {floors === 1 ? "piso" : "pisos"} · {totalDesks(config)} puestos
+                {floors >= MAX_FLOORS ? " (máximo)" : ""}
+              </span>
+            </div>
+          </div>
+
+          {showScene && (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <FloorNav cfg={config} counts={counts} waiting={waitingByFloor} view={view} onPick={(v) => (setMode(v.mode), setFocus(v.focus))} />
+              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Mover la cámara">
+                <button type="button" className={tool} onClick={() => send("out")} aria-label="Alejar" data-tip="Alejar" data-tip-pos="bottom">
+                  −
+                </button>
+                <button type="button" className={tool} onClick={() => send("in")} aria-label="Acercar" data-tip="Acercar" data-tip-pos="bottom">
+                  +
+                </button>
+                <button type="button" className={tool} onClick={() => send("turnL")} aria-label="Girar a la izquierda" data-tip="Girar a la izquierda" data-tip-pos="bottom">
+                  ↺
+                </button>
+                <button type="button" className={tool} onClick={() => send("turnR")} aria-label="Girar a la derecha" data-tip="Girar a la derecha" data-tip-pos="bottom">
+                  ↻
+                </button>
+                <button type="button" className="cbtn" onClick={() => send("fit")} data-tip="Todo el piso en pantalla" data-tip-pos="bottom">
+                  Vista completa
+                </button>
+                <button type="button" className="cbtn" onClick={() => send("me")} data-tip="La cámara te sigue mientras caminas" data-tip-pos="bottom">
+                  Seguirme
+                </button>
+                <button type="button" className="cbtn" onClick={() => setEditingMe(true)} data-tip="Cambia cómo te ves tú en la oficina" data-tip-pos="bottom">
+                  Mi personaje
+                </button>
+              </div>
+              <button type="button" className="cbtn" onClick={simulateSome} disabled={list.length === 0} data-tip="Simula que algunos asistentes quieren decirte algo. Los avisos reales llegan cuando el servidor lo permita." data-tip-pos="bottom">
+                Simular avisos
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {tab === "historial" ? (
+        <TraceView events={events} onClose={(id) => setOrderStatus(companyId, id, "hecha", actor)} assistants={list.map((a) => ({ id: a.id, name: a.name }))} filterId={filterId} onFilter={setFilterId} />
+      ) : (
+        <div className="grid gap-4">
+          <div className="min-w-0">
+            {showScene ? (
+              <div className="office glass" data-env={config.env} onPointerDown={(e) => (e.target as HTMLElement).tagName === "CANVAS" && (document.activeElement as HTMLElement | null)?.blur?.()} role="group" aria-label="Tu oficina en 3D. Para usarla con teclado, cambia a la vista Lista.">
+                <OfficeScene list={list} busyIds={busyIds} waitingIds={waitingIds} layout={lay} env={config.env} cfg={config} places={places} selectedId={selectedId} freshId={freshId} onSelect={select} layer={layer} anchors={anchors} cmd={cmd} keysOn={keysOn} onNear={setNear} me={myLook} initial={initial} accent={settings.accent} dark={dark} reduced={reduced} />
+                <div className="office__labels" ref={setLayer}>
+                  {visible.map((a) => (
+                    <span key={a.id} data-anchor={a.id} className="otag olabel" data-on={a.active} data-sel={a.id === selectedId} aria-hidden>
+                      <i />
+                      {a.name}
+                      {a.active && busyIds.has(a.id) ? <Activity a={a} reduced={reduced} /> : <em>{stateOf(a)}</em>}
+                    </span>
+                  ))}
+                  {visible
+                    .filter((a) => waitingIds.has(a.id))
+                    .map((a) => (
+                      <button key={`w${a.id}`} type="button" data-anchor={`${a.id}:alert`} className="oalert olabel" aria-label={`${a.name} tiene algo que decirte`} onClick={() => setNoticeId(open.find((n) => n.assistantId === a.id)?.id ?? null)}>
+                        !
+                      </button>
+                    ))}
+                  <span data-anchor="me" className="ome olabel" aria-hidden>
+                    Tú
+                  </span>
+                  {mode === "solo" && lay.shown.flatMap((f) => [
+                    <span key={`c${f}`} data-anchor={`zone:cafe:${f}`} className="olabel ozone" aria-hidden>
+                      {ENVS[config.env].cafe}
+                    </span>,
+                    <span key={`a${f}`} data-anchor={`zone:agua:${f}`} className="olabel ozone" aria-hidden>
+                      {ENVS[config.env].agua}
+                    </span>,
+                    ...lay.plans[f].zones.map((z) => (
+                      <span key={`z${z.id}${f}`} data-anchor={`zone:${z.id}:${f}`} className="olabel ozone" aria-hidden>
+                        {ZONES[z.id].label}
+                      </span>
+                    )),
+                    ...(lay.plans[f].areas.length > 1 ? lay.plans[f].areas.map((ap) => (
+                      <span key={ap.id} data-anchor={`area:${ap.id}`} className="olabel oarea" aria-hidden>
+                        {config.floors[f].areas.find((x) => x.id === ap.id)?.name}
+                      </span>
+                    )) : []),
+                  ])}
+                  {mode === "all" && lay.shown.map((f) => (
+                    <span key={`f${f}`} data-anchor={`floor:${f}`} className="olabel oarea" aria-hidden>
+                      {config.floors[f].name}
+                    </span>
+                  ))}
+                  {hireAt && !full && list.length > 0 && (
+                    <button type="button" data-anchor="hire" className="ohire olabel" onClick={() => setHiring(true)}>
+                      + Contratar
+                    </button>
+                  )}
+                </div>
+                <p className="ohint glass" aria-live="polite">
+                  {nearA ? (
+                    <>
+                      <kbd>Enter</kbd> {nearHas ? `para ver qué quiere decirte ${nearA.name}` : `para abrir la ficha de ${nearA.name}`}
+                    </>
+                  ) : (
+                    <>
+                      <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> caminar · doble clic para ir · arrastra para mover · rueda para acercar
+                    </>
+                  )}
+                </p>
+                <Dock list={list} waitingIds={waitingIds} busyIds={busyIds} selectedId={selectedId} initial={initial} onPick={pick} />
+                {list.length === 0 && (
+                  <div className="office__empty glass rise">
+                    <p className="text-[17px] font-semibold tracking-tight">Tu oficina está vacía</p>
+                    <p className="mt-1 text-sm text-muted">Contrata a tu primer asistente: dices qué hará y se sienta en su puesto.</p>
+                    <button type="button" className="cbtn cbtn--primary glass-pill mt-4" onClick={() => setHiring(true)}>
+                      Contratar a mi primer asistente
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : list.length === 0 ? (
+              <section className="glass panel text-center" aria-label="Oficina vacía">
+                <p className="text-[17px] font-semibold tracking-tight">Tu oficina está vacía</p>
+                <p className="mx-auto mt-1 max-w-md text-sm text-muted">Contrata a tu primer asistente: dices qué hará y se sienta en su puesto.</p>
+                <button type="button" className="cbtn cbtn--primary glass-pill mt-4" onClick={() => setHiring(true)}>
+                  Contratar a mi primer asistente
+                </button>
+                {!gl && <p className="mt-4 text-[13px] text-subtle">Este navegador no puede dibujar la oficina en 3D. Verás a tus asistentes en lista.</p>}
+              </section>
+            ) : (
+              <AssistantList list={list} cfg={config} waitingIds={waitingIds} selectedId={selectedId} onSelect={select} initial={initial} />
+            )}
+          </div>
+
+        </div>
+      )}
+
+      {inboxOpen && (
+        <Modal title="Te toca" subtitle={open.length === 0 ? "Nadie espera nada de ti." : `${open.length} ${open.length === 1 ? "aviso" : "avisos"} de tus asistentes`} onClose={() => setInboxOpen(false)} labelId="inbox-title">
+          <InboxPanel notices={notices} list={list} cfg={config} onOpen={setNoticeId} onGo={(id) => (setInboxOpen(false), select(id), goTo(id))} />
+        </Modal>
+      )}
+      {selected && !inboxOpen && (
+        <Modal title={selected.name} subtitle={[selected.role, seatLabel(config, selected)].filter(Boolean).join(" · ")} icon={<Avatar look={selected.look} initial={initial} size={56} label={selected.name} />} onClose={() => setSelectedId(null)} labelId="card-title">
+          <AssistantPanel
+            key={selected.id}
+            a={selected}
+            cfg={config}
+            list={list}
+            notice={open.find((n) => n.assistantId === selected.id) ?? null}
+            onOpenNotice={() => setNoticeId(open.find((n) => n.assistantId === selected.id)?.id ?? null)}
+            onSimulate={() => simulate([selected.id])}
+            onMove={(s) => moveTo(selected.id, s)}
+            onFind={() => (setSelectedId(null), goTo(selected.id))}
+            env={config.env}
+            initial={initial}
+            events={events}
+            pending={pending.get(selected.id) ?? 0}
+            onCloseOrder={(id) => setOrderStatus(companyId, id, "hecha", actor)}
+            onChange={(p) => update(selected.id, p)}
+            onOrder={(t) => order(selected.id, t)}
+            onRemove={() => (remove(selected.id), setSelectedId(null))}
+            onHistory={() => (setFilterId(selected.id), setSelectedId(null), setTab("historial"))}
+          />
+        </Modal>
+      )}
+      {hiring && <Hire list={list} cfg={config} preferred={free} initial={initial} onCancel={() => setHiring(false)} onHire={onHire} />}
+      {editingMe && <MyLook look={myLook} initial={initial} onSave={(l) => (saveMyLook(companyId, l), setEditingMe(false))} onClose={() => setEditingMe(false)} />}
+      {organizing && <OrganizeDialog cfg={config} list={list} ops={{ addFloor, renameFloor, setZones, addArea, updateArea, removeArea, removeFloor }} onClose={() => setOrganizing(false)} />}
+      {noticeOpen && <NoticeDialog notice={noticeOpen} a={list.find((a) => a.id === noticeOpen.assistantId)} initial={initial} onAnswer={answer} onClose={() => setNoticeId(null)} onGo={() => (setNoticeId(null), select(noticeOpen.assistantId), goTo(noticeOpen.assistantId))} />}
+    </div>
+  );
+}

@@ -694,7 +694,7 @@ function StarterEditor({
   );
 }
 
-function VoicePicker({
+export function VoicePicker({
   value,
   onPick,
 }: {
