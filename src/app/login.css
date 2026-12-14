@@ -88,7 +88,7 @@
   flex-direction: column;
   align-items: center;
   width: 100%;
-  padding: 56px 22px 28px;
+  padding: 60px 20px 24px;
 }
 
 .net {
@@ -99,17 +99,52 @@
   align-items: center;
   margin-bottom: 8px;
 }
+/* Phones: Musk stays small so the form starts high on the screen.
+   margin = -(420 * (1 - scale) / 2) collapses the unscaled layout box. */
 .net__core {
   position: relative;
   width: 420px;
   height: 420px;
-  scale: 0.5;
-  margin: -105px 0 -105px;
+  scale: 0.3;
+  margin: -147px 0 -147px;
 }
-@media (min-height: 980px) {
+@media (max-width: 1023px) and (min-height: 800px) {
   .net__core {
-    scale: 0.6;
-    margin: -84px 0 -84px;
+    scale: 0.4;
+    margin: -126px 0 -126px;
+  }
+}
+
+/* Desktop: two columns. Musk on the left, the form on the right, both
+   centered on the same horizontal axis so nothing falls below the fold. */
+@media (min-width: 1024px) {
+  .login__side {
+    flex-direction: row;
+    justify-content: center;
+    gap: clamp(40px, 7vw, 120px);
+    min-height: 100dvh;
+    padding: 72px 48px 32px;
+  }
+  .net {
+    flex: 0 1 460px;
+    margin-bottom: 0;
+  }
+  .net__core {
+    scale: 0.85;
+    margin: -32px 0 -32px;
+  }
+  .login-card {
+    flex: none;
+    width: 400px;
+  }
+}
+@media (min-width: 1024px) and (min-height: 900px) {
+  .net__core {
+    scale: 1;
+    margin: 0;
+  }
+  .login-card {
+    width: 420px;
   }
 }
 
@@ -412,6 +447,430 @@
     animation: none;
   }
   .login-field,
+  .login-submit {
+    transition: none;
+  }
+}
+
+/* ==================================================================
+   Liquid Glass. Same material as the loading screen: clear glass that
+   bends what is behind it at the rim (lib/liquid-glass.ts sets the
+   refraction on Chromium; the blur below is the fallback elsewhere),
+   with white specular edges and springy, liquid motion.
+   ================================================================== */
+.login {
+  --glass-fill: rgba(255, 255, 255, 0.24);
+  --glass-drop-fill: rgba(255, 255, 255, 0.5);
+  --glass-edge: rgba(255, 255, 255, 0.9);
+  --glass-edge-2: rgba(255, 255, 255, 0.5);
+  --glass-shade: rgba(20, 32, 120, 0.1);
+  --glass-drop: 0 24px 60px -28px rgba(25, 50, 180, 0.38);
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+[data-theme="dark"] .login {
+  --glass-fill: rgba(255, 255, 255, 0.06);
+  --glass-drop-fill: rgba(255, 255, 255, 0.14);
+  --glass-edge: rgba(255, 255, 255, 0.38);
+  --glass-edge-2: rgba(255, 255, 255, 0.14);
+  --glass-shade: rgba(0, 0, 0, 0.35);
+  --glass-drop: 0 24px 60px -24px rgba(0, 0, 0, 0.6);
+}
+
+/* The card: a slab of glass over the light field */
+.login-card {
+  border: 0;
+  border-radius: 30px;
+  background: var(--glass-fill);
+  -webkit-backdrop-filter: blur(18px) saturate(1.5);
+  backdrop-filter: blur(18px) saturate(1.5);
+  box-shadow:
+    inset 0 0 0 1px var(--glass-edge-2),
+    inset 1.5px 2px 0 -0.5px var(--glass-edge),
+    inset -1px -1.5px 0 -0.5px var(--glass-edge-2),
+    inset 0 -20px 30px -26px var(--glass-shade),
+    var(--glass-drop);
+}
+
+/* Fields: wells pressed into the glass */
+.login-field {
+  border: 0;
+  border-radius: 16px;
+  background: color-mix(in oklab, var(--sheet) 62%, transparent);
+  box-shadow:
+    inset 0 0 0 1px var(--line),
+    inset 0 1.5px 3px rgba(10, 12, 27, 0.06);
+  transition:
+    box-shadow 0.2s ease,
+    background-color 0.2s ease;
+}
+.login-field:hover:not(:disabled) {
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklab, var(--text) 30%, transparent),
+    inset 0 1.5px 3px rgba(10, 12, 27, 0.06);
+}
+.login-field:focus {
+  background: var(--sheet);
+  box-shadow:
+    inset 0 0 0 1.5px var(--accent),
+    0 0 0 4px color-mix(in oklab, var(--accent) 16%, transparent);
+}
+.login-field[aria-invalid="true"] {
+  box-shadow: inset 0 0 0 1.5px var(--coral);
+}
+.login-field[aria-invalid="true"]:focus {
+  box-shadow:
+    inset 0 0 0 1.5px var(--coral),
+    0 0 0 4px color-mix(in oklab, var(--coral) 16%, transparent);
+}
+.login-eye {
+  border-radius: 999px;
+}
+
+/* Main action: a capsule of tinted liquid with a glossy top */
+.login-submit {
+  border-radius: 999px;
+  background:
+    radial-gradient(120% 90% at 30% 0%, rgba(255, 255, 255, 0.4), transparent 55%),
+    linear-gradient(180deg, color-mix(in oklab, var(--accent) 85%, white), var(--accent) 55%, color-mix(in oklab, var(--accent) 80%, black));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    inset 0 -2px 4px rgba(0, 0, 30, 0.18),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.18),
+    0 12px 28px -12px color-mix(in oklab, var(--accent) 80%, transparent);
+  transition:
+    transform 0.4s var(--spring),
+    box-shadow 0.2s ease,
+    filter 0.2s ease;
+}
+.login-submit:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(1.06);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.6),
+    inset 0 -2px 4px rgba(0, 0, 30, 0.18),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.22),
+    0 16px 34px -12px color-mix(in oklab, var(--accent) 90%, transparent);
+}
+.login-submit:active:not(:disabled) {
+  transform: scale(0.96);
+  transition-duration: 0.12s;
+}
+
+.login-google {
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--sheet) 55%, transparent);
+  box-shadow:
+    inset 0 0 0 1px var(--line),
+    inset 0 1px 0 var(--glass-edge);
+  transition:
+    transform 0.4s var(--spring),
+    box-shadow 0.2s ease;
+}
+.login-google:hover:not(:disabled) {
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklab, var(--text) 28%, transparent),
+    inset 0 1px 0 var(--glass-edge);
+}
+.login-google:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* What Musk says: a drop of glass, not a status pill */
+.say {
+  display: block;
+  gap: 0;
+  max-width: min(360px, 90vw);
+  margin-bottom: 18px;
+  padding: 11px 18px 12px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--glass-fill);
+  -webkit-backdrop-filter: blur(12px) saturate(1.6);
+  backdrop-filter: blur(12px) saturate(1.6);
+  box-shadow:
+    inset 0 0 0 1px var(--glass-edge-2),
+    inset 1.5px 2px 0 -0.5px var(--glass-edge),
+    inset -1px -1.5px 0 -0.5px var(--glass-edge-2),
+    0 12px 30px -14px rgba(25, 50, 180, 0.35);
+  font-family: var(--font-display), var(--font-geist-sans), sans-serif;
+  font-size: 15.5px;
+  font-weight: 560;
+  letter-spacing: -0.012em;
+  line-height: 1.3;
+  text-align: center;
+  transition:
+    width 0.35s cubic-bezier(0.2, 0.8, 0.2, 1),
+    background-color 0.3s ease;
+  animation: say-pop 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.1) both 0.2s;
+}
+.say::before {
+  content: none;
+}
+@keyframes say-pop {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.6);
+  }
+}
+/* the seasonal hat sticks out above Musk: lift the bubble clear of it.
+   --core-s mirrors .net__core's scale at each breakpoint (see the overrides below) */
+.net {
+  --core-s: 0.3;
+}
+.net:has(.od-santa) .say {
+  margin-bottom: calc(420px * var(--core-s) * 0.36);
+}
+.say__measure {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  white-space: nowrap;
+  pointer-events: none;
+}
+/* each new line fades in out of a light blur, nothing moves */
+.say__text {
+  display: block;
+  animation: say-line 0.28s ease-out both;
+}
+@keyframes say-line {
+  from {
+    opacity: 0;
+    filter: blur(3px);
+  }
+}
+/* two droplets trail from the bubble down to Musk */
+.say__drop {
+  position: absolute;
+  border-radius: 50%;
+  background: var(--glass-drop-fill);
+  box-shadow:
+    inset 0 0 0 1px var(--glass-edge-2),
+    inset 1px 1.5px 0 -0.3px var(--glass-edge),
+    0 4px 10px -4px rgba(25, 50, 180, 0.4);
+  animation: say-drop 0.7s var(--spring) both;
+}
+.say__drop--a {
+  left: calc(50% - 24px);
+  bottom: -15px;
+  width: 11px;
+  height: 11px;
+  animation-delay: 0.45s;
+}
+.say__drop--b {
+  left: calc(50% - 33px);
+  bottom: -26px;
+  width: 6px;
+  height: 6px;
+  animation-delay: 0.55s;
+}
+@keyframes say-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.2);
+  }
+}
+/* the glass takes the color of the moment */
+.net[data-phase="error"] .say {
+  background-color: color-mix(in oklab, var(--coral) 16%, transparent);
+}
+.net[data-phase="ok"] .say {
+  background-color: color-mix(in oklab, #1fcf94 18%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .say,
+  .say__text,
+  .say__drop {
+    animation: none;
+  }
+  .say,
+  .login-submit,
+  .login-google {
+    transition: none;
+  }
+}
+
+/* ==================================================================
+   Liquid layout. The page is a pool of Musk's liquid (LiquidBackdrop);
+   glass floats on it. The card overlaps Musk's orb so its rim bends
+   the orb's colors; small glass capsules carry the brand and the theme.
+   ================================================================== */
+.login {
+  /* fallback while WebGL starts (or without it): the same pools, in CSS */
+  background:
+    radial-gradient(40% 50% at 22% 40%, color-mix(in oklab, #1951fc 30%, transparent), transparent 70%),
+    radial-gradient(35% 45% at 80% 30%, color-mix(in oklab, #38bdf8 28%, transparent), transparent 70%),
+    radial-gradient(35% 40% at 45% 85%, color-mix(in oklab, #7c6bff 28%, transparent), transparent 70%),
+    var(--paper);
+}
+.login__liquid,
+.login__liquid canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+/* the old vignette washed the liquid out; keep only a breath of it */
+.login__stage::after {
+  opacity: 0.25;
+}
+
+/* the card is the one surface you read on: more body to the glass */
+.login-card {
+  z-index: 4;
+  border-radius: 34px;
+  background: color-mix(in oklab, var(--paper) 62%, transparent);
+}
+[data-theme="dark"] .login-card {
+  background: color-mix(in oklab, var(--paper) 55%, transparent);
+}
+
+/* capsules everywhere you touch */
+.login-field {
+  border-radius: 999px;
+  padding: 0 20px;
+}
+.login-field--pw {
+  padding-right: 52px;
+}
+.login-eye {
+  right: 8px;
+}
+
+/* brand and theme: small floating capsules of glass */
+.login__brand {
+  top: 14px;
+  left: 16px;
+  padding: 6px 16px 6px 6px;
+  border-radius: 999px;
+  background: var(--glass-fill);
+  -webkit-backdrop-filter: blur(14px) saturate(1.8);
+  backdrop-filter: blur(14px) saturate(1.8);
+  box-shadow:
+    inset 0 0 0 1px var(--glass-edge-2),
+    inset 1px 1.5px 0 -0.5px var(--glass-edge),
+    0 8px 24px -12px rgba(25, 50, 180, 0.35);
+  font-size: 19px;
+}
+.login__theme {
+  top: 14px;
+  right: 16px;
+  display: grid;
+  border-radius: 999px;
+  background: var(--glass-fill);
+  -webkit-backdrop-filter: blur(14px) saturate(1.8);
+  backdrop-filter: blur(14px) saturate(1.8);
+  box-shadow:
+    inset 0 0 0 1px var(--glass-edge-2),
+    inset 1px 1.5px 0 -0.5px var(--glass-edge),
+    0 8px 24px -12px rgba(25, 50, 180, 0.35);
+}
+.login__theme .glass {
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* "Entrar" gathers itself into a drop while it checks, then spreads out again */
+.login-submit {
+  justify-self: center;
+  transition:
+    width 0.55s var(--spring),
+    transform 0.4s var(--spring),
+    box-shadow 0.2s ease,
+    filter 0.2s ease;
+}
+.login-submit[data-phase="loading"] {
+  width: 52px;
+}
+
+/* ---------- Responsive overrides (kept last so they win over the base rules) ---------- */
+/* iOS Safari zooms the page when a field is under 16px: keep fields at 16px on phones */
+@media (max-width: 1023px) {
+  .login-field {
+    font-size: 16px;
+  }
+}
+
+/* Short desktop windows (laptops, split screens): tighter spacing, same type sizes */
+@media (min-width: 1024px) and (max-height: 700px) {
+  .login__side {
+    padding-top: 56px;
+    padding-bottom: 16px;
+  }
+  .net__core {
+    scale: 0.7;
+    margin: -63px 0 -63px;
+  }
+  .login-card {
+    padding: 18px 22px 16px;
+  }
+  .login-lede {
+    margin-top: 8px;
+  }
+  .login-form {
+    gap: 10px;
+    margin-top: 14px;
+  }
+  .login-label {
+    margin-bottom: 5px;
+  }
+  .login-field {
+    height: 46px;
+  }
+  .login-submit {
+    height: 48px;
+  }
+  .login-or {
+    margin: 14px 0 12px;
+  }
+  .login-google {
+    height: 46px;
+  }
+  .login-switch {
+    margin-top: 12px;
+  }
+}
+
+@media (max-width: 1023px) and (min-height: 800px) {
+  .net {
+    --core-s: 0.4;
+  }
+}
+@media (min-width: 1024px) {
+  .net {
+    --core-s: 0.85;
+  }
+}
+@media (min-width: 1024px) and (min-height: 900px) {
+  .net {
+    --core-s: 1;
+  }
+}
+@media (min-width: 1024px) and (max-height: 700px) {
+  .net {
+    --core-s: 0.7;
+  }
+}
+
+/* Desktop: Musk and the card each get their own space */
+@media (min-width: 1024px) {
+  .login__side {
+    gap: clamp(40px, 6vw, 104px);
+  }
+}
+/* Phones: the card rises over the bottom of the orb */
+@media (max-width: 1023px) {
+  .login-card {
+    margin-top: -28px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
   .login-submit {
     transition: none;
   }

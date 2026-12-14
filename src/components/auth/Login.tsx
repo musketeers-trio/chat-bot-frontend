@@ -11,8 +11,10 @@ import { landingFor, login, register, useSession } from "@/lib/auth";
 import { useApplyLook } from "@/lib/settings";
 import { ThemeToggle, useTheme } from "../ThemeToggle";
 import { BotAvatar, Character } from "../character/Character";
+import { useLiquidGlass } from "@/lib/liquid-glass";
+import { SpeechBubble } from "./SpeechBubble";
 
-const Stage3D = dynamic(() => import("./Stage3D"), { ssr: false });
+const LiquidBackdrop = dynamic(() => import("./LiquidBackdrop"), { ssr: false });
 
 type Phase = "idle" | "email" | "password" | "loading" | "ok" | "error";
 
@@ -34,6 +36,12 @@ export function Login({ mode = "login", google = false, notice = "" }: { mode?: 
   const emailRef = useRef<HTMLInputElement>(null);
   const passRef = useRef<HTMLInputElement>(null);
   const abort = useRef<AbortController | null>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const brandRef = useRef<HTMLDivElement>(null);
+  const themeRef = useRef<HTMLDivElement>(null);
+  useLiquidGlass(cardRef, { bezel: 28, depth: 44, extra: "blur(10px) saturate(1.6) brightness(1.04)" });
+  useLiquidGlass(brandRef, { bezel: 12, depth: 16, extra: "blur(2px) saturate(1.8) brightness(1.08)" });
+  useLiquidGlass(themeRef, { bezel: 12, depth: 16, extra: "blur(2px) saturate(1.8) brightness(1.08)" });
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -67,7 +75,7 @@ export function Login({ mode = "login", google = false, notice = "" }: { mode?: 
 
   // Already signed in: nothing to do here
   useEffect(() => {
-    if (session && phase !== "ok" && phase !== "loading") void landingFor(session).then((to) => router.replace(to));
+    if (session && phase !== "ok" && phase !== "loading") void Promise.resolve(landingFor(session)).then((to) => router.replace(to));
   }, [session, phase, router]);
 
   // Desktop: start typing right away. On phones the keyboard would cover the screen.
@@ -109,7 +117,7 @@ export function Login({ mode = "login", google = false, notice = "" }: { mode?: 
       setCompany(s.company);
       setPhase("ok");
       // let the apps light up one by one before entering
-      const to = landingFor(s);
+      const to = Promise.resolve(landingFor(s));
       setTimeout(() => void to.then((href) => router.replace(href)), isDesktop() ? 1500 : 800);
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") return;
@@ -177,15 +185,15 @@ export function Login({ mode = "login", google = false, notice = "" }: { mode?: 
 
   return (
     <main className="login">
-      <div className="login__theme">
+      <div ref={themeRef} className="login__theme">
         <ThemeToggle />
       </div>
 
-      {/* A single full-bleed scene: light that ripples where you point */}
+      {/* A single full-bleed scene: the loading screen's liquid, spread out for the glass to bend */}
       <section className="login__stage" aria-hidden>
-        <Stage3D dark={theme === "dark"} vibe={phase === "loading" ? "thinking" : phase === "ok" ? "ok" : phase === "error" ? "error" : phase === "email" || phase === "password" ? "typing" : "idle"} />
+        <LiquidBackdrop dark={theme === "dark"} vibe={phase === "loading" ? "thinking" : phase === "ok" ? "ok" : phase === "error" ? "error" : phase === "email" || phase === "password" ? "typing" : "idle"} />
       </section>
-      <div className="login__brand">
+      <div ref={brandRef} className="login__brand">
         <BotAvatar size={30} />
         <span>Musk</span>
       </div>
@@ -197,11 +205,9 @@ export function Login({ mode = "login", google = false, notice = "" }: { mode?: 
             <Character state={botState} mood={mood} size={420} interactive={false} gaze={gaze} intro label="Musk" />
           </div>
 
-          <p key={say} className="say" aria-live="polite">
-            {say}
-          </p>
+          <SpeechBubble text={say} />
         </div>
-        <div className="login-card" data-shake={shake}>
+        <div ref={cardRef} className="login-card" data-shake={shake}>
           <h1 className="login-title">{signup ? "Solicita acceso" : "Inicia sesión"}</h1>
           <p className="login-lede">
             {signup ? "Cuéntanos de tu empresa. El equipo de Musk la revisa y te abre la consola." : "Entra para conectar tus apps y configurar a Musk."}
@@ -325,7 +331,7 @@ export function Login({ mode = "login", google = false, notice = "" }: { mode?: 
               </p>
             )}
 
-            <button type="submit" disabled={busy} className="login-submit" aria-live="polite">
+            <button type="submit" disabled={busy} className="login-submit" data-phase={phase} aria-live="polite">
               {phase === "loading" ? (
                 <span className="flex items-center gap-1.5" role="status">
                   <span className="typing-dot" />
