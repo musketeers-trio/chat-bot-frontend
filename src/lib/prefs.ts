@@ -1,12 +1,34 @@
 "use client";
 
-import { useCallback } from "react";
-import { useSettings } from "./settings";
+import { useCallback, useSyncExternalStore } from "react";
 
-/** A boolean UI preference. It is part of the person's saved settings (in the backend database). */
+const EVENT = "cb-pref";
+
+const subscribe = (cb: () => void) => {
+  window.addEventListener(EVENT, cb);
+  window.addEventListener("storage", cb);
+  return () => {
+    window.removeEventListener(EVENT, cb);
+    window.removeEventListener("storage", cb);
+  };
+};
+
+/** A boolean UI preference remembered in this browser. */
 export function usePref(key: string, fallback: boolean) {
-  const [settings, update] = useSettings();
-  const value = settings.prefs[key] ?? fallback;
-  const toggle = useCallback(() => update({ prefs: { ...settings.prefs, [key]: !value } }), [key, value, settings.prefs, update]);
+  const read = () => {
+    try {
+      const v = localStorage.getItem(key);
+      return v === null ? fallback : v === "1";
+    } catch {
+      return fallback;
+    }
+  };
+  const value = useSyncExternalStore(subscribe, read, () => fallback);
+  const toggle = useCallback(() => {
+    try {
+      localStorage.setItem(key, value ? "0" : "1");
+    } catch {}
+    window.dispatchEvent(new Event(EVENT));
+  }, [key, value]);
   return [value, toggle] as const;
 }

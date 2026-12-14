@@ -371,7 +371,7 @@ function Tabs({
           onClick={() => onChange(t.id)}
           className={`flex-1 rounded-full px-3.5 py-1.5 text-sm transition sm:flex-none ${
             value === t.id
-              ? "bg-[var(--fg)] font-medium text-[var(--bg)] shadow"
+              ? "liquid-chip font-medium"
               : "text-muted hover:text-fg"
           }`}
         >
@@ -828,7 +828,7 @@ function VoicePicker({
               role="tab"
               aria-selected={view === id}
               onClick={() => setView(id)}
-              className={`rounded-full px-3.5 py-1.5 text-sm whitespace-nowrap transition ${view === id ? "bg-[var(--fg)] font-medium text-[var(--bg)] shadow" : "text-muted hover:text-fg"}`}
+              className={`rounded-full px-3.5 py-1.5 text-sm whitespace-nowrap transition ${view === id ? "liquid-chip font-medium" : "text-muted hover:text-fg"}`}
             >
               {text}
             </button>

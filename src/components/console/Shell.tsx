@@ -2,17 +2,22 @@
 
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { logout, useSession } from "@/lib/auth";
-import { clearPlatformError, usePlatformError } from "@/lib/platform";
+import { useSession } from "@/lib/auth";
 import { useApplyLook } from "@/lib/settings";
 import { BotAvatar, Character } from "../character/Character";
-import { IconChat, IconChevron, IconHelp, IconLogout } from "../icons";
+import { IconChat, IconChevron, IconHelp } from "../icons";
 import { usePref } from "@/lib/prefs";
 import { startTour, Tour, type TourStep } from "../Tour";
 import { Notifications } from "../Notifications";
-import { ThemeToggle } from "../ThemeToggle";
+import { AccountMenu } from "../chat/AccountMenu";
+import { usePref as useSoundPref } from "@/lib/prefs";
+import { useSettings } from "@/lib/settings";
 import { ChangePassword } from "./ChangePassword";
 import "@/app/console.css";
+import { Ambient } from "../Ambient";
+import { useLiquidGlass } from "@/lib/liquid-glass";
+import { openCopilot } from "@/lib/copilot";
+import { useRouter } from "next/navigation";
 
 export type NavItem<T extends string = string> = {
   id: T;
@@ -23,6 +28,8 @@ export type NavItem<T extends string = string> = {
   hot?: boolean;
   /** One line explaining the section (tooltip) */
   tip?: string;
+  /** Shorter label for the phone's bottom bar */
+  short?: string;
 };
 
 /**
@@ -38,6 +45,7 @@ export function Shell<T extends string>({
   active,
   onNav,
   tour,
+  hideTitle,
   children,
 }: {
   title: string;
@@ -47,18 +55,47 @@ export function Shell<T extends string>({
   onNav?: (id: T) => void;
   /** First-run walkthrough of this panel (id = where it is shown once) */
   tour?: { id: string; steps: TourStep[] };
+  /** The page opens with its own big heading (Musk's greeting): keep the title for screen readers only */
+  hideTitle?: boolean;
   children: React.ReactNode;
 }) {
   useApplyLook();
   const session = useSession();
-  const platformError = usePlatformError();
+  const [settings] = useSettings();
+  const [sound, toggleSoundPref] = useSoundPref("cb.sound", true);
+  const toggleSound = () => {
+    window.speechSynthesis?.cancel();
+    toggleSoundPref();
+  };
+  const router = useRouter();
+  // "Pregúntale a Musk": the panel's copilot if it has one, else the chat
+  const ask = () => {
+    if (!openCopilot()) router.push("/");
+  };
+  const askRef = useRef(ask);
+  useLayoutEffect(() => {
+    askRef.current = ask;
+  });
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        askRef.current();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   const [rail, toggleRail] = usePref("cb.console-rail", false);
   const folded = !!nav && rail;
   const navRef = useRef<HTMLElement>(null);
+  const railRef = useRef<HTMLElement>(null);
+  const toolsRef = useRef<HTMLDivElement>(null);
+  useLiquidGlass(railRef, { bezel: 22, depth: 30, extra: "blur(14px) saturate(1.9)" });
+  useLiquidGlass(toolsRef, { bezel: 14, depth: 18, extra: "blur(10px) saturate(1.9) brightness(1.04)" });
   useEffect(() => {
     document.title = `${title} · Musk`;
   }, [title]);
-  const initial = (session?.company || session?.email || "?").trim().charAt(0).toUpperCase();
 
   // The highlight slides to the open section: measured on the real item, so it follows any label or width.
   useLayoutEffect(() => {
@@ -88,10 +125,10 @@ export function Shell<T extends string>({
 
   return (
     <>
-      <div className="ambient" aria-hidden />
-      <div className="console" data-nav={nav ? "true" : "false"} data-rail={folded ? "true" : "false"}>
+      <Ambient />
+      <div className="console liquid-enter" data-nav={nav ? "true" : "false"} data-rail={folded ? "true" : "false"}>
         {nav && (
-          <aside className="rail glass" aria-label="Panel">
+          <aside ref={railRef} className="rail glass" aria-label="Panel">
             <div className="rail__top">
               <div className="rail__brand">{brand}</div>
             <button
@@ -106,6 +143,15 @@ export function Shell<T extends string>({
               <IconChevron size={16} style={{ transform: folded ? "none" : "rotate(180deg)" }} />
             </button>
             </div>
+
+            <button type="button" className={folded ? "rail__ask rail__ask--icon" : "rail__ask"} onClick={ask} aria-label="Pregúntale a Musk" aria-keyshortcuts="Meta+K Control+K" data-tip={folded ? "Pregúntale a Musk · ⌘K" : undefined} data-tip-pos="right" data-tour="copilot">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
+                <circle cx="11" cy="11" r="7" />
+                <path d="m20 20-3.5-3.5" />
+              </svg>
+              <span>Pregúntale a Musk</span>
+              <kbd>⌘K</kbd>
+            </button>
 
             <nav className="rnav" ref={navRef} aria-label="Secciones" data-tour="nav">
               <span className="rnav__glider" aria-hidden />
@@ -123,7 +169,7 @@ export function Shell<T extends string>({
                   <span className="rnav__icon">{n.icon}</span>
                   <span className="rnav__label">{n.label}</span>
                   {n.badge !== undefined && n.badge !== "" && (
-                    <i className="snav__badge" data-hot={n.hot}>
+                    <i className="snav__badge" data-hot={n.hot} data-word={(typeof n.badge === "string" && !/^\d+$/.test(n.badge)) || undefined}>
                       {n.badge}
                     </i>
                   )}
@@ -159,9 +205,9 @@ export function Shell<T extends string>({
               </Link>
             </div>
 
-            <h1 className="console__title rise">{title}</h1>
+            <h1 className={hideTitle ? "sr-only" : "console__title rise"}>{title}</h1>
 
-            <div className="console__tools glass">
+            <div ref={toolsRef} className="console__tools glass">
               {!nav && (
                 <Link href="/" className="chatbtn chatbtn--desk" data-tip="Volver al chat con Musk" data-tip-pos="bottom">
                   <IconChat size={18} />
@@ -186,26 +232,14 @@ export function Shell<T extends string>({
                 </button>
               )}
               <Notifications className="tool" />
-              <ThemeToggle />
               {session?.role !== "company" && <ChangePassword />}
-              <span className="avatar" data-tip={session?.email ? `Sesión: ${session.email}` : undefined} data-tip-pos="bottom" data-tip-align="end" aria-label={session?.email}>
-                {initial}
-              </span>
-              <button onClick={logout} className="tool" aria-label="Cerrar sesión" data-tip="Cerrar sesión" data-tip-pos="bottom" data-tip-align="end">
-                <IconLogout />
-              </button>
+              {/* same account menu as the chat: voice, personalize, theme, sign out */}
+              <AccountMenu name={settings.name} sound={sound} onToggleSound={toggleSound} />
             </div>
           </header>
 
-          <main className="console__main">
-            {platformError && (
-              <div role="alert" className="rise flex items-start justify-between gap-3 rounded-2xl border border-[var(--danger,#e5484d)] bg-[var(--glass-solid)] p-3 text-sm">
-                <p>{platformError}</p>
-                <button className="cbtn !h-8" onClick={clearPlatformError}>
-                  Entendido
-                </button>
-              </div>
-            )}
+          {/* each section pours in on its own (key = section) */}
+          <main key={active ?? "main"} className="console__main liquid-section">
             {children}
           </main>
         </div>
@@ -222,7 +256,7 @@ export function Shell<T extends string>({
                     </i>
                   )}
                 </span>
-                <span>{n.label}</span>
+                <span>{n.short ?? n.label}</span>
               </button>
             ))}
           </nav>

@@ -11,6 +11,7 @@ import {
   rotateSkillSecret,
   schemaToFields,
   setSkillEnabled,
+  skillsAreDemo,
   SLUG,
   testArguments,
   testSkill,
@@ -27,10 +28,12 @@ const EMPTY: SkillDraft = { slug: "", description: "", url: "", fields: [], time
 const NEW_FIELD: SkillField = { name: "", type: "string", description: "", required: true };
 
 /** Skills: capabilities of the company's own app that the assistant may call. */
-export function SkillsTab() {
+export function SkillsTab({ startNew = false }: { startNew?: boolean }) {
   const [skills, setSkills] = useState<Skill[] | null>(null);
   const [loadError, setLoadError] = useState("");
-  const [editing, setEditing] = useState<{ id: string | null; draft: SkillDraft; keepSchema: boolean } | null>(null);
+  const [editing, setEditing] = useState<{ id: string | null; draft: SkillDraft; keepSchema: boolean } | null>(
+    startNew ? { id: null, draft: EMPTY, keepSchema: false } : null,
+  );
   const [secret, setSecret] = useState<{ secret: string; slug: string; rotated: boolean } | null>(null);
   const [notice, setNotice] = useState("");
 
@@ -84,6 +87,9 @@ export function SkillsTab() {
         <p className="mt-3 rounded-2xl border border-line bg-[var(--glass-solid)] px-4 py-3 text-[13.5px] text-muted">
           Ojo: el asistente ejecuta tus skills por su cuenta cuando decide que hacen falta, sin pedir confirmación. Valida siempre los datos en tu servidor y evita acciones que no se puedan deshacer.
         </p>
+        {skills && skillsAreDemo() && (
+          <p className="mt-3 text-[13px] text-subtle">Datos de ejemplo: el backend de skills aún no está conectado en esta copia.</p>
+        )}
         {notice && (
           <p role="status" className="mt-3 text-sm text-muted">
             {notice}

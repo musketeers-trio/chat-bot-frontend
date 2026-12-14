@@ -1,10 +1,11 @@
+import { Ambient } from "@/components/Ambient";
 import { RequireSession } from "@/components/auth/RequireSession";
 import { ChatApp } from "@/components/chat/ChatApp";
 
 export default function Home() {
   return (
     <>
-      <div className="ambient" aria-hidden />
+      <Ambient />
       <div className="top-wash" aria-hidden />
       <RequireSession needsActive>
         <ChatApp />

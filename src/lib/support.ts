@@ -1,14 +1,13 @@
 "use client";
 
 /**
- * Support tickets between a company and the Musk team. Everything goes through /api/backend/support/*;
- * the backend decides who sees what (a company only its own tickets, the team all of them) and what is
- * "unread" for the person asking. Contract: docs/support-contract.md.
- *
- * The list is kept in memory and refreshed every 20 s while any screen uses it, and after each change.
+ * DEMO version of support (this copy has no backend): tickets live in this browser's localStorage and are
+ * shared between the company and the team accounts of the same browser. Same exports as the real one.
  */
 
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
+import { useSession } from "./auth";
+import { companyByEmail, activeKeys, keysOf, usePlatform } from "./platform";
 
 export type TicketStatus = "open" | "answered" | "resolved";
 export type TicketCategory = "ia" | "key" | "cuenta" | "otro";
@@ -19,7 +18,6 @@ export const CATEGORIES: Record<TicketCategory, { label: string; hint: string }>
   cuenta: { label: "Cuenta o datos", hint: "Mi perfil, mi acceso o mi estado" },
   otro: { label: "Otro", hint: "Cualquier otra cosa" },
 };
-
 export const TICKET_STATUS: Record<TicketStatus, string> = { open: "Abierto", answered: "Respondido", resolved: "Resuelto" };
 
 export type TicketMsg = { id: string; from: "company" | "team"; text: string; at: number };
@@ -32,138 +30,135 @@ export type Ticket = {
   status: TicketStatus;
   createdAt: number;
   updatedAt: number;
-  /** New activity for the person looking: a reply for a company, a new message for the team */
   unread: boolean;
-  /** Snapshot of the company when it wrote, so the team does not have to ask the basics */
   context: { status: string; hasKey: boolean; hasAi: boolean };
   messages: TicketMsg[];
 };
-
-type WireMsg = { id: string; from: "company" | "team"; text: string; at: string };
-type Wire = {
-  id: string;
-  company_id: string;
-  company_name: string;
-  category: TicketCategory;
-  subject: string;
-  status: TicketStatus;
-  created_at: string;
-  updated_at: string;
-  unread: boolean;
-  context: { status: string; has_key: boolean; has_ai: boolean };
-  messages: WireMsg[];
-};
-
-const toTicket = (w: Wire): Ticket => ({
-  id: w.id,
-  companyId: w.company_id,
-  companyName: w.company_name,
-  category: w.category in CATEGORIES ? w.category : "otro",
-  subject: w.subject,
-  status: w.status,
-  createdAt: Date.parse(w.created_at),
-  updatedAt: Date.parse(w.updated_at),
-  unread: !!w.unread,
-  context: { status: w.context?.status ?? "", hasKey: !!w.context?.has_key, hasAi: !!w.context?.has_ai },
-  messages: (w.messages ?? []).map((m) => ({ id: m.id, from: m.from, text: m.text, at: Date.parse(m.at) })),
-});
-
 export type Outcome<T = undefined> = { ok: true; data: T } | { ok: false; message: string; status: number };
 
-async function call<T>(method: string, path: string, body?: unknown): Promise<Outcome<T>> {
+type Stored = Omit<Ticket, "unread"> & { unreadFor: { super: boolean; company: boolean } };
+const KEY = "cb.demo.support.v1";
+const EVENT = "cb-demo-support";
+const EMPTY: Stored[] = [];
+
+let all: Stored[] = EMPTY;
+let loaded = false;
+const load = () => {
   try {
-    const res = await fetch(`/api/backend/${path}`, {
-      method,
-      headers: { Accept: "application/json", ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-      cache: "no-store",
-    });
-    const json = (await res.json().catch(() => null)) as { data?: T; error?: unknown } | null;
-    if (!res.ok || !json || json.error) {
-      const message =
-        res.status === 401
-          ? "Tu sesión expiró. Inicia sesión de nuevo."
-          : res.status === 404
-            ? "No encontramos esa solicitud. Recarga la página."
-            : res.status === 422
-              ? "Revisa el mensaje: no se pudo enviar."
-              : res.status === 429
-                ? "Demasiados mensajes seguidos. Espera un momento."
-                : "No pudimos completar la acción. Inténtalo de nuevo.";
-      return { ok: false, message, status: res.status };
-    }
-    return { ok: true, data: json.data as T };
+    const raw = localStorage.getItem(KEY);
+    all = raw ? (JSON.parse(raw) as Stored[]) : EMPTY;
   } catch {
-    return { ok: false, message: "No pudimos conectar con el servidor. Inténtalo de nuevo.", status: 0 };
+    all = EMPTY;
   }
-}
-
-/* ---------- the shared list ---------- */
-
-type State = { tickets: Ticket[] | null; /** the backend has no support yet */ unavailable: boolean };
-let state: State = { tickets: null, unavailable: false };
-const listeners = new Set<() => void>();
-let timer: ReturnType<typeof setInterval> | undefined;
-const POLL_MS = 20_000;
-
-const set = (next: State) => {
-  state = next;
-  listeners.forEach((l) => l());
+  loaded = true;
 };
-
-export async function refreshSupport(): Promise<void> {
-  const r = await call<Wire[]>("GET", "support/tickets");
-  if (r.ok) return set({ tickets: r.data.map(toTicket).sort((a, b) => b.updatedAt - a.updatedAt), unavailable: false });
-  if (r.status === 404 || r.status === 501) return set({ tickets: [], unavailable: true });
-  // any other failure: keep what is on screen
-}
-
-const subscribe = (l: () => void) => {
-  listeners.add(l);
-  if (listeners.size === 1) {
-    void refreshSupport();
-    timer = setInterval(() => {
-      if (document.visibilityState === "visible") void refreshSupport();
-    }, POLL_MS);
-  }
+const save = (next: Stored[]) => {
+  all = next;
+  try {
+    localStorage.setItem(KEY, JSON.stringify(next));
+  } catch {}
+  window.dispatchEvent(new Event(EVENT));
+};
+const subscribe = (cb: () => void) => {
+  if (!loaded) load();
+  const on = () => {
+    load();
+    cb();
+  };
+  window.addEventListener(EVENT, cb);
+  window.addEventListener("storage", on);
   return () => {
-    listeners.delete(l);
-    if (listeners.size === 0) {
-      clearInterval(timer);
-      timer = undefined;
-    }
+    window.removeEventListener(EVENT, cb);
+    window.removeEventListener("storage", on);
   };
 };
 
-const SERVER: State = { tickets: null, unavailable: false };
+type Viewer = { role: "super" | "company"; companyId: string; companyName: string; context: Ticket["context"] };
+let viewer: Viewer | null = null;
+const uid = () => Math.random().toString(36).slice(2, 10);
 
-/** The tickets the signed-in person can see. `tickets` is null until the first answer. */
-export function useSupport(): State {
-  const s = useSyncExternalStore(subscribe, () => state, () => SERVER);
+export function useSupport(): { tickets: Ticket[] | null; unavailable: boolean } {
+  const session = useSession();
+  const p = usePlatform();
+  const raw = useSyncExternalStore(subscribe, () => all, () => EMPTY);
+  const v = useMemo<Viewer | null>(() => {
+    if (!session || !p) return null;
+    if (session.role === "super") return { role: "super", companyId: "", companyName: "", context: { status: "", hasKey: false, hasAi: false } };
+    const c = companyByEmail(p, session.email);
+    if (!c) return null;
+    return { role: "company", companyId: c.id, companyName: c.name, context: { status: c.status, hasKey: activeKeys(keysOf(p, c.id)).length > 0, hasAi: !!c.byok } };
+  }, [session, p]);
   useEffect(() => {
-    // refresh right away when a screen opens, so a badge is never older than the screen
-    void refreshSupport();
-  }, []);
-  return s;
+    viewer = v;
+  }, [v]);
+  const tickets = useMemo<Ticket[] | null>(() => {
+    if (!v) return null;
+    return raw
+      .filter((t) => v.role === "super" || t.companyId === v.companyId)
+      .map(({ unreadFor, ...t }) => ({ ...t, unread: unreadFor[v.role] }))
+      .sort((a, b) => b.updatedAt - a.updatedAt);
+  }, [raw, v]);
+  return { tickets, unavailable: false };
 }
 
-/** Tickets that need this person's attention: for the team, those waiting for a reply; for a company, unread replies. */
 export const needsAttention = (tickets: Ticket[] | null, role: "super" | "company") =>
   (tickets ?? []).filter((t) => (role === "super" ? t.status === "open" || t.unread : t.unread)).length;
 
-/* ---------- actions ---------- */
-
-async function change<T>(r: Promise<Outcome<T>>): Promise<Outcome<T>> {
-  const out = await r;
-  if (out.ok) await refreshSupport();
-  return out;
+export async function refreshSupport(): Promise<void> {
+  load();
+  window.dispatchEvent(new Event(EVENT));
 }
 
-export const createTicket = (v: { category: TicketCategory; subject: string; message: string }) =>
-  change(call<{ id: string }>("POST", "support/tickets", { category: v.category, subject: v.subject.trim(), message: v.message.trim() }));
+const fail = (message: string): Outcome<never> => ({ ok: false, message, status: 0 });
 
-export const replyTicket = (id: string, text: string) => change(call<Wire>("POST", `support/tickets/${id}/messages`, { text: text.trim() }));
+export async function createTicket(v: { category: TicketCategory; subject: string; message: string }): Promise<Outcome<{ id: string }>> {
+  if (!viewer || viewer.role !== "company") return fail("Solo una empresa puede crear solicitudes.");
+  const now = Date.now();
+  const t: Stored = {
+    id: uid(),
+    companyId: viewer.companyId,
+    companyName: viewer.companyName,
+    category: v.category,
+    subject: v.subject.trim(),
+    status: "open",
+    createdAt: now,
+    updatedAt: now,
+    context: viewer.context,
+    messages: [{ id: uid(), from: "company", text: v.message.trim(), at: now }],
+    unreadFor: { super: true, company: false },
+  };
+  save([t, ...all]);
+  return { ok: true, data: { id: t.id } };
+}
 
-export const resolveTicket = (id: string) => change(call<Wire>("POST", `support/tickets/${id}/resolve`, {}));
+export async function replyTicket(id: string, text: string): Promise<Outcome<unknown>> {
+  if (!viewer) return fail("Tu sesión expiró. Inicia sesión de nuevo.");
+  const from = viewer.role === "super" ? "team" : "company";
+  const now = Date.now();
+  save(
+    all.map((t) =>
+      t.id !== id
+        ? t
+        : {
+            ...t,
+            status: from === "team" ? "answered" : "open",
+            updatedAt: now,
+            messages: [...t.messages, { id: uid(), from, text: text.trim(), at: now }],
+            unreadFor: from === "team" ? { super: false, company: true } : { super: true, company: false },
+          },
+    ),
+  );
+  return { ok: true, data: null };
+}
 
-export const markTicketRead = (id: string) => change(call<unknown>("POST", `support/tickets/${id}/read`, {}));
+export async function resolveTicket(id: string): Promise<Outcome<unknown>> {
+  save(all.map((t) => (t.id === id ? { ...t, status: "resolved", updatedAt: Date.now() } : t)));
+  return { ok: true, data: null };
+}
+
+export async function markTicketRead(id: string): Promise<Outcome<unknown>> {
+  if (!viewer) return fail("");
+  const role = viewer.role;
+  save(all.map((t) => (t.id === id ? { ...t, unreadFor: { ...t.unreadFor, [role]: false } } : t)));
+  return { ok: true, data: null };
+}

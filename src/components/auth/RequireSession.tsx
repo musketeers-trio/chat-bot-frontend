@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { homeFor, useSession, type Role } from "@/lib/auth";
 import { companyByEmail, usePlatform } from "@/lib/platform";
+import { LiquidLoader } from "../LiquidLoader";
 
 /**
  * Gate for every protected screen.
@@ -31,7 +32,8 @@ export function RequireSession({ children, role, needsActive }: { children: Reac
     else if (session && blocked) router.replace(homeFor(session.role));
   }, [session, wrongRole, blocked, router]);
 
-  if (!session || wrongRole || blocked) return null;
-  if (needsActive && session.role === "company" && !platform) return null; // platform data not read yet
+  // while the session (or the company data) is read, or a redirect is on its way: a drop of liquid
+  if (!session || wrongRole || blocked) return <LiquidLoader full />;
+  if (needsActive && session.role === "company" && !platform) return <LiquidLoader full />;
   return <>{children}</>;
 }
