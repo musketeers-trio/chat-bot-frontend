@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useSyncExternalStore } from "react";
+import { toHistory } from "./history.ts";
 
 export type Message = {
   id: string;
@@ -11,6 +12,12 @@ export type Message = {
   via: "text" | "voice";
   suggestions?: string[];
   error?: boolean;
+  /** Written by a person from the company (human handoff), not by the assistant. */
+  author?: "human";
+  /** The turn ended before the answer was complete. */
+  status?: "cancelled";
+  /** A tool call shown as a status line (no text, never its arguments). */
+  tool?: { skill: string; state: "running" | "waiting" | "done" | "error" | "skipped"; errorCode?: string };
 };
 
 export type Conversation = {
@@ -45,7 +52,6 @@ function write(next: Conversation[]) {
 }
 
 type BackendConversation = { id: string; title: string | null; created_at: string; updated_at: string };
-type BackendMessage = { id: string; role: "user" | "assistant"; parts: { text?: unknown }[]; created_at: string };
 
 async function api<T>(path: string, init?: RequestInit): Promise<T | undefined> {
   try {
@@ -88,15 +94,9 @@ async function loadList() {
 export async function loadMessages(id: string): Promise<void> {
   const found = read().find((c) => c.id === id);
   if (!found || found.messagesLoaded) return;
-  const rows = await api<BackendMessage[]>(`/${id}/messages`);
+  const rows = await api<unknown[]>(`/${id}/messages`);
   if (!rows) return;
-  const messages: Message[] = rows.map((m) => ({
-    id: m.id,
-    role: m.role,
-    content: m.parts.map((p) => (typeof p.text === "string" ? p.text : "")).join(""),
-    createdAt: Date.parse(m.created_at),
-    via: "text",
-  }));
+  const messages: Message[] = toHistory(rows).map((m) => ({ ...m, via: "text" as const }));
   const current = read().find((c) => c.id === id);
   if (!current || current.messagesLoaded) return;
   // Anything sent while this request was in flight is newer than what the backend returned.
