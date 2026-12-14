@@ -1,0 +1,162 @@
+"use client";
+
+import { useState } from "react";
+import { MAX_AREAS, MAX_DESKS, MAX_FLOORS, ZONES, ZONE_IDS, areaInfo, planVacate, seatLabel, type Assistant, type OfficeConfig, type OpResult, type Vacate, type ZoneId } from "@/lib/assistants";
+import { Modal } from "./Modal";
+
+type Ops = {
+  addFloor: () => number;
+  renameFloor: (i: number, name: string) => void;
+  setZones: (i: number, zones: ZoneId[]) => void;
+  addArea: (floor: number, name: string, desks: number) => string | null;
+  updateArea: (id: string, p: { name?: string; desks?: number }) => OpResult;
+  removeArea: (id: string) => OpResult;
+  removeFloor: (i: number) => OpResult;
+};
+
+/** A name you type; it is saved when you leave the field, so the history gets one line, not one per letter. */
+function NameField({ value, label, onCommit }: { value: string; label: string; onCommit: (v: string) => void }) {
+  const [v, setV] = useState(value);
+  return <input aria-label={label} className="input !h-9 !py-1.5 min-w-0 flex-1" maxLength={40} value={v} onChange={(e) => setV(e.target.value)} onBlur={() => (v.trim() ? onCommit(v) : setV(value))} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} autoComplete="off" />;
+}
+
+const round = "grid size-8 place-items-center rounded-full border border-line bg-[var(--glass-solid)] text-base transition hover:bg-[var(--glass-strong)] disabled:opacity-40";
+
+/**
+ * Floors, areas and desks. Nothing here deletes a person: whatever would leave someone without a desk
+ * first shows who moves where and asks, and if there is no room it says so and does nothing.
+ */
+export function OrganizeDialog({ cfg, list, ops, onClose }: { cfg: OfficeConfig; list: Assistant[]; ops: Ops; onClose: () => void }) {
+  const [ask, setAsk] = useState<Vacate | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const plan = ask ? planVacate(cfg, list, ask) : null;
+  const who = (floor: number) => list.filter((a) => areaInfo(cfg, a.areaId)?.floor === floor).length;
+
+  const done = (r: OpResult) => {
+    setMsg(r.ok ? null : (r.reason ?? "No se pudo."));
+    setAsk(null);
+  };
+  const resize = (areaId: string, desks: number) => {
+    setMsg(null);
+    const info = areaInfo(cfg, areaId);
+    if (!info || desks < 1 || desks > MAX_DESKS) return;
+    if (desks < info.area.desks && planVacate(cfg, list, { kind: "resize", areaId, desks }).there.length > 0) return setAsk({ kind: "resize", areaId, desks });
+    done(ops.updateArea(areaId, { desks }));
+  };
+  const confirm = () => {
+    if (!ask) return;
+    if (ask.kind === "floor") done(ops.removeFloor(ask.index));
+    else if (ask.kind === "area") done(ops.removeArea(ask.areaId));
+    else done(ops.updateArea(ask.areaId, { desks: ask.desks }));
+  };
+
+  const askBox = plan && (
+    <div role="alertdialog" aria-labelledby="org-ask" className="mt-3 rounded-2xl border border-line bg-[var(--glass-strong)] p-3.5 text-sm">
+      <p id="org-ask" className="font-medium">
+        {plan.fits ? `Esto deja sin puesto a ${plan.there.length === 1 ? plan.there[0].name : `${plan.there.length} asistentes`}. No se pierde nadie:` : `No hay puestos libres para ${plan.there.map((a) => a.name).join(", ")}.`}
+      </p>
+      {plan.fits ? (
+        <ul className="mt-1.5 grid gap-0.5 text-muted">
+          {plan.moves.map((m) => (
+            <li key={m.id}>
+              {m.name} pasa a {seatLabel(cfg, m.to)}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-1 text-muted">Faltan {plan.there.length - plan.free} puestos. Agrega puestos en otra área o da de baja a quien ya no necesites, y vuelve a intentarlo.</p>
+      )}
+      <div className="mt-3 flex gap-2">
+        <button type="button" className="cbtn" onClick={() => setAsk(null)}>
+          {plan.fits ? "Cancelar" : "Entendido"}
+        </button>
+        {plan.fits && (
+          <button type="button" className="cbtn cbtn--primary glass-pill" onClick={confirm}>
+            Mover y continuar
+          </button>
+        )}
+      </div>
+    </div>
+  );
+
+  return (
+    <Modal title="Organizar la oficina" subtitle="Pisos, áreas y puestos. Todo cambio queda en el historial." onClose={onClose} wide labelId="org-title">
+      <div className="grid gap-4">
+        {cfg.floors.map((f, fi) => (
+          <section key={fi} className="grid gap-3 rounded-2xl border border-line bg-[var(--glass-solid)] p-3.5" aria-label={f.name}>
+            <div className="flex flex-wrap items-center gap-2">
+              <NameField key={f.name} value={f.name} label={`Nombre del piso ${fi + 1}`} onCommit={(v) => ops.renameFloor(fi, v)} />
+              <span className="text-[13px] text-subtle">
+                {who(fi)} {who(fi) === 1 ? "persona" : "personas"} · {f.areas.reduce((n, a) => n + a.desks, 0)} puestos
+              </span>
+              <button type="button" className="cbtn" disabled={cfg.floors.length <= 1} onClick={() => (setMsg(null), who(fi) ? setAsk({ kind: "floor", index: fi }) : done(ops.removeFloor(fi)))} data-tip={cfg.floors.length <= 1 ? "La oficina necesita al menos un piso" : undefined} data-tip-pos="top">
+                Quitar piso
+              </button>
+            </div>
+            <ul className="grid gap-2">
+              {f.areas.map((a) => {
+                const n = list.filter((x) => x.areaId === a.id).length;
+                return (
+                  <li key={a.id} className="flex flex-wrap items-center gap-2">
+                    <NameField key={a.name} value={a.name} label={`Nombre del área ${a.name}`} onCommit={(v) => done(ops.updateArea(a.id, { name: v }))} />
+                    <div role="group" aria-label={`Puestos de ${a.name}`} className="flex items-center gap-1.5">
+                      <button type="button" className={round} aria-label="Quitar un puesto" disabled={a.desks <= 1} onClick={() => resize(a.id, a.desks - 1)}>
+                        −
+                      </button>
+                      <span className="min-w-[4.5rem] text-center text-sm tabular-nums" aria-live="polite">
+                        {a.desks} {a.desks === 1 ? "puesto" : "puestos"}
+                      </span>
+                      <button type="button" className={round} aria-label="Agregar un puesto" disabled={a.desks >= MAX_DESKS} onClick={() => resize(a.id, a.desks + 1)}>
+                        +
+                      </button>
+                    </div>
+                    <span className="w-24 text-[13px] text-subtle">{n} {n === 1 ? "persona" : "personas"}</span>
+                    <button type="button" className="cbtn" disabled={f.areas.length <= 1} onClick={() => (setMsg(null), n ? setAsk({ kind: "area", areaId: a.id }) : done(ops.removeArea(a.id)))} data-tip={f.areas.length <= 1 ? "Cada piso necesita al menos un área" : undefined} data-tip-pos="top">
+                      Quitar
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            <div role="group" aria-label={`Zonas comunes de ${f.name}`} className="flex flex-wrap items-center gap-1.5">
+              <span className="mr-1 text-sm text-muted">Zonas comunes</span>
+              <span className="rounded-full border border-line px-3 py-1 text-sm opacity-70">Piscina y café</span>
+              {ZONE_IDS.map((z) => {
+                const on = (f.zones ?? []).includes(z);
+                return (
+                  <button key={z} type="button" aria-pressed={on} data-tip={ZONES[z].hint} data-tip-pos="top" onClick={() => ops.setZones(fi, on ? (f.zones ?? []).filter((x) => x !== z) : [...(f.zones ?? []), z])} className="rounded-full border border-line bg-[var(--glass-solid)] px-3 py-1 text-sm transition aria-pressed:border-[var(--accent)] aria-pressed:font-medium aria-pressed:shadow-[0_0_0_1px_var(--accent)]">
+                    {on ? "✓ " : "+ "}
+                    {ZONES[z].label}
+                  </button>
+                );
+              })}
+            </div>
+            <div>
+              <button type="button" className="cbtn" disabled={f.areas.length >= MAX_AREAS} onClick={() => (setMsg(null), ops.addArea(fi, "", 6))}>
+                + Agregar área
+              </button>
+              {f.areas.length >= MAX_AREAS && <span className="ml-2 text-[13px] text-subtle">Hasta {MAX_AREAS} áreas por piso</span>}
+            </div>
+            {ask && ((ask.kind === "floor" && ask.index === fi) || (ask.kind !== "floor" && f.areas.some((a) => a.id === ask.areaId))) && askBox}
+          </section>
+        ))}
+        {msg && (
+          <p role="alert" className="rounded-2xl border border-[var(--danger,#e5484d)] p-3 text-sm">
+            {msg}
+          </p>
+        )}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <button type="button" className="cbtn" disabled={cfg.floors.length >= MAX_FLOORS} onClick={() => (setMsg(null), ops.addFloor())}>
+              + Agregar piso
+            </button>
+            {cfg.floors.length >= MAX_FLOORS && <span className="ml-2 text-[13px] text-subtle">Hasta {MAX_FLOORS} pisos</span>}
+          </div>
+          <button type="button" className="cbtn cbtn--primary glass-pill" onClick={onClose}>
+            Listo
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}

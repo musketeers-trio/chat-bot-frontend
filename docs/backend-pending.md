@@ -17,6 +17,23 @@ Todo esto ya está construido y probado en el frontend (compila, tipos y lint). 
 
 Formas exactas de los tickets (campos, estados, errores): `docs/support-contract.md`.
 
+## Oficina de asistentes (sección "Oficina")
+
+Hoy la empresa solo tiene un asistente. La pantalla `/empresa/oficina` deja crear varios, ponerlos en una oficina en 3D (12 escenarios; hasta 12 pisos, cada piso con hasta 6 áreas y cada área con 1 a 24 puestos), elegir en qué puesto se sienta cada uno, moverte tú por la oficina y recibir avisos de los asistentes, darles órdenes y ver el historial. **Todo vive en `localStorage` del navegador** (`cb.office.v1.<companyId>`, `cb.office.cfg.v1.<companyId>`, `cb.office.trace.v1.<companyId>`) y la pantalla lo avisa. Para que sea real hace falta:
+
+| # | Endpoint sugerido | Para qué | Qué hace el frontend mientras no exista |
+| --- | --- | --- | --- |
+| 10 | `GET/POST /api/v1/company/assistants`, `PATCH/DELETE /api/v1/company/assistants/:id` | CRUD de asistentes: nombre, puesto, tarea, instrucciones, canal, tono, `voiceId`, `active`, puesto (`areaId` + `slot`), aspecto (`look`: peinado, ropa, pantalón, sombrero, gafas, audífonos, bufanda, logo) y lugar de descanso (`rest`: `cafe` \| `agua`) | Guarda en el navegador |
+| 11 | `GET/PUT /api/v1/company/office` `{ env: "oficina" \| "campo" \| "playa" \| "selva" \| "desierto" \| "nieve" \| "navidad" \| "mar" \| "espacio" \| "dulces" \| "castillo" \| "neon", floors: [{ name, areas: [{ id, name, desks: 1..24 }], zones: ("cancha" \| "juegos" \| "jardin" \| "gym")[] }] (1..12 pisos, 1..6 áreas) }` | Escenario, pisos, áreas y puestos | Guarda en el navegador. Quitar un piso con asistentes los **mueve a puestos libres de abajo** (si no caben, no deja quitarlo); el backend debe hacer lo mismo y registrar el cambio de `desk` |
+| 12 | `POST /api/v1/company/assistants/:id/orders` `{ text }` | Orden en texto libre ("conéctate a X"). Estados: `registrada` → `en_curso` → `hecha` \| `fallo`, con el motivo si falla | Solo queda **registrada** en el historial y la pantalla dice que nada la ejecuta aún |
+| 13 | `GET /api/v1/company/assistants/:id/trace` y `GET /api/v1/company/trace` | Historial: quién (correo), qué, cuándo; cambios, contrataciones, bajas y órdenes con su estado | Historial local (máx. 300 eventos) |
+| 14 | `GET /api/v1/company/notices`, `POST /api/v1/company/notices/:id/answer` `{ answer }`. Item: `{ id, assistantId, kind: "pregunta" \| "aprobacion" \| "aviso", text, options[], status: "abierto" \| "respondido", answer?, at }` | Lo que un asistente quiere decirle a la persona ("Te toca"): marca roja en 3D, dock, panel con filtros y Enter | **Simulado**: hay un botón "Simular avisos" y todo se marca como aviso de ejemplo. Las respuestas quedan en el historial local |
+| 15 | Voz por asistente (`voiceId`) | Hoy la voz es global por empresa | El selector guarda `voiceId` en el asistente, sin efecto |
+
+**Comportamiento "sin nada que hacer":** un asistente con órdenes abiertas (`registrada` o `en_curso`) se queda en su puesto; sin órdenes abiertas sale solo a las zonas comunes. Como el servidor aún no ejecuta órdenes, el frontend deja a la persona cerrarlas a mano ("Marcar como hecha", queda en el historial). Cuando exista el endpoint 12, el estado lo cambia el servidor y esa acción manual sobra.
+
+El backend debe validar empresa y rol en cada llamada y limitar los asistentes por empresa a los puestos que existan (la interfaz ya no tiene tope fijo; el máximo teórico es 12 pisos × 6 áreas × 24 puestos). Reubicar a las personas al quitar o achicar áreas y pisos debe ser una sola operación atómica en el servidor. La posición de "Tú" caminando por la oficina es solo local y no se guarda; el aspecto de "Tú" (`look`) se guarda hoy en el navegador y debería ir al perfil de cada usuario. `rest` de un asistente acepta `cafe`, `agua` o una de las zonas extra del piso.
+
 ## Una cosa más que conviene arreglar
 
 El registro usa **el correo como nombre de empresa** cuando la persona no escribe uno (en el panel de admin se ve un correo como título de empresa). Sugerencia: exigir `company` no vacío en `/auth/register` o mostrar un nombre derivado del dominio.

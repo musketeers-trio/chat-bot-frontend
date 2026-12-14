@@ -27,7 +27,7 @@ import {
 } from "@/lib/platform";
 import { Character } from "../character/Character";
 import Link from "next/link";
-import { IconBrain, IconBuilding, IconChat, IconCheck, IconMail, IconPulse, IconChevron, IconGrid, IconKey, IconRules, IconSparkle, IconX } from "../icons";
+import { IconBrain, IconBuilding, IconTeam, IconChat, IconCheck, IconMail, IconPulse, IconChevron, IconGrid, IconKey, IconRules, IconSparkle, IconX } from "../icons";
 import { checkModels, useProviders, type ModelCheck } from "@/lib/providers";
 import { SkillsTab } from "./Skills";
 import { VBars } from "./charts";
@@ -35,12 +35,13 @@ import { ChangePassword } from "./ChangePassword";
 import { MuskFab } from "./MuskFab";
 import { CompanySupport } from "./Support";
 import { Logs } from "./Logs";
+import { Office } from "./office/Office";
 import { Tracking } from "./Tracking";
 import { needsAttention, useSupport } from "@/lib/support";
 import { Shell } from "./Shell";
 import { Field, fmtDate, fmtNum, SecretBanner, StatusPill, Switch } from "./ui";
 
-type Section = "resumen" | "keys" | "skills" | "ia" | "reglas" | "perfil" | "logs" | "seguimiento" | "soporte";
+type Section = "resumen" | "oficina" | "keys" | "skills" | "ia" | "reglas" | "perfil" | "logs" | "seguimiento" | "soporte";
 
 const COMPANY_TOUR = [
   { title: "Bienvenido a tu panel", body: "Aquí conectas tu app con Musk y decides cómo se comporta tu asistente. Te lo muestro en 30 segundos." },
@@ -63,7 +64,7 @@ export function Company() {
   usePanelNav(
     "/empresa",
     useCallback(({ s, f }: { s: string; f?: string }) => {
-      const ok = s === "resumen" || s === "keys" || s === "skills" || s === "ia" || s === "reglas" || s === "perfil" || s === "logs" || s === "seguimiento" || s === "soporte";
+      const ok = s === "resumen" || s === "oficina" || s === "keys" || s === "skills" || s === "ia" || s === "reglas" || s === "perfil" || s === "logs" || s === "seguimiento" || s === "soporte";
       setSection(ok ? (s as Section) : "resumen");
       setTicket(s === "soporte" ? f : undefined);
     }, []),
@@ -87,7 +88,7 @@ export function Company() {
   const missingAi = live && !c.byok;
   return (
     <Shell
-      title={section === "resumen" || !live ? c.name : { keys: "Keys y conexión", skills: "Skills", ia: "Proveedor de IA", reglas: "Reglas y límites", perfil: "Perfil de la empresa", logs: "Logs", seguimiento: "Seguimiento", soporte: "Soporte" }[section]}
+      title={section === "resumen" || !live ? c.name : { oficina: "Tu oficina", keys: "Keys y conexión", skills: "Skills", ia: "Proveedor de IA", reglas: "Reglas y límites", perfil: "Perfil de la empresa", logs: "Logs", seguimiento: "Seguimiento", soporte: "Soporte" }[section]}
       subtitle="Mi panel"
       tour={live ? { id: `empresa.${session.email}`, steps: COMPANY_TOUR } : undefined}
       active={section}
@@ -96,6 +97,7 @@ export function Company() {
         live
           ? [
               { id: "resumen", label: "Resumen", icon: <IconGrid size={19} />, tip: "Estado de tu asistente y siguientes pasos" },
+              { id: "oficina", label: "Oficina", icon: <IconTeam size={19} />, tip: "Contrata asistentes, dile a cada uno qué hace y cómo se ve" },
               { id: "keys", label: "Keys", icon: <IconKey size={19} />, badge: activeKeys(keysOf(p, c.id)).length || undefined, tip: "Crea las keys con las que tu app se conecta a Musk" },
               { id: "skills", label: "Skills", icon: <IconSparkle size={19} />, tip: "Dile al asistente qué puede hacer en tu app" },
               { id: "ia", label: "Tu IA", icon: <IconBrain size={19} />, badge: missingAi ? "!" : undefined, hot: missingAi, tip: "Conecta tu proveedor de IA (tu propia key)" },
@@ -379,6 +381,7 @@ function Approved({ c, p, section, go, ticket }: { c: CompanyT; p: Platform; sec
       </section>
       </>}
 
+      {section === "oficina" && <Office companyId={c.id} companyName={c.name} actor={c.adminEmail} />}
       {section === "keys" && <KeysTab c={c} p={p} onSecret={setSecret} />}
       {section === "skills" && <SkillsTab />}
       {section === "ia" && <ProviderTab c={c} />}

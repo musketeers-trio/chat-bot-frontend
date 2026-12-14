@@ -1,0 +1,359 @@
+/* The office: the 3D stage, the name tags over each person and the "hire" button on the free desk. */
+
+.office {
+  position: relative;
+  height: min(68vh, 640px);
+  min-height: 420px;
+  border-radius: 28px;
+  overflow: hidden;
+}
+/* each scenery gets its own sky */
+.office[data-env="campo"] {
+  background: linear-gradient(180deg, #bfe3ff 0%, #e6f4ff 55%, #f2fbf0 100%);
+}
+.office[data-env="espacio"] {
+  background:
+    radial-gradient(1.4px 1.4px at 9% 16%, #fff, transparent),
+    radial-gradient(1px 1px at 22% 62%, #fff, transparent),
+    radial-gradient(1.6px 1.6px at 37% 28%, #cfe0ff, transparent),
+    radial-gradient(1px 1px at 51% 78%, #fff, transparent),
+    radial-gradient(1.4px 1.4px at 66% 14%, #fff, transparent),
+    radial-gradient(1px 1px at 78% 52%, #cfe0ff, transparent),
+    radial-gradient(1.6px 1.6px at 91% 30%, #fff, transparent),
+    radial-gradient(1px 1px at 88% 84%, #fff, transparent),
+    radial-gradient(1px 1px at 14% 90%, #fff, transparent),
+    linear-gradient(180deg, #0a0e2c 0%, #1a1e4a 60%, #2a2766 100%);
+}
+.office[data-env="playa"] {
+  background: linear-gradient(180deg, #8fd3ff 0%, #d9f1ff 52%, #fdf0c9 100%);
+}
+.office[data-env="nieve"] {
+  background: linear-gradient(180deg, #b8cfe8 0%, #e8f1fa 58%, #f8fbff 100%);
+}
+.office[data-env="dulces"] {
+  background: linear-gradient(180deg, #ffd0e8 0%, #ffe6f2 55%, #fff4cf 100%);
+}
+.office[data-env="selva"] {
+  background: linear-gradient(180deg, #b9e8c9 0%, #dff5e4 55%, #f1fae6 100%);
+}
+.office[data-env="desierto"] {
+  background: linear-gradient(180deg, #ffd9a0 0%, #ffecc8 55%, #fff6e0 100%);
+}
+.office[data-env="navidad"] {
+  background:
+    radial-gradient(2px 2px at 12% 20%, #fff, transparent),
+    radial-gradient(2px 2px at 35% 55%, #fff, transparent),
+    radial-gradient(2px 2px at 58% 18%, #fff, transparent),
+    radial-gradient(2px 2px at 80% 42%, #fff, transparent),
+    radial-gradient(2px 2px at 92% 12%, #fff, transparent),
+    linear-gradient(180deg, #9db8d6 0%, #dce9f5 60%, #f4f9ff 100%);
+}
+.office[data-env="mar"] {
+  background: linear-gradient(180deg, #5ec2e8 0%, #2b8fb8 55%, #17658a 100%);
+}
+.office[data-env="castillo"] {
+  background: linear-gradient(180deg, #c4cfe6 0%, #e4e9f4 55%, #f3efe4 100%);
+}
+.office[data-env="neon"] {
+  background:
+    radial-gradient(1.4px 1.4px at 15% 18%, #fff, transparent),
+    radial-gradient(1px 1px at 44% 30%, #f0abfc, transparent),
+    radial-gradient(1.4px 1.4px at 73% 14%, #fff, transparent),
+    radial-gradient(1px 1px at 90% 36%, #67e8f9, transparent),
+    linear-gradient(180deg, #0d0a24 0%, #261552 60%, #4a1a6e 100%);
+}
+:root[data-theme="dark"] .office[data-env="campo"] {
+  background: linear-gradient(180deg, #1c2a44 0%, #24385a 55%, #2a4a3c 100%);
+}
+:root[data-theme="dark"] .office[data-env="playa"] {
+  background: linear-gradient(180deg, #17304d 0%, #1f4a63 55%, #4a4630 100%);
+}
+:root[data-theme="dark"] .office[data-env="nieve"] {
+  background: linear-gradient(180deg, #1b2740 0%, #2a3a57 60%, #3a4a66 100%);
+}
+:root[data-theme="dark"] .office[data-env="dulces"] {
+  background: linear-gradient(180deg, #3a2040 0%, #4a2a50 55%, #4a3a3a 100%);
+}
+:root[data-theme="dark"] .office[data-env="selva"] {
+  background: linear-gradient(180deg, #12302a 0%, #1b4636 60%, #2a5a3a 100%);
+}
+:root[data-theme="dark"] .office[data-env="desierto"] {
+  background: linear-gradient(180deg, #3a2a40 0%, #5a3a3a 55%, #6a5030 100%);
+}
+:root[data-theme="dark"] .office[data-env="navidad"] {
+  background: linear-gradient(180deg, #1a2540 0%, #2a3a5a 60%, #3a4a66 100%);
+}
+:root[data-theme="dark"] .office[data-env="mar"] {
+  background: linear-gradient(180deg, #0f4a6a 0%, #0b3552 55%, #08243d 100%);
+}
+:root[data-theme="dark"] .office[data-env="castillo"] {
+  background: linear-gradient(180deg, #1f2740 0%, #2c3552 60%, #3a3a46 100%);
+}
+.office canvas {
+  display: block;
+  touch-action: pan-y;
+  cursor: grab;
+}
+.office canvas:active {
+  cursor: grabbing;
+}
+.office__loading {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  font-size: 14px;
+  color: var(--fg-muted);
+}
+/* name tags and the hire button sit in a layer over the canvas; the scene moves each one into place */
+.office__labels {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.olabel {
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 0;
+}
+.ohire.olabel {
+  pointer-events: auto;
+}
+.office__empty {
+  position: absolute;
+  left: 50%;
+  bottom: 22px;
+  translate: -50% 0;
+  width: min(360px, calc(100% - 32px));
+  padding: 22px;
+  border-radius: 24px;
+  text-align: center;
+}
+
+/* name tag over each person: the dot says whether it is answering */
+.otag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px 0 8px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--fg);
+  background: var(--glass-strong, rgba(255, 255, 255, 0.85));
+  border: 1px solid var(--line, rgba(0, 0, 0, 0.1));
+  box-shadow: 0 6px 16px -8px rgba(0, 0, 0, 0.35);
+  user-select: none;
+}
+.otag i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #94a3b8;
+}
+.otag[data-on="true"] i {
+  background: #22c55e;
+}
+.otag[data-sel="true"] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent), 0 6px 16px -8px rgba(0, 0, 0, 0.35);
+}
+.otag--inline {
+  height: 20px;
+  padding: 0 8px 0 6px;
+  font-size: 11.5px;
+  font-weight: 500;
+  box-shadow: none;
+}
+
+/* the one invitation in the room: the next free desk */
+.ohire {
+  height: 30px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--accent-fg, #fff);
+  background: var(--accent);
+  box-shadow: 0 8px 20px -8px color-mix(in oklab, var(--accent) 70%, transparent);
+  cursor: pointer;
+  transition: transform 0.15s;
+}
+.ohire:hover {
+  transform: translateY(-1px);
+}
+.ohire:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ohire {
+    transition: none;
+  }
+}
+
+/* "descansa" next to the name of a paused assistant */
+.otag em {
+  font-style: normal;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--fg-muted);
+}
+/* names of the pool and the café, small and quiet */
+.ozone {
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--fg-muted);
+  background: color-mix(in oklab, var(--bg) 70%, transparent);
+  backdrop-filter: blur(6px);
+}
+
+/* the dock: a face for each assistant, along the bottom of the scene */
+.office {
+  position: relative;
+}
+.odock {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  translate: -50% 0;
+  display: flex;
+  gap: 6px;
+  max-width: calc(100% - 24px);
+  padding: 6px 8px;
+  border-radius: 999px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  z-index: 3;
+}
+.odock::-webkit-scrollbar {
+  display: none;
+}
+.odock__item {
+  position: relative;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  padding: 2px;
+  transition: transform 0.15s;
+}
+.odock__item:hover {
+  transform: translateY(-3px);
+}
+.odock__item[aria-current="true"] {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.odock__item:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
+}
+.odock__dot {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #94a3b8;
+  border: 2px solid var(--bg, #fff);
+}
+.odock__dot[data-on="true"] {
+  background: #22c55e;
+}
+.odock__badge {
+  position: absolute;
+  right: -3px;
+  top: -3px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #fff;
+  font-size: 11px;
+  line-height: 17px;
+  text-align: center;
+}
+/* the hint chip and the tags that move with the scene */
+.ohint {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  z-index: 3;
+  max-width: calc(100% - 24px);
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  pointer-events: none;
+}
+.ohint kbd {
+  padding: 0 5px;
+  border-radius: 6px;
+  border: 1px solid var(--line, rgba(0, 0, 0, 0.2));
+  font: inherit;
+  font-weight: 600;
+}
+.oalert.olabel {
+  pointer-events: auto;
+  height: 22px;
+  min-width: 22px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.oarea.olabel {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg-muted);
+  background: var(--glass-strong, rgba(255, 255, 255, 0.7));
+  padding: 1px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.ome.olabel {
+  font-size: 12px;
+  font-weight: 700;
+  color: #1c1917;
+  background: #facc15;
+  padding: 1px 8px;
+  border-radius: 999px;
+}
+
+/* "escribiendo…": the dots move so you can tell it is working */
+.oact {
+  font-style: normal;
+  font-weight: 500;
+  color: var(--accent);
+}
+.odots {
+  display: inline-block;
+  width: 1.1em;
+  overflow: hidden;
+  vertical-align: bottom;
+  animation: odots 1.2s steps(4) infinite;
+}
+@keyframes odots {
+  from {
+    width: 0;
+  }
+  to {
+    width: 1.1em;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .odots {
+    animation: none;
+  }
+}
