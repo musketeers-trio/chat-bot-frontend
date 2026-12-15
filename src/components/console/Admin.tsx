@@ -13,6 +13,7 @@ import {
   createKey,
   keysOf,
   PROVIDERS,
+  REMOTE,
   rejectCompany,
   reactivateCompany,
   revokeKey,
@@ -24,10 +25,12 @@ import {
   type Platform,
 } from "@/lib/platform";
 import { Character, type BotState } from "../character/Character";
-import { IconBuilding, IconChevron, IconGrid, IconKey, IconMail, IconPulse, IconShield, IconSparkle, IconTeam, IconX } from "../icons";
+import { IconBuilding, IconChat, IconChevron, IconGrid, IconKey, IconMail, IconPulse, IconShield, IconSparkle, IconTeam, IconX } from "../icons";
 import { AdminKnowledge } from "./Knowledge";
 import { betaRequests, setBeta, useKnowledge } from "@/lib/knowledge";
 import { HBars, Spark } from "./charts";
+import { Tracking } from "./Tracking";
+import { Users } from "./Users";
 import { useSession } from "@/lib/auth";
 import { MuskFab } from "./MuskFab";
 import { AdminSupport } from "./Support";
@@ -39,7 +42,7 @@ import { Avatars } from "./Avatars";
 import { Shell } from "./Shell";
 import { Field, fmtAgo, fmtDate, fmtNum, fmtShort, SecretBanner, Sheet, StatusPill, Switch, Tabs } from "./ui";
 
-type Section = "resumen" | "empresas" | "oficina" | "gestion" | "keys" | "logs" | "soporte" | "conocimiento";
+type Section = "resumen" | "empresas" | "oficina" | "gestion" | "keys" | "usuarios" | "logs" | "seguimiento" | "soporte" | "conocimiento";
 type Filter = "todas" | CompanyStatus;
 type Secret = { secret: string; label: string };
 
@@ -68,7 +71,7 @@ export function Admin() {
   usePanelNav(
     "/admin",
     useCallback(({ s, f }: { s: string; f?: string }) => {
-      if (s !== "resumen" && s !== "empresas" && s !== "oficina" && s !== "gestion" && s !== "keys" && s !== "logs" && s !== "soporte" && s !== "conocimiento") s = "resumen";
+      if (s !== "resumen" && s !== "empresas" && s !== "oficina" && s !== "gestion" && s !== "keys" && s !== "usuarios" && s !== "logs" && s !== "seguimiento" && s !== "soporte" && s !== "conocimiento") s = "resumen";
       setTicket(s === "soporte" ? f : undefined);
       setFilter(s === "empresas" && (f === "pending" || f === "approved" || f === "rejected" || f === "suspended") ? f : "todas");
       setSection(s as Section);
@@ -85,19 +88,25 @@ export function Admin() {
 
   return (
     <Shell
-      title={{ resumen: "Hoy", empresas: "Empresas", oficina: "Oficina", gestion: "Gestión por empresa", keys: "Keys", soporte: "Soporte", logs: "Logs", conocimiento: "Conocimiento de marca" }[section]}
+      title={{ resumen: "Hoy", empresas: "Empresas", oficina: "Oficina", gestion: "Gestión por empresa", keys: "Keys", usuarios: "Usuarios", seguimiento: "Seguimiento", soporte: "Soporte", logs: "Logs", conocimiento: "Conocimiento de marca" }[section]}
       hideTitle={section === "resumen"}
       subtitle="Administración"
       tour={session ? { id: `admin.${session.email}`, steps: ADMIN_TOUR } : undefined}
       active={section}
-      onNav={(id) => go(id)}
+      onNav={(id) => go(id as Section)}
       nav={[
         { id: "resumen", label: "Hoy", icon: <IconGrid size={19} />, tip: "Lo que necesita tu atención y cómo va la plataforma" },
         { id: "empresas", label: "Empresas", icon: <IconBuilding size={19} />, badge: pending.length || undefined, hot: pending.length > 0, tip: "Aprueba, suspende y revisa cada empresa" },
         { id: "oficina", label: "Oficina", icon: <IconTeam size={19} />, tip: "Mira y administra la oficina de asistentes de cualquier empresa" },
         { id: "gestion", label: "Gestión", icon: <IconShield size={19} />, tip: "Equipo, Dots y avatares de cualquier empresa" },
         { id: "keys", label: "Keys", icon: <IconKey size={19} />, tip: "Emite y revoca las keys que conectan apps con Musk" },
+        ...(REMOTE ? [
+          { id: "usuarios", label: "Usuarios", icon: <IconShield size={19} />, tip: "Cuentas de la plataforma: crea usuarios del equipo, cambia contraseñas y desactiva accesos" },
+        ] : []),
         { id: "soporte", label: "Soporte", icon: <IconMail size={19} />, badge: needsAttention(support.tickets, "super") || undefined, hot: needsAttention(support.tickets, "super") > 0, tip: "Solicitudes de ayuda de las empresas" },
+        ...(REMOTE ? [
+          { id: "seguimiento", label: "Seguimiento", icon: <IconChat size={19} />, tip: "Qué le pasa a cada cliente de cada empresa: lo que escribe y sus problemas de conexión" },
+        ] : []),
         { id: "logs", label: "Logs", icon: <IconPulse size={19} />, tip: "Qué pasó en la plataforma y cada llamada que hacen las apps de las empresas" },
         { id: "conocimiento", label: "Conocimiento", icon: <IconSparkle size={19} />, badge: askedBeta || "Beta", hot: askedBeta > 0, tip: "Beta: las empresas enseñan a Musk su marca. Actívala por empresa" },
       ]}
@@ -127,6 +136,8 @@ export function Admin() {
       {section === "soporte" && <AdminSupport key={ticket ?? "all"} initialId={ticket} />}
       {section === "logs" && <Logs p={p} role="super" />}
       {section === "conocimiento" && <AdminKnowledge p={p} />}
+      {section === "usuarios" && REMOTE && <Users />}
+      {section === "seguimiento" && REMOTE && <Tracking companies={p.companies} />}
       <Copilot p={p} pending={pending.length} onSecret={setSecret} />
     </Shell>
   );
@@ -683,13 +694,13 @@ function Copilot({ p, pending, onSecret }: { p: Platform; pending: number; onSec
     }, 550);
   };
 
-  const confirm = (m: Msg) => {
+  const confirm = async (m: Msg) => {
     if (!m.confirm) return;
-    const r = m.confirm.run();
     setMsgs((l) => l.map((x) => (x.id === m.id ? { ...x, confirm: undefined } : x)));
+    const r = await m.confirm.run();
     say({ who: "musk", text: r.text });
     if (r.secret) onSecret(r.secret);
-    setMood("happy");
+    setMood(r.failed ? "neutral" : "happy");
   };
 
   const state: BotState = busy ? "thinking" : focus ? "listening" : "idle";
@@ -881,8 +892,9 @@ function ApproveSheet({ c, onSecret, onCancel }: { c: Company; onSecret: (s: Sec
           className="cbtn cbtn--primary glass-pill"
           disabled={!valid}
           onClick={() => {
-            const r = approveCompany(c.id, { cap: { rpm: rpmN, monthlyTokens: tokN }, keyLabel: withKey ? label : undefined });
-            if (r) onSecret(r);
+            void approveCompany(c.id, { cap: { rpm: rpmN, monthlyTokens: tokN }, keyLabel: withKey ? label : undefined }).then((r) => {
+              if (r.secret) onSecret(r.secret);
+            });
           }}
         >
           Aprobar {withKey ? "y emitir key" : ""}
@@ -1002,9 +1014,11 @@ function Companies({ p, filter, onSecret }: { p: Platform; filter: Filter; onSec
                         className="cbtn cbtn--danger"
                         disabled={!reason.trim()}
                         onClick={() => {
-                          suspendCompany(c.id, reason);
-                          setAsking(null);
-                          setReason("");
+                          void suspendCompany(c.id, reason).then((ok) => {
+                            if (!ok) return;
+                            setAsking(null);
+                            setReason("");
+                          });
                         }}
                       >
                         Confirmar suspensión
@@ -1083,7 +1097,7 @@ function CompanyDetail({ id, c, p, onSecret }: { id: string; c: Company; p: Plat
         <p className="mb-3 text-sm font-medium">Keys de {c.name}</p>
         {ks.length === 0 && <p className="text-sm text-muted">Todavía no tiene keys.</p>}
         {ks.map((k) => (
-          <KeyLine key={k.id} k={k} by="super" />
+          <KeyLine key={k.id} k={k} />
         ))}
         {c.status === "approved" && (
           <form
@@ -1091,9 +1105,11 @@ function CompanyDetail({ id, c, p, onSecret }: { id: string; c: Company; p: Plat
             onSubmit={(e) => {
               e.preventDefault();
               if (!label.trim()) return;
-              const r = createKey(c.id, label, "super");
-              onSecret({ secret: r.secret, label: r.key.label });
-              setLabel("");
+              void createKey(c.id, label).then((r) => {
+                if (!r) return;
+                onSecret({ secret: r.secret, label: r.key.label });
+                setLabel("");
+              });
             }}
           >
             <input aria-label="Nombre de la nueva key" placeholder="Nombre de la key" className="input !h-11 !py-0 flex-1" value={label} onChange={(e) => setLabel(e.target.value)} />
@@ -1109,7 +1125,7 @@ function CompanyDetail({ id, c, p, onSecret }: { id: string; c: Company; p: Plat
 
 /* ---------- keys ---------- */
 
-function KeyLine({ k, by }: { k: Platform["keys"][number]; by: "super" | "company" }) {
+function KeyLine({ k }: { k: Platform["keys"][number] }) {
   const [sure, setSure] = useState(false);
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-line py-2.5 first:border-0">
@@ -1126,7 +1142,7 @@ function KeyLine({ k, by }: { k: Platform["keys"][number]; by: "super" | "compan
       ) : sure ? (
         <span className="flex items-center gap-2 text-sm">
           ¿Revocar?
-          <button className="cbtn cbtn--danger !h-8" onClick={() => revokeKey(k.id, by)}>
+          <button className="cbtn cbtn--danger !h-8" onClick={() => revokeKey(k.id)}>
             Sí
           </button>
           <button className="cbtn !h-8" onClick={() => setSure(false)}>
@@ -1156,9 +1172,11 @@ function Keys({ p, onSecret }: { p: Platform; onSecret: (s: Secret) => void }) {
         onSubmit={(e) => {
           e.preventDefault();
           if (!chosen || !label.trim()) return;
-          const r = createKey(chosen, label, "super");
-          onSecret({ secret: r.secret, label: r.key.label });
-          setLabel("");
+          void createKey(chosen, label).then((r) => {
+            if (!r) return;
+            onSecret({ secret: r.secret, label: r.key.label });
+            setLabel("");
+          });
         }}
       >
         <Field label="Empresa">
@@ -1219,7 +1237,7 @@ function RevokeButton({ id, disabled }: { id: string; disabled: boolean }) {
   return sure ? (
     <span className="flex items-center gap-2 text-sm">
       ¿Revocar?
-      <button className="cbtn cbtn--danger !h-8" onClick={() => revokeKey(id, "super")}>
+      <button className="cbtn cbtn--danger !h-8" onClick={() => revokeKey(id)}>
         Sí
       </button>
       <button className="cbtn !h-8" onClick={() => setSure(false)}>

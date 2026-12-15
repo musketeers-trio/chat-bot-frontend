@@ -29,6 +29,9 @@ export type Settings = {
   season: SeasonPref;
   /** Settings revision, for one-time migrations */
   rev?: number;
+  /** Small on/off preferences of the interface (sound, collapsed sidebar, tours seen...), by key */
+  prefs: Record<string, boolean>;
+  theme: "dark" | "light";
 };
 
 export const DEFAULTS: Settings = {
@@ -44,6 +47,8 @@ export const DEFAULTS: Settings = {
   costume: "liquido",
   season: "auto",
   rev: 2,
+  prefs: {},
+  theme: "light",
 };
 
 export const ACCENTS: { label: string; hex: string }[] = [
@@ -74,13 +79,18 @@ export const TONES: Record<Tone, { label: string; hint: string }> = {
   calmado: { label: "Calmado", hint: "Pausado y sereno" },
 };
 
-const KEY = "cb.settings.v1";
 const EVENT = "cb-settings";
 let cache: Settings | null = null;
 const HEX = /^#[0-9a-f]{6}$/i;
 
 function sanitize(raw: Partial<Settings>): Settings {
   const s = { ...DEFAULTS, ...raw };
+  // rev 2: "Líquido" became the default character. Saved settings from before it
+  // still carry the old default (Burbuja), so they move to the new one once.
+  if ((raw.rev ?? 1) < 2) {
+    if (s.costume === "burbuja") s.costume = "liquido";
+    s.rev = 2;
+  }
   // rev 2: "Líquido" became the default character. Saved settings from before it
   // still carry the old default (Burbuja), so they move to the new one once.
   if ((raw.rev ?? 1) < 2) {
@@ -95,13 +105,92 @@ function sanitize(raw: Partial<Settings>): Settings {
   // old default said "tócame para hablar": tapping now makes it react instead
   if (s.subtitle.startsWith("Escríbeme o tócame para hablar por voz")) s.subtitle = DEFAULTS.subtitle;
   if (!Array.isArray(s.starters)) s.starters = DEFAULTS.starters;
+  if (s.theme !== "dark") s.theme = "light";
+  s.prefs =
+    typeof s.prefs === "object" && s.prefs !== null && !Array.isArray(s.prefs)
+      ? Object.fromEntries(Object.entries(s.prefs).filter(([, v]) => typeof v === "boolean"))
+      : {};
   return s;
+}
+
+/*
+ * Two modes, decided at build time by NEXT_PUBLIC_API_URL:
+ *  - Backend: the settings belong to the signed-in person and live in the backend database
+ *    (/api/backend/me/settings). The screen keeps a copy in memory so a color picker stays
+ *    instant; changes are saved a moment after the last one. Nothing is kept in the browser.
+ *  - Local (no backend): this browser's localStorage, as in the prototype.
+ */
+const BACKEND = !!process.env.NEXT_PUBLIC_API_URL;
+const REMOTE = "/api/backend/me/settings";
+const LOCAL_KEY = "cb.settings.v1";
+const SAVE_DELAY_MS = 500;
+
+let loading: Promise<void> | null = null;
+let loaded = !BACKEND; // local settings are known right away
+let saveTimer: ReturnType<typeof setTimeout> | undefined;
+
+async function fetchRemote(): Promise<Partial<Settings> | null | undefined> {
+  try {
+    const res = await fetch(REMOTE, { headers: { Accept: "application/json" }, cache: "no-store" });
+    if (!res.ok) return undefined; // signed out, or the server is down: keep what is shown
+    const body = (await res.json()) as { data?: { settings?: Partial<Settings> | null } };
+    return body.data?.settings ?? null;
+  } catch {
+    return undefined;
+  }
+}
+
+async function putRemote(value: Settings) {
+  try {
+    await fetch(REMOTE, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ settings: value }),
+    });
+  } catch {}
+}
+
+/** Reads the person's settings once (backend mode). */
+function loadRemote(): Promise<void> {
+  loading ??= (async () => {
+    const remote = await fetchRemote();
+    if (remote === undefined) {
+      loading = null; // try again on the next subscription
+      return;
+    }
+    cache = sanitize(remote ?? {});
+    loaded = true;
+    window.dispatchEvent(new Event(EVENT));
+  })();
+  return loading;
+}
+
+/** Saves a change still waiting for its delay (call before signing out). */
+export async function flushSettings() {
+  if (!BACKEND || saveTimer === undefined || !loaded || !cache) return;
+  clearTimeout(saveTimer);
+  saveTimer = undefined;
+  await putRemote(cache);
+}
+
+/** Forget what was read for the previous person (sign-out, or signing in as someone else). */
+export function forgetSettings() {
+  clearTimeout(saveTimer);
+  saveTimer = undefined;
+  cache = null;
+  loading = null;
+  loaded = !BACKEND;
+  window.dispatchEvent(new Event(EVENT));
 }
 
 export function getSettings(): Settings {
   if (cache) return cache;
+  if (BACKEND) {
+    cache = sanitize({});
+    return cache;
+  }
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = localStorage.getItem(LOCAL_KEY);
     cache = sanitize(raw ? (JSON.parse(raw) as Partial<Settings>) : {});
   } catch {
     cache = DEFAULTS;
@@ -111,8 +200,12 @@ export function getSettings(): Settings {
 
 function subscribe(cb: () => void) {
   window.addEventListener(EVENT, cb);
+  if (BACKEND) {
+    if (!loaded) void loadRemote();
+    return () => window.removeEventListener(EVENT, cb);
+  }
   const onStorage = (e: StorageEvent) => {
-    if (e.key === KEY) {
+    if (e.key === LOCAL_KEY) {
       cache = null;
       cb();
     }
@@ -124,20 +217,51 @@ function subscribe(cb: () => void) {
   };
 }
 
+function saveSoon() {
+  if (!BACKEND) {
+    try {
+      localStorage.setItem(LOCAL_KEY, JSON.stringify(cache));
+    } catch {}
+    return;
+  }
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    // Never overwrite the saved settings with defaults before they were read.
+    void (loading ?? loadRemote()).then(() => {
+      if (loaded && cache) void putRemote(cache);
+    });
+  }, SAVE_DELAY_MS);
+}
+
 export function updateSettings(patch: Partial<Settings>) {
   cache = sanitize({ ...getSettings(), ...patch });
-  try {
-    localStorage.setItem(KEY, JSON.stringify(cache));
-  } catch {}
+  saveSoon();
   window.dispatchEvent(new Event(EVENT));
 }
 
 export function resetSettings() {
-  try {
-    localStorage.removeItem(KEY);
-  } catch {}
-  cache = null;
+  if (!BACKEND) {
+    try {
+      localStorage.removeItem(LOCAL_KEY);
+    } catch {}
+    cache = null;
+  } else {
+    cache = sanitize({});
+    saveSoon();
+  }
   window.dispatchEvent(new Event(EVENT));
+}
+
+/** `true` once the person's saved settings were read (their saved tours and preferences are known). */
+export function useSettingsLoaded(): boolean {
+  return useSyncExternalStore(
+    (cb) => {
+      window.addEventListener(EVENT, cb);
+      return () => window.removeEventListener(EVENT, cb);
+    },
+    () => loaded,
+    () => false,
+  );
 }
 
 export function useSettings() {
@@ -197,6 +321,7 @@ export function accentVars(accent: string): Record<string, string> {
 /** Applies the brand + character colors and header style to the whole page. */
 export function useApplyLook() {
   const [s] = useSettings();
+  const ready = useSettingsLoaded();
   useEffect(() => {
     const root = document.documentElement;
     for (const [k, v] of Object.entries({ ...accentVars(s.accent), ...toneVars(s.accent) })) {
@@ -204,4 +329,8 @@ export function useApplyLook() {
     }
     root.dataset.header = s.header;
   }, [s.accent, s.header]);
+  // The saved theme applies once the settings are read (before that: light, or what was picked).
+  useEffect(() => {
+    if (ready) document.documentElement.dataset.theme = s.theme;
+  }, [ready, s.theme]);
 }

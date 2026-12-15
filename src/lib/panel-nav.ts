@@ -20,6 +20,15 @@ export function goToPanel(go: Go): boolean {
   return !!detail.handled;
 }
 
+/** Runs `cb` every time the sidebar (or any button) asks for section `s`, even when it is already open. */
+export function onPanelGo(s: string, cb: () => void): () => void {
+  const on = (e: Event) => {
+    if ((e as CustomEvent<Ask>).detail?.s === s) cb();
+  };
+  window.addEventListener(EVENT, on);
+  return () => window.removeEventListener(EVENT, on);
+}
+
 export const panelHref = (base: PanelBase, go: Go) =>
   `${base}${go.s && go.s !== "resumen" ? `/${go.s}` : ""}${go.f ? `?f=${encodeURIComponent(go.f)}` : ""}`;
 

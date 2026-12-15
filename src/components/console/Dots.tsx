@@ -1,18 +1,20 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { goToPanel } from "@/lib/panel-nav";
+import { goToPanel, onPanelGo } from "@/lib/panel-nav";
+import { toggleSkill, usableSkillIds } from "@/lib/dot-skills";
+import { listSkills, type Skill } from "@/lib/skills";
 import { EMOTIONS, useAvatars, type EmotionId } from "@/lib/avatars";
 import { mockDotReply } from "@/lib/dot-mock";
 import { playReply } from "@/lib/dot-player";
 import { EMOTION_INSTRUCTION, SAMPLE_REPLY } from "@/lib/emotion-tags";
 import { cleanOrigin, createDot, DOT_COLORS, EMPTY_DRAFT, embedSnippet, MAX_DOTS, MAX_ORIGINS, originAllowed, removeDot, setDotActive, updateDot, useDots, type Dot, type DotDraft, type DotPosition } from "@/lib/dots";
-import { AvatarView } from "./Avatars";
+import { AvatarView, MiniSwitch } from "./Avatars";
 import { Field, Switch } from "./ui";
 
 type Scope = { id: string; name: string };
 
-const draftOf = (d: Dot): DotDraft => ({ name: d.name, platform: d.platform, origins: d.origins, avatarId: d.avatarId, greeting: d.greeting, instructions: d.instructions, color: d.color, position: d.position, emotions: d.emotions, voice: d.voice, startOpen: d.startOpen });
+const draftOf = (d: Dot): DotDraft => ({ name: d.name, platform: d.platform, origins: d.origins, avatarId: d.avatarId, greeting: d.greeting, instructions: d.instructions, color: d.color, position: d.position, emotions: d.emotions, voice: d.voice, startOpen: d.startOpen, skillIds: d.skillIds });
 
 /** The company's Dots: helpers it embeds in its own platforms. Scoped to the company id. */
 export function Dots({ company, canOpenAvatars = false }: { company: Scope; canOpenAvatars?: boolean }) {
@@ -20,6 +22,7 @@ export function Dots({ company, canOpenAvatars = false }: { company: Scope; canO
   const avatars = useAvatars(company.id);
   const [editing, setEditing] = useState<string | "new" | null>(null);
   const current = editing && editing !== "new" ? dots.find((d) => d.id === editing) : undefined;
+  useEffect(() => onPanelGo("dots", () => setEditing(null)), []); // tapping "Dots" in the sidebar goes back to the list
 
   if (editing && (editing === "new" || current)) {
     return <Editor key={editing} company={company} dot={current} onDone={() => setEditing(null)} canOpenAvatars={canOpenAvatars} />;
@@ -41,24 +44,72 @@ export function Dots({ company, canOpenAvatars = false }: { company: Scope; canO
       ) : (
         <ul className="mt-4 grid gap-2">
           {dots.map((d) => (
-            <li key={d.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-line px-4 py-3">
-              <AvatarView avatar={avatars.find((a) => a.id === d.avatarId)} size={44} />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[15px] font-semibold">
-                  {d.name}
-                  {!d.active && <span className="ml-2 text-xs font-normal text-subtle">Pausado</span>}
-                </p>
-                <p className="truncate text-[13px] text-muted">
-                  {d.platform || "Sin plataforma"} · {d.origins.length} {d.origins.length === 1 ? "sitio" : "sitios"}
-                </p>
-              </div>
-              <Switch checked={d.active} onChange={(v) => setDotActive(company.id, d.id, v)} label={`Activar ${d.name}`} />
-              <button className="cbtn !h-9 !px-4 !text-sm" onClick={() => setEditing(d.id)}>
+            <li key={d.id} className="flex items-center gap-3 rounded-2xl border border-line px-4 py-4 transition hover:bg-[var(--glass-strong)]">
+              <button type="button" onClick={() => setEditing(d.id)} aria-label={`Editar ${d.name}`} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+                <AvatarView avatar={avatars.find((a) => a.id === d.avatarId)} size={40} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[15px] font-semibold">
+                    {d.name}
+                    {!d.active && <span className="ml-2 text-xs font-normal text-subtle">Pausado</span>}
+                  </span>
+                  <span className="block truncate text-[13px] text-muted">
+                    {d.platform || "Sin plataforma"} · {d.origins.length} {d.origins.length === 1 ? "sitio" : "sitios"}
+                  </span>
+                </span>
+              </button>
+              <button type="button" className="cbtn glass-pill flex-none" onClick={() => setEditing(d.id)}>
                 Editar
               </button>
+              <MiniSwitch checked={d.active} onChange={(v) => setDotActive(company.id, d.id, v)} label={`Activar ${d.name}`} />
             </li>
           ))}
         </ul>
+      )}
+    </section>
+  );
+}
+
+/** What this Dot may do: one row per company skill, with its description, a count and a search when there are many. */
+function SkillPicker({ catalog, error, selected, onToggle }: { catalog: Skill[] | null; error: string; selected: string[]; onToggle: (id: string) => void }) {
+  const [q, setQ] = useState("");
+  const shown = (catalog ?? []).filter((sk) => sk.slug.includes(q.trim().toLowerCase()) || sk.description.toLowerCase().includes(q.trim().toLowerCase()));
+  const on = (catalog ?? []).filter((sk) => sk.enabled && selected.includes(sk.id)).length;
+  return (
+    <section className="grid gap-2" aria-label="Habilidades del Dot">
+      <div className="flex items-baseline justify-between gap-3">
+        <h3 className="text-sm font-medium">Habilidades</h3>
+        {catalog && !error && catalog.length > 0 && <span className="text-[12.5px] text-muted">{on} de {catalog.filter((x) => x.enabled).length} elegidas</span>}
+      </div>
+      <p className="text-[12.5px] text-muted">Qué puede hacer este Dot con los sistemas de la empresa. Las habilidades se crean en Integraciones → Skills.</p>
+      {catalog === null && <p className="text-sm text-muted">Cargando habilidades…</p>}
+      {catalog !== null && error && <p className="text-sm text-muted" role="alert">No pudimos cargar las habilidades. {error}</p>}
+      {catalog !== null && !error && catalog.length === 0 && (
+        <p className="rounded-2xl border border-dashed border-line px-4 py-3 text-sm text-muted">Esta empresa aún no tiene habilidades. Cuando las crees, aparecerán aquí para elegirlas.</p>
+      )}
+      {catalog !== null && !error && catalog.length > 0 && (
+        <>
+          {catalog.length > 6 && (
+            <input aria-label="Buscar habilidad" className="input !py-2" placeholder="Buscar habilidad…" value={q} onChange={(e) => setQ(e.target.value)} />
+          )}
+          <ul className="grid gap-2">
+            {shown.map((sk) => {
+              const checked = selected.includes(sk.id);
+              return (
+                <li key={sk.id}>
+                  <label className={`flex cursor-pointer items-start gap-3 rounded-2xl border px-4 py-3 ${checked ? "border-[var(--accent)]" : "border-line"} ${sk.enabled ? "" : "cursor-not-allowed opacity-60"}`}>
+                    <input type="checkbox" className="mt-1" checked={checked} disabled={!sk.enabled} onChange={() => onToggle(sk.id)} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-mono text-[13.5px]">{sk.slug}</span>
+                      <span className="block text-[12.5px] text-muted">{sk.description || "Sin descripción"}</span>
+                      {!sk.enabled && <span className="mt-1 block text-[12px] text-muted">Apagada: enciéndela en Skills para usarla aquí.</span>}
+                    </span>
+                  </label>
+                </li>
+              );
+            })}
+            {shown.length === 0 && <li className="text-sm text-muted">Ninguna habilidad coincide con «{q}».</li>}
+          </ul>
+        </>
       )}
     </section>
   );
@@ -72,6 +123,19 @@ function Editor({ company, dot, onDone, canOpenAvatars }: { company: Scope; dot?
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
   const [asking, setAsking] = useState(false);
+  const [catalog, setCatalog] = useState<Skill[] | null>(null);
+  const [catalogErr, setCatalogErr] = useState("");
+  useEffect(() => {
+    let live = true;
+    void listSkills().then((r) => {
+      if (!live) return;
+      setCatalog(r.ok ? r.data : []);
+      setCatalogErr(r.ok ? "" : r.message);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
   const set = <K extends keyof DotDraft>(k: K, v: DotDraft[K]) => (setD((x) => ({ ...x, [k]: v })), setError(""));
   const avatar = avatars.find((a) => a.id === d.avatarId);
   const originClean = origin.trim() ? (origin.trim().startsWith("*.") ? "*." + cleanOrigin(origin.trim().slice(2)) : cleanOrigin(origin)) : "";
@@ -101,7 +165,8 @@ function Editor({ company, dot, onDone, canOpenAvatars }: { company: Scope; dot?
           className="mt-4 grid gap-4"
           onSubmit={(e) => {
             e.preventDefault();
-            const r = dot ? updateDot(company.id, dot.id, d) : createDot(company.id, d);
+            const skillIds = catalog ? usableSkillIds(d.skillIds, catalog) : d.skillIds;
+            const r = dot ? updateDot(company.id, dot.id, { ...d, skillIds }) : createDot(company.id, { ...d, skillIds });
             if (!r.ok) return setError(r.message);
             onDone();
           }}
@@ -161,6 +226,8 @@ function Editor({ company, dot, onDone, canOpenAvatars }: { company: Scope; dot?
           <Field label="Instrucciones" hint="Qué debe y qué no debe hacer en esta plataforma.">
             {({ id, describedBy }) => <textarea id={id} aria-describedby={describedBy} className="input min-h-24 !py-2.5" maxLength={1000} value={d.instructions} onChange={(e) => set("instructions", e.target.value)} />}
           </Field>
+
+          <SkillPicker catalog={catalog} error={catalogErr} selected={d.skillIds} onToggle={(id) => set("skillIds", toggleSkill(d.skillIds, id))} />
 
           <div className="flex flex-wrap items-center gap-6">
             <div>
@@ -343,8 +410,8 @@ function Preview({ d, avatar, name }: { d: DotDraft; avatar: ReturnType<typeof u
   const status = waiting ? "Escribiendo…" : speaking ? (d.voice ? "Hablando…" : "Respondiendo…") : "En línea";
 
   return (
-    <section className="glass panel lg:sticky lg:top-[66px] lg:self-start" aria-label="Vista previa">
-      <h2 className="text-lg font-semibold">Pruébalo</h2>
+    <section className="glass panel" aria-label="Preview">
+      <h2 className="text-lg font-semibold">Preview</h2>
       <p className="mt-1 text-sm text-muted">Escríbele como si fueras un cliente. Verás su cara, su movimiento y, si activaste la voz, lo oirás.</p>
       {!open && (
         <div className={`mt-3 flex ${d.position === "izquierda" ? "justify-start" : "justify-end"}`}>

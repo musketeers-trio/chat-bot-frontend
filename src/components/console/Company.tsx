@@ -9,10 +9,10 @@ import { onCopilotOpen, openCopilot } from "@/lib/copilot";
 import {
   activeKeys,
   companyByEmail,
-  createCompany,
   GLOBAL_RULES,
   keysOf,
   PROVIDERS,
+  REMOTE,
   resubmitCompany,
   saveProfile,
   saveRules,
@@ -29,6 +29,7 @@ import { CompanyKnowledge } from "./Knowledge";
 import { Integrations } from "./Integrations";
 import { knowledgeOf, requestBeta, SOURCE_KINDS, useKnowledge, type CompanyKnowledge as CompanyKnowledgeState } from "@/lib/knowledge";
 import { HBars } from "./charts";
+import { Tracking } from "./Tracking";
 import { ChangePassword } from "./ChangePassword";
 import { MuskFab } from "./MuskFab";
 import { CompanySupport } from "./Support";
@@ -40,7 +41,7 @@ import { Avatars } from "./Avatars";
 import { Shell } from "./Shell";
 import { Field, fmtDate, fmtNum, SecretBanner, StatusPill, Switch } from "./ui";
 
-type Section = "resumen" | "oficina" | "equipo" | "dots" | "avatares" | "keys" | "ia" | "reglas" | "perfil" | "logs" | "soporte" | "conocimiento";
+type Section = "resumen" | "oficina" | "equipo" | "dots" | "avatares" | "keys" | "ia" | "reglas" | "perfil" | "logs" | "seguimiento" | "soporte" | "conocimiento";
 
 const COMPANY_TOUR = [
   { title: "Bienvenido a tu panel", body: "Aquí conectas tu app con Musk y decides cómo se comporta tu asistente. Te lo muestro en 30 segundos." },
@@ -54,33 +55,6 @@ const COMPANY_TOUR = [
 ];
 
 
-/** First visit without a company (e.g. signed in with Google): ask its name, then it goes to review. */
-function NameCompany({ email, suggested }: { email: string; suggested: string }) {
-  const [name, setName] = useState(suggested);
-  return (
-    <section className="hero glass rise" aria-label="Tu empresa">
-      <form
-        className="grid max-w-md gap-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (name.trim().length >= 2) createCompany(email, name);
-        }}
-      >
-        <div>
-          <h2 className="text-2xl font-semibold tracking-tight">¿Cómo se llama tu empresa?</h2>
-          <p className="mt-1 text-sm text-muted">La revisamos y te avisamos en este panel cuando esté aprobada.</p>
-        </div>
-        <Field label="Nombre de la empresa">
-          {({ id }) => <input id={id} autoFocus autoComplete="organization" className="input" value={name} onChange={(e) => setName(e.target.value)} />}
-        </Field>
-        <button type="submit" className="cbtn cbtn--primary glass-pill justify-self-start !h-11" disabled={name.trim().length < 2}>
-          Solicitar acceso
-        </button>
-      </form>
-    </section>
-  );
-}
-
 export function Company() {
   const p = usePlatform();
   const session = useSession();
@@ -90,7 +64,7 @@ export function Company() {
   usePanelNav(
     "/empresa",
     useCallback(({ s, f }: { s: string; f?: string }) => {
-      const ok = s === "resumen" || s === "oficina" || s === "equipo" || s === "dots" || s === "avatares" || s === "keys" || s === "ia" || s === "reglas" || s === "perfil" || s === "logs" || s === "soporte" || s === "conocimiento";
+      const ok = s === "resumen" || s === "oficina" || s === "equipo" || s === "dots" || s === "avatares" || s === "keys" || s === "ia" || s === "reglas" || s === "perfil" || s === "logs" || s === "seguimiento" || s === "soporte" || s === "conocimiento";
       setSection(ok ? (s as Section) : "resumen");
       setTicket(s === "soporte" ? f : undefined);
     }, []),
@@ -103,7 +77,10 @@ export function Company() {
   if (!c) {
     return (
       <Shell title="Mi panel" subtitle={session.company || "Empresa"}>
-        <NameCompany email={session.email} suggested={session.company} />
+        <section className="hero glass rise" aria-label="Tu empresa">
+          <h2 className="text-2xl font-semibold tracking-tight">No encontramos los datos de tu empresa</h2>
+          <p className="mt-1 text-sm text-muted">Recarga la página. Si sigue igual, cierra sesión y vuelve a entrar.</p>
+        </section>
       </Shell>
     );
   }
@@ -113,7 +90,7 @@ export function Company() {
   const kn = knowledgeOf(kstore.st, c.id, kstore.now);
   return (
     <Shell
-      title={!live ? c.name : section === "resumen" ? "Hoy" : { oficina: "Tu oficina", equipo: "Equipo y permisos", dots: "Dots", avatares: "Avatares", keys: "Integraciones", ia: "Integraciones", reglas: "Reglas y límites", perfil: "Perfil de la empresa", logs: "Logs", soporte: "Soporte", conocimiento: "Conocimiento de marca" }[section]}
+      title={!live ? c.name : section === "resumen" ? "Hoy" : { oficina: "Tu oficina", equipo: "Equipo y permisos", dots: "Dots", avatares: "Avatares", keys: "Integraciones", seguimiento: "Seguimiento", ia: "Integraciones", reglas: "Reglas y límites", perfil: "Perfil de la empresa", logs: "Logs", soporte: "Soporte", conocimiento: "Conocimiento de marca" }[section]}
       subtitle="Mi panel"
       hideTitle={live && section === "resumen"}
       tour={live ? { id: `empresa.${session.email}`, steps: COMPANY_TOUR } : undefined}
@@ -129,6 +106,7 @@ export function Company() {
               { id: "avatares", label: "Avatares", icon: <IconBulb size={19} />, tip: "Prototipos de tu marca y sus emociones" },
               { id: "keys", label: "Integraciones", short: "Conexión", icon: <IconFlow />, badge: missingAi ? "!" : activeKeys(keysOf(p, c.id)).length || undefined, hot: missingAi, tip: "Tu app, tu IA y lo que alimenta a Musk, conectados" },
               { id: "reglas", label: "Reglas", icon: <IconRules size={19} />, tip: "Qué puede decir tu asistente y tus límites de uso" },
+              ...(REMOTE ? [{ id: "seguimiento" as const, label: "Seguimiento", icon: <IconChat size={19} />, tip: "Qué le pasa a cada cliente: lo que escribe y sus problemas de conexión" }] : []),
               { id: "logs", label: "Logs", icon: <IconPulse size={19} />, tip: "Lo que pasó en tu cuenta y cada llamada que hizo tu app" },
               { id: "soporte", label: "Soporte", icon: <IconMail size={19} />, badge: needsAttention(support.tickets, "company") || undefined, hot: needsAttention(support.tickets, "company") > 0, tip: "Escribe al equipo de Musk si necesitas ayuda" },
               { id: "perfil", label: "Perfil", icon: <IconBuilding size={19} />, tip: "El nombre y el sitio web de tu empresa" },
@@ -482,6 +460,7 @@ function Approved({ c, p, section, go, ticket, kn }: { c: CompanyT; p: Platform;
       {section === "reglas" && <RulesTab c={c} />}
       {section === "perfil" && <ProfileTab c={c} />}
       {section === "logs" && <Logs p={p} role="company" />}
+      {section === "seguimiento" && REMOTE && <Tracking />}
       {section === "soporte" && <CompanySupport key={ticket ?? "all"} initialId={ticket} />}
     </>
   );
@@ -638,8 +617,7 @@ function RulesTab({ c }: { c: CompanyT }) {
             className="cbtn cbtn--primary glass-pill"
             disabled={!!rpmErr || !!tokErr}
             onClick={() => {
-              saveRules(c.id, rules, { rpm: rpmN, monthlyTokens: tokN });
-              setSaved(true);
+              void saveRules(c.id, rules, { rpm: rpmN, monthlyTokens: tokN }).then(setSaved);
             }}
           >
             Guardar cambios

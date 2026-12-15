@@ -133,7 +133,7 @@ export function ChatApp() {
   // "Hola Musk": only while nothing else is using the mic or the speakers
   const wakeActive = settings.wakeWord && !voiceOpen && chat.botState === "idle";
   useWakeWord(wakeActive, settings.name, () => {
-    chat.stop();
+    chat.detach();
     setGreet(true);
     setVoiceOpen(true);
   });
@@ -148,7 +148,7 @@ export function ChatApp() {
         onToggleCollapsed={toggleCollapsed}
         onClose={() => setMenuOpen(false)}
         onSelect={(id) => {
-          chat.stop();
+          chat.detach();
           chat.setActiveId(id);
           setMenuOpen(false);
         }}
@@ -186,7 +186,7 @@ export function ChatApp() {
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium">{chat.active?.title ?? settings.name}</p>
                   <p className="text-xs text-subtle">
-                    {chat.botState === "thinking" ? "Pensando…" : chat.botState === "speaking" ? (sound ? "Hablando…" : "Escribiendo…") : "En línea"}
+                    {chat.live?.stopping ? "Deteniendo…" : chat.live?.approval ? "Esperando tu confirmación" : chat.botState === "thinking" ? "Pensando…" : chat.botState === "speaking" ? (sound ? "Hablando…" : "Escribiendo…") : "En línea"}
                   </p>
                 </div>
               </div>
@@ -282,10 +282,11 @@ export function ChatApp() {
           ) : (
             <Messages
               messages={messages}
-              streaming={chat.streaming}
+              live={chat.live}
               thinking={chat.botState === "thinking"}
               busy={chat.busy}
               onSuggestion={(t) => sendText(t)}
+              onDecide={chat.decide}
             />
           )}
         </div>
