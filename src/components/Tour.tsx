@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { getSettings, updateSettings, useSettings, useSettingsLoaded } from "@/lib/settings";
 import { BotAvatar } from "./character/Character";
 
 /**
@@ -19,7 +20,8 @@ export type TourStep = {
 
 const EVENT = "cb-tour-start";
 export const startTour = () => window.dispatchEvent(new Event(EVENT));
-const storageKey = (id: string) => `cb.tour.v1.${id}`;
+/** Which tours the person already saw is part of their saved settings. */
+const seenKey = (id: string) => `tour.${id}`;
 
 type Box = { x: number; y: number; w: number; h: number; r: number };
 const PAD = 8;
@@ -47,26 +49,26 @@ export function Tour({ id, steps, delay = 900 }: { id: string; steps: TourStep[]
   const cardRef = useRef<HTMLDivElement>(null);
   const primaryRef = useRef<HTMLButtonElement>(null);
 
-  // first visit: open by itself; any time: the help button replays it
+  const settingsRead = useSettingsLoaded();
+  const seen = useSettings()[0].prefs[seenKey(id)] === true;
+
+  // first visit: open by itself (once the saved settings say it was not seen); any time: the help button replays it
   useEffect(() => {
     let t: number | undefined;
-    try {
-      if (!localStorage.getItem(storageKey(id))) t = window.setTimeout(() => setI(0), delay);
-    } catch {}
+    if (settingsRead && !seen) t = window.setTimeout(() => setI(0), delay);
+    return () => window.clearTimeout(t);
+  }, [settingsRead, seen, delay]);
+
+  useEffect(() => {
     const replay = () => setI(0);
     window.addEventListener(EVENT, replay);
-    return () => {
-      window.clearTimeout(t);
-      window.removeEventListener(EVENT, replay);
-    };
-  }, [id, delay]);
+    return () => window.removeEventListener(EVENT, replay);
+  }, []);
 
   const close = useCallback(() => {
     setI(null);
     setBox(null);
-    try {
-      localStorage.setItem(storageKey(id), "done");
-    } catch {}
+    updateSettings({ prefs: { ...getSettings().prefs, [seenKey(id)]: true } });
   }, [id]);
   const last = steps.length - 1;
   const next = useCallback(() => setI((n) => (n === null ? n : n >= last ? (close(), null) : n + 1)), [last, close]);

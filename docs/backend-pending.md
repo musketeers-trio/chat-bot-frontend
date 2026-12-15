@@ -79,3 +79,18 @@ El registro usa **el correo como nombre de empresa** cuando la persona no escrib
 - La API key (`BACKEND_API_KEY`) vive solo en el servidor del frontend. Nunca en `NEXT_PUBLIC_*`.
 - La interfaz oculta cosas por rol, pero **eso no es seguridad**: el backend debe revisar sesión, rol y empresa en cada llamada.
 - El secreto de Google OAuth que se pegó en un chat debe rotarse; el nuevo va solo en variables de entorno de Vercel.
+
+## Modo doble: backend o demo local
+
+El frontend arranca en **modo backend** cuando existe `NEXT_PUBLIC_API_URL` (con `BACKEND_URL` y `BACKEND_API_KEY` en el servidor): login, registro, empresas, keys, log, ajustes, conversaciones, soporte y chat salen del backend y **nada de eso se guarda en el navegador**. Sin `NEXT_PUBLIC_API_URL` queda el **modo demo** (datos de ejemplo en `localStorage`), pensado para diseñar en local. La variable se lee al compilar: en Vercel debe estar definida para producción, o la web vuelve al modo demo.
+
+Lo que el backend aún no tiene y el frontend ya llama o espera:
+
+| # | Endpoint | Para qué | Mientras falte |
+| --- | --- | --- | --- |
+| 15 | `POST /api/v1/companies` (solo super) `{ name, domain, admin_email, ... }` | "Nueva empresa" desde el panel de administración, ya aprobada y con su admin | En modo backend devuelve "aún no disponible" y no crea nada |
+| 16 | `PUT /api/v1/company/profile` (ver #1) | Perfil de empresa | Banner de error al guardar |
+| 17 | Adjuntos del chat (imágenes y archivos) en `POST .../messages` | Enviar archivos al asistente | En modo backend el clip no se envía al servidor; solo funciona en demo |
+| 18 | Guardar `startOpen` y `skillIds` de cada Dot | Dot abierto por defecto y skills asignadas | Solo se guardan en el navegador (demo) |
+
+Antes de subir a producción: confirmar que `NEXT_PUBLIC_API_URL`, `BACKEND_URL`, `BACKEND_API_KEY` y `AUTH_SECRET` existen en Vercel y que el backend (Render) responde en `/api/v1/me`.

@@ -62,7 +62,9 @@ export function ChangePassword({ variant = "tool" }: { variant?: "tool" | "row" 
         <h2 id="pw-title" className="text-lg font-semibold">
           Cambiar mi contraseña
         </h2>
-        <p className="mt-1 text-xs text-subtle">Copia de demostración: aquí la contraseña no se guarda de verdad. Con el backend sí.</p>
+        {!process.env.NEXT_PUBLIC_API_URL && (
+          <p className="mt-1 text-xs text-subtle">Copia de demostración: aquí la contraseña no se guarda de verdad. Con el backend sí.</p>
+        )}
         {done ? (
           <>
             <p role="status" className="mt-3 text-[15px]">

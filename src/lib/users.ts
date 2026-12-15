@@ -59,16 +59,22 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<Ou
   }
 }
 
+/** No backend configured: accounts live only in the backend, so there is nothing to manage here. */
+const DEMO = !process.env.NEXT_PUBLIC_API_URL;
+const NEEDS_SERVER: Outcome<never> = { ok: false, message: "Las cuentas se gestionan en el servidor. Conéctalo para usar esta opción." };
+
 export async function listUsers(): Promise<Outcome<UserRow[]>> {
+  if (DEMO) return NEEDS_SERVER;
   const r = await call<Wire[]>("GET", "users");
   return r.ok ? { ok: true, data: r.data.map(toRow) } : r;
 }
 
-export const createTeamUser = (email: string, password: string) => call("POST", "users", { email: email.trim(), password });
+export const createTeamUser = (email: string, password: string): Promise<Outcome> => (DEMO ? Promise.resolve(NEEDS_SERVER) : call("POST", "users", { email: email.trim(), password }));
 
-export const resetUserPassword = (id: string, password: string) => call("POST", `users/${id}/password`, { password });
+export const resetUserPassword = (id: string, password: string): Promise<Outcome> => (DEMO ? Promise.resolve(NEEDS_SERVER) : call("POST", `users/${id}/password`, { password }));
 
-export const setUserDisabled = (id: string, disabled: boolean) => call("POST", `users/${id}/${disabled ? "disable" : "enable"}`, {});
+export const setUserDisabled = (id: string, disabled: boolean): Promise<Outcome> => (DEMO ? Promise.resolve(NEEDS_SERVER) : call("POST", `users/${id}/${disabled ? "disable" : "enable"}`, {}));
 
-export const changeMyPassword = (current: string, next: string) =>
-  call("POST", "me/password", { current_password: current, new_password: next });
+/** Without a backend the demo accepts the change (nothing is stored); the dialog says so. */
+export const changeMyPassword = (current: string, next: string): Promise<Outcome> =>
+  DEMO ? Promise.resolve({ ok: true, data: undefined }) : call("POST", "me/password", { current_password: current, new_password: next });
