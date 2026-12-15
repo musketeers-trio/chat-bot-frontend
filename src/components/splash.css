@@ -1,0 +1,112 @@
+/* ==================================================================
+   Splash. Covers the page from the very first paint (server-rendered),
+   so the login never flashes before the liquid loader takes over.
+   Once the canvas has drawn its first frame it paints the background
+   itself, which lets the final "reveal" cut a hole through to the page.
+   ================================================================== */
+
+.splash {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  overflow: hidden;
+  background: #f7f7f4;
+  color: #0a0c1b;
+}
+[data-theme="dark"] .splash {
+  background: #080a18;
+  color: #f2f3fa;
+}
+.splash[data-live] {
+  background: transparent;
+}
+/* from the moment the hole opens, clicks reach the page underneath */
+.splash[data-phase="reveal"] {
+  pointer-events: none;
+}
+
+.splash__gl,
+.splash__gl canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Liquid Glass lens (exit). Its backdrop-filter is set from JS: an SVG
+   displacement filter on Chromium, a frosted blur elsewhere. */
+.splash__lens {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  translate: -50% -50%;
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+  background: radial-gradient(closest-side, transparent 72%, rgba(124, 107, 255, 0.08) 100%);
+  box-shadow:
+    inset 3px 6px 6px -4px rgba(255, 255, 255, 0.9),
+    inset -4px -7px 10px -6px rgba(255, 255, 255, 0.55),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.35),
+    0 18px 50px -20px rgba(25, 81, 252, 0.45);
+}
+/* thin iridescent rim in Musk's palette */
+.splash__lens::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: conic-gradient(from 210deg, #38bdf8, #7c6bff, #ff8c80, #1951fc, #38bdf8);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0.55;
+}
+.splash__defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+/* 42vmin = just below the lowest droplet (the shader scales with the short side) */
+.splash__word {
+  position: absolute;
+  left: 50%;
+  top: calc(50% + 42vmin);
+  translate: -50% 0;
+  font-family: var(--font-display), var(--font-geist-sans), sans-serif;
+  font-size: 21px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  animation: splash-word-in 0.6s 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.splash[data-phase="exit"] .splash__word,
+.splash[data-phase="reveal"] .splash__word {
+  animation: splash-word-out 0.25s ease both;
+}
+@keyframes splash-word-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes splash-word-out {
+  to {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash {
+    display: none;
+  }
+}
+
