@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { reconcile } from "./platform-store";
 
 /**
  * Platform data for the two consoles (super admin and company admin):
@@ -141,16 +142,18 @@ let cache: Platform | undefined;
 
 function read(): Platform {
   if (cache) return cache;
+  let raw: string | null = null;
   try {
-    const raw = localStorage.getItem(STORE);
-    const v = raw ? (JSON.parse(raw) as Platform) : null;
-    if (v && Array.isArray(v.companies) && Array.isArray(v.keys) && Array.isArray(v.log)) {
-      cache = v;
-      return v;
-    }
+    raw = localStorage.getItem(STORE);
   } catch {}
-  cache = seed();
-  persist(cache);
+  const r = reconcile(raw, seed);
+  cache = r.platform;
+  if (r.backup !== undefined) {
+    try {
+      localStorage.setItem(`${STORE}.backup`, r.backup);
+    } catch {}
+  }
+  if (JSON.stringify(cache) !== raw) persist(cache);
   return cache;
 }
 

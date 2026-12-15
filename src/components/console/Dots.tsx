@@ -12,7 +12,7 @@ import { Field, Switch } from "./ui";
 
 type Scope = { id: string; name: string };
 
-const draftOf = (d: Dot): DotDraft => ({ name: d.name, platform: d.platform, origins: d.origins, avatarId: d.avatarId, greeting: d.greeting, instructions: d.instructions, color: d.color, position: d.position, emotions: d.emotions, voice: d.voice });
+const draftOf = (d: Dot): DotDraft => ({ name: d.name, platform: d.platform, origins: d.origins, avatarId: d.avatarId, greeting: d.greeting, instructions: d.instructions, color: d.color, position: d.position, emotions: d.emotions, voice: d.voice, startOpen: d.startOpen });
 
 /** The company's Dots: helpers it embeds in its own platforms. Scoped to the company id. */
 export function Dots({ company, canOpenAvatars = false }: { company: Scope; canOpenAvatars?: boolean }) {
@@ -184,6 +184,7 @@ function Editor({ company, dot, onDone, canOpenAvatars }: { company: Scope; dot?
           </div>
           <div className="grid gap-2">
             <Switch checked={d.emotions} onChange={(v) => set("emotions", v)} label="Que el avatar cambie de cara" hint="El agente avisa cómo se siente con una etiqueta entre corchetes, como [triste], y el avatar cambia a esa cara." />
+            <Switch checked={d.startOpen} onChange={(v) => set("startOpen", v)} label="Empezar abierto" hint="Apagado: el visitante ve una burbuja y la abre con un clic. Encendido: el chat aparece desde que carga la página." />
             <Switch checked={d.voice} onChange={(v) => set("voice", v)} label="Que hable en voz alta" hint="Usa la voz de ElevenLabs. El avatar se mueve al ritmo del audio. Apagado, solo escribe." />
             {d.emotions && <TagHelp />}
           </div>
@@ -217,7 +218,7 @@ function Editor({ company, dot, onDone, canOpenAvatars }: { company: Scope; dot?
       </section>
 
       <div className="grid content-start gap-5">
-        <Preview d={d} avatar={avatar} name={d.name} />
+        <Preview key={d.startOpen ? "open" : "closed"} d={d} avatar={avatar} name={d.name} />
 
         {dot && (
           <section className="glass panel" aria-label="Instalación">
@@ -289,6 +290,7 @@ function Preview({ d, avatar, name }: { d: DotDraft; avatar: ReturnType<typeof u
   const [speaking, setSpeaking] = useState(false);
   const [waiting, setWaiting] = useState(false);
   const [demo, setDemo] = useState(false);
+  const [open, setOpen] = useState(d.startOpen);
   const [tagText, setTagText] = useState(SAMPLE_REPLY);
   const run = useRef<ReturnType<typeof playReply> | null>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -341,10 +343,17 @@ function Preview({ d, avatar, name }: { d: DotDraft; avatar: ReturnType<typeof u
   const status = waiting ? "Escribiendo…" : speaking ? (d.voice ? "Hablando…" : "Respondiendo…") : "En línea";
 
   return (
-    <section className="glass panel" aria-label="Vista previa">
+    <section className="glass panel lg:sticky lg:top-[66px] lg:self-start" aria-label="Vista previa">
       <h2 className="text-lg font-semibold">Pruébalo</h2>
       <p className="mt-1 text-sm text-muted">Escríbele como si fueras un cliente. Verás su cara, su movimiento y, si activaste la voz, lo oirás.</p>
-      <div className="mt-3 overflow-hidden rounded-2xl border border-line bg-[var(--glass-solid)]">
+      {!open && (
+        <div className={`mt-3 flex ${d.position === "izquierda" ? "justify-start" : "justify-end"}`}>
+          <button type="button" onClick={() => setOpen(true)} aria-label={`Abrir chat con ${name || "tu Dot"}`} className="grid size-16 place-items-center rounded-full shadow-lg transition hover:scale-105" style={{ background: d.color }}>
+            <AvatarView avatar={avatar} size={44} emotion={emo} live={false} />
+          </button>
+        </div>
+      )}
+      {open && <div className="mt-3 overflow-hidden rounded-2xl border border-line bg-[var(--glass-solid)]">
         <div className="flex items-center gap-3 px-4 py-3 text-white" style={{ background: d.color }}>
           <span className="grid size-14 flex-none place-items-center rounded-full bg-white/20">
             <AvatarView avatar={avatar} size={48} emotion={emo} live speaking={speaking} />
@@ -356,6 +365,9 @@ function Preview({ d, avatar, name }: { d: DotDraft; avatar: ReturnType<typeof u
               {d.emotions && emo !== "neutral" && <> · {EMOTIONS[emo].label.toLowerCase()}</>}
             </p>
           </div>
+          <button type="button" onClick={() => setOpen(false)} aria-label="Minimizar chat" className="grid size-8 flex-none place-items-center rounded-full bg-white/20 text-lg leading-none hover:bg-white/30">
+            –
+          </button>
           {(speaking || waiting) && (
             <button type="button" className="rounded-full bg-white/20 px-3 py-1 text-[12.5px] hover:bg-white/30" onClick={stop} aria-label="Detener">
               Detener
@@ -382,7 +394,7 @@ function Preview({ d, avatar, name }: { d: DotDraft; avatar: ReturnType<typeof u
             Enviar
           </button>
         </form>
-      </div>
+      </div>}
       <p className="mt-2 text-[12.5px] text-muted">
         {d.voice ? "Con voz" : "Sin voz"} · {d.emotions ? "cambia de cara" : "cara fija"}
         {demo && " · Respuesta de ejemplo: este servidor no tiene IA configurada, así que no es la del agente real."}
