@@ -2,10 +2,16 @@
  * Costumes for the "Orbe" character: each one swaps the whole look at once
  * (body material, visor, eye shape, head pieces), like a skin.
  */
-export type Costume = "burbuja" | "heroe" | "dino" | "mago" | "chef" | "buzo" | "sombra" | "hechicera";
+export type Costume = "liquido" | "burbuja" | "heroe" | "dino" | "mago" | "chef" | "buzo" | "sombra" | "hechicera";
 export type CharacterKind = "clasico" | "orbe";
 
 export const COSTUMES: { id: Costume; label: string; swatch: string; stage: string }[] = [
+  {
+    id: "liquido",
+    label: "Líquido",
+    swatch: "radial-gradient(circle at 35% 30%, #5a70ff, #2234ee 55%, #1422c4)",
+    stage: "linear-gradient(160deg, #eef0f5, #e2e7f6 55%, #ebe6f6)",
+  },
   {
     id: "burbuja",
     label: "Burbuja",

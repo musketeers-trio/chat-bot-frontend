@@ -94,3 +94,53 @@ export function DotWeek({ days }: { days: { label: string; n: number }[] }) {
     </div>
   );
 }
+
+/** A smooth line over a soft fill: how something moved over the last days. */
+export function Spark({ points, labels, label }: { points: number[]; labels: string[]; label: string }) {
+  const W = 300;
+  const H = 76;
+  const max = Math.max(1, ...points);
+  const xy = points.map((v, i) => [(i / Math.max(1, points.length - 1)) * W, H - 6 - (v / max) * (H - 18)] as const);
+  // Catmull-Rom → Bézier: a calm curve through every point
+  let line = `M${xy[0][0]},${xy[0][1]}`;
+  for (let i = 0; i < xy.length - 1; i++) {
+    const [x0, y0] = xy[i - 1] ?? xy[i];
+    const [x1, y1] = xy[i];
+    const [x2, y2] = xy[i + 1];
+    const [x3, y3] = xy[i + 2] ?? xy[i + 1];
+    line += ` C${x1 + (x2 - x0) / 6},${y1 + (y2 - y0) / 6} ${x2 - (x3 - x1) / 6},${y2 - (y3 - y1) / 6} ${x2},${y2}`;
+  }
+  const area = `${line} L${W},${H} L0,${H} Z`;
+  const [lx, ly] = xy[xy.length - 1];
+  return (
+    <figure className="spark">
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={label}>
+        <path d={area} className="spark__area" />
+        <path d={line} className="spark__line" />
+        <circle cx={lx} cy={ly} r="3.5" className="spark__dot" />
+      </svg>
+      <figcaption className="spark__x" aria-hidden>
+        {labels.map((l, i) => (
+          <span key={i}>{l}</span>
+        ))}
+      </figcaption>
+    </figure>
+  );
+}
+
+/** Thin horizontal bars: a share of something, one row per item. */
+export function HBars({ items }: { items: { label: string; pct: number; value: string; tip?: string; warn?: boolean }[] }) {
+  return (
+    <ul className="hbars">
+      {items.map((it) => (
+        <li key={it.label} data-tip={it.tip} data-tip-pos="top">
+          <span className="hbars__l">{it.label}</span>
+          <span className="hbars__t" aria-hidden>
+            <i style={{ width: `${Math.max(2, Math.min(100, it.pct))}%` }} data-warn={it.warn || undefined} />
+          </span>
+          <span className="hbars__v">{it.value}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}

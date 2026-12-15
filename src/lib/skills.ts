@@ -147,6 +147,52 @@ export function testArguments(fields: SkillField[], values: Record<string, strin
   return { args };
 }
 
+/* ---------- example data while this app has no /api/backend ---------- */
+
+let demo = false;
+/** True once a call found no backend route: what you see are examples kept in memory. */
+export const skillsAreDemo = () => demo;
+
+const example = (id: string, slug: string, description: string, fields: string[], enabled: boolean): Wire => ({
+  id,
+  slug,
+  description,
+  url: `https://api.tuapp.com/musk/${slug.replaceAll("_", "-")}`,
+  input_schema: fieldsToSchema(fields.map((name) => ({ name, type: "string", description: "", required: true }))),
+  timeout_ms: 5000,
+  idempotent: false,
+  enabled,
+  version: 1,
+  updated_at: new Date().toISOString(),
+});
+let examples: Wire[] | undefined;
+
+function demoCall(method: string, path: string, body?: unknown): Outcome<unknown> {
+  examples ??= [
+    example("ej_1", "consultar_pedido", "Consulta el estado de un pedido. Úsala cuando pregunten por un envío. No la uses para crear pedidos.", ["numero_pedido"], true),
+    example("ej_2", "agendar_cita", "Agenda una cita. Úsala cuando la persona ya dio fecha y hora. No la uses para cancelar.", ["fecha", "hora"], false),
+  ];
+  const [, id, action] = path.split("/");
+  const b = (body ?? {}) as Partial<Wire>;
+  if (action === "test") return { ok: true, data: { ok: false, status: null, duration_ms: 0, message: "Datos de ejemplo: no se envió ninguna llamada porque aún no hay backend." } };
+  if (method === "GET") return { ok: true, data: examples };
+  if (method === "POST" && !id) {
+    if (examples.some((s) => s.slug === b.slug)) return { ok: false, message: "Ya tienes una skill con ese nombre." };
+    const skill = { ...example(`ej_${Date.now()}`, b.slug ?? "", "", [], true), ...b } as Wire;
+    examples = [skill, ...examples];
+    return { ok: true, data: { skill, secret: "ejemplo_sin_backend" } };
+  }
+  const found = examples.find((s) => s.id === id);
+  if (!found) return { ok: false, message: "No encontramos esa skill." };
+  if (method === "DELETE") {
+    examples = examples.filter((s) => s.id !== id);
+    return { ok: true, data: undefined };
+  }
+  const skill = method === "PATCH" ? { ...found, ...b, version: found.version + 1, updated_at: new Date().toISOString() } : found;
+  examples = examples.map((s) => (s.id === id ? skill : s));
+  return { ok: true, data: { skill, secret: "ejemplo_sin_backend" } };
+}
+
 /* ---------- calls ---------- */
 
 function explain(status: number, error?: { message?: string; details?: { fields?: string[] } }): string {
@@ -176,6 +222,11 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<Ou
       cache: "no-store",
     });
     const json = (await res.json().catch(() => null)) as { data?: T; error?: { message?: string; details?: { fields?: string[] } } } | null;
+    // A 404 without the backend's error envelope means the route itself does not exist
+    if (res.status === 404 && !json?.error) {
+      demo = true;
+      return demoCall(method, path, body) as Outcome<T>;
+    }
     if (!res.ok || !json || json.error) return { ok: false, message: explain(res.status, json?.error) };
     return { ok: true, data: json.data as T };
   } catch {

@@ -21,6 +21,8 @@ import { VoiceMode } from "../voice/VoiceMode";
 import { Tour, type TourStep } from "../Tour";
 import { Notifications } from "../Notifications";
 import { activeSeason } from "@/lib/season";
+import { setAmbientVibe } from "@/lib/ambient";
+import type { OutgoingFile } from "@/lib/attachments";
 
 const STARTER_ICONS = [IconSparkle, IconBulb, IconMail, IconList];
 
@@ -62,6 +64,12 @@ export function ChatApp() {
 
   // Brand color, character colors and header style, everywhere
   useApplyLook();
+
+  // The liquid behind the chat stirs while Musk thinks and ripples while it talks
+  useEffect(() => {
+    setAmbientVibe(chat.botState === "thinking" ? "thinking" : chat.botState === "speaking" ? "typing" : "idle");
+  }, [chat.botState]);
+  useEffect(() => () => setAmbientVibe("idle"), []);
 
   // Pre-generate the "mmm… a ver" and poke clips (per voice and tone) so they play instantly
   useEffect(() => {
@@ -120,12 +128,12 @@ export function ChatApp() {
   const lastSuggestions =
     [...messages].reverse().find((m) => m.suggestions?.length)?.suggestions ?? settings.starters.filter(Boolean);
 
-  const sendText = (text: string) => chat.send(text, { via: "text", speakAloud: sound });
+  const sendText = (text: string, files: OutgoingFile[] = []) => chat.send(text, { via: "text", speakAloud: sound }, files);
 
   // "Hola Musk": only while nothing else is using the mic or the speakers
   const wakeActive = settings.wakeWord && !voiceOpen && chat.botState === "idle";
   useWakeWord(wakeActive, settings.name, () => {
-    chat.detach();
+    chat.stop();
     setGreet(true);
     setVoiceOpen(true);
   });
@@ -140,7 +148,7 @@ export function ChatApp() {
         onToggleCollapsed={toggleCollapsed}
         onClose={() => setMenuOpen(false)}
         onSelect={(id) => {
-          chat.detach();
+          chat.stop();
           chat.setActiveId(id);
           setMenuOpen(false);
         }}
@@ -154,7 +162,7 @@ export function ChatApp() {
         }}
       />
 
-      <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden lg:rounded-3xl lg:border lg:border-line lg:bg-[color-mix(in_oklab,var(--glass-solid)_50%,transparent)]">
+      <main className="liquid-enter relative flex min-w-0 flex-1 flex-col overflow-hidden lg:rounded-3xl lg:border lg:border-line lg:bg-[color-mix(in_oklab,var(--glass-solid)_55%,transparent)] lg:backdrop-blur-xl">
         <header className="relative z-20 flex items-center justify-between gap-3 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2 sm:px-6">
           <div className="flex min-w-0 items-center gap-2">
             <button
@@ -178,7 +186,7 @@ export function ChatApp() {
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium">{chat.active?.title ?? settings.name}</p>
                   <p className="text-xs text-subtle">
-                    {chat.live?.stopping ? "Deteniendo…" : chat.live?.approval ? "Esperando tu confirmación" : chat.botState === "thinking" ? "Pensando…" : chat.botState === "speaking" ? (sound ? "Hablando…" : "Escribiendo…") : "En línea"}
+                    {chat.botState === "thinking" ? "Pensando…" : chat.botState === "speaking" ? (sound ? "Hablando…" : "Escribiendo…") : "En línea"}
                   </p>
                 </div>
               </div>
@@ -252,20 +260,20 @@ export function ChatApp() {
                 {settings.subtitle}
               </p>
 
-              <div className="mt-7 grid w-full grid-cols-2 gap-2.5 sm:grid-cols-4" data-tour="starters">
+              <div className="mx-auto mt-7 flex w-full max-w-[600px] flex-wrap justify-center gap-2" data-tour="starters">
                 {settings.starters.filter(Boolean).map((q, i) => {
                   const Icon = STARTER_ICONS[i % STARTER_ICONS.length];
                   return (
                     <button
                       key={q + i}
                       onClick={() => sendText(q)}
-                      className="glass glass-hover rise group flex flex-col gap-2.5 rounded-2xl p-3.5 text-left hover:-translate-y-0.5"
+                      className="glass glass-hover rise group flex items-center gap-2 rounded-full py-1.5 pr-4 pl-1.5 text-left hover:-translate-y-0.5"
                       style={{ animationDelay: `${900 + i * 90}ms` }}
                     >
-                      <span className="grid size-8 place-items-center rounded-xl bg-[color-mix(in_oklab,var(--accent)_18%,transparent)] text-[var(--accent)] transition group-hover:scale-110">
-                        <Icon size={16} />
+                      <span className="grid size-7 shrink-0 place-items-center rounded-full bg-[color-mix(in_oklab,var(--accent)_14%,transparent)] text-[var(--accent)] transition group-hover:scale-110">
+                        <Icon size={14} />
                       </span>
-                      <span className="line-clamp-2 text-sm font-medium">{q}</span>
+                      <span className="text-[13.5px] font-medium whitespace-nowrap">{q}</span>
                     </button>
                   );
                 })}
@@ -274,11 +282,10 @@ export function ChatApp() {
           ) : (
             <Messages
               messages={messages}
-              live={chat.live}
+              streaming={chat.streaming}
               thinking={chat.botState === "thinking"}
               busy={chat.busy}
-              onSuggestion={sendText}
-              onDecide={chat.decide}
+              onSuggestion={(t) => sendText(t)}
             />
           )}
         </div>

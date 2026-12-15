@@ -3,7 +3,7 @@ import "next-auth/jwt";
 
 declare module "next-auth" {
   interface Session {
-    user: { id: string; email: string; company: string; role: "super" | "company" } & import("next-auth").DefaultSession["user"];
+    user: { email: string; company: string; role: "super" | "company" } & import("next-auth").DefaultSession["user"];
   }
 }
 

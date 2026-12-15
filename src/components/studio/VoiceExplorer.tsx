@@ -548,7 +548,7 @@ export function VoiceExplorer({
               </button>
               <button
                 onClick={() => setPanel(false)}
-                className="h-8 rounded-full bg-[var(--fg)] px-4 text-[13px] font-medium text-[var(--bg)]"
+                className="liquid-chip h-8 rounded-full px-4 text-[13px] font-medium"
               >
                 Listo
               </button>

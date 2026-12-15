@@ -36,6 +36,8 @@ export function startTalkingEnvelope() {
     // ~5 syllables per second, like real speech, scaled by the word energy
     const syllable = Math.max(0, Math.sin(t * 0.52));
     voiceLevel.set(0.05 + syllable * 0.75 * energy);
+    // vowels change from syllable to syllable: round (o/u) <-> wide (e/i)
+    voiceLevel.setShape(0.5 + 0.5 * Math.sin(t * 0.17 + Math.floor(t / 11) * 1.9));
     raf = requestAnimationFrame(tick);
   };
   raf = requestAnimationFrame(tick);

@@ -3,10 +3,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { goToPanel, usePanelNav } from "@/lib/panel-nav";
+import { CATEGORIES, needsAttention, useSupport, type Ticket } from "@/lib/support";
+import { onCopilotOpen, openCopilot as openCopilotNow } from "@/lib/copilot";
 import { ask, SUGGESTIONS, type Reply } from "@/lib/admin-agent";
 import {
   activeKeys,
   approveCompany,
+  createCompanyBySuper,
   createKey,
   keysOf,
   PROVIDERS,
@@ -21,28 +24,31 @@ import {
   type Platform,
 } from "@/lib/platform";
 import { Character, type BotState } from "../character/Character";
-import { IconBuilding, IconChat, IconChevron, IconGrid, IconKey, IconMail, IconPulse, IconShield, IconX } from "../icons";
-import { Donut, DotWeek, VBars } from "./charts";
-import { Tracking } from "./Tracking";
-import { Users } from "./Users";
+import { IconBuilding, IconChevron, IconGrid, IconKey, IconMail, IconPulse, IconShield, IconSparkle, IconTeam, IconX } from "../icons";
+import { AdminKnowledge } from "./Knowledge";
+import { betaRequests, setBeta, useKnowledge } from "@/lib/knowledge";
+import { HBars, Spark } from "./charts";
 import { useSession } from "@/lib/auth";
 import { MuskFab } from "./MuskFab";
 import { AdminSupport } from "./Support";
 import { Logs } from "./Logs";
-import { needsAttention, useSupport } from "@/lib/support";
+import { Office } from "./office/Office";
+import { Team } from "./Team";
+import { Dots } from "./Dots";
+import { Avatars } from "./Avatars";
 import { Shell } from "./Shell";
-import { Field, fmtAgo, fmtDate, fmtNum, fmtShort, SecretBanner, StatusPill, Switch } from "./ui";
+import { Field, fmtAgo, fmtDate, fmtNum, fmtShort, SecretBanner, Sheet, StatusPill, Switch, Tabs } from "./ui";
 
-type Section = "resumen" | "empresas" | "keys" | "usuarios" | "logs" | "seguimiento" | "soporte";
+type Section = "resumen" | "empresas" | "oficina" | "gestion" | "keys" | "logs" | "soporte" | "conocimiento";
 type Filter = "todas" | CompanyStatus;
 type Secret = { secret: string; label: string };
 
 const ADMIN_TOUR = [
   { title: "Bienvenido a Administración", body: "Te muestro en 30 segundos cómo funciona el panel. Puedes saltarlo cuando quieras." },
-  { target: ['[data-tour="nav"]'], title: "Secciones", body: "Resumen, Empresas, Keys, Soporte y Logs. El número te avisa cuando algo espera por ti." },
+  { target: ['[data-tour="nav"]'], title: "Secciones", body: "Hoy, Empresas, Oficina, Keys, Soporte y Logs. El número te avisa cuando algo espera por ti." },
   { target: ['[data-tour="copilot"]'], title: "Musk, tu copiloto", body: "Escríbele con tus palabras: “¿qué hay pendiente?” o “aprueba a Nubex”. Antes de actuar te pide confirmación." },
   { target: ['[data-tour="kpis"]'], title: "Los números clave", body: "Empresas por aprobar, activas y keys vigentes. El punto naranja significa que algo te espera." },
-  { target: ['[data-tour="todo"]'], title: "Por hacer", body: "Tus pendientes en orden. Toca uno y te llevo directo a resolverlo." },
+  { target: ['[data-tour="todo"]'], title: "Para revisar", body: "Accesos y soporte en una sola cola. Toca uno y lo resuelves ahí mismo, sin salir de la página." },
   { target: ['[data-tour="tools"]'], title: "Volver al chat", body: "Este botón azul te lleva siempre de vuelta al chat con Musk. También sirve tocar el logo." },
   { target: ['[data-tour="help"]'], title: "¿Te perdiste?", body: "Toca aquí y te repito este recorrido cuando quieras." },
 ];
@@ -57,11 +63,12 @@ export function Admin() {
   const [section, setSection] = useState<Section>("resumen");
   const [filter, setFilter] = useState<Filter>("todas");
   const [ticket, setTicket] = useState<string | undefined>();
+  const [creating, setCreating] = useState(false);
   const support = useSupport();
   usePanelNav(
     "/admin",
     useCallback(({ s, f }: { s: string; f?: string }) => {
-      if (s !== "resumen" && s !== "empresas" && s !== "keys" && s !== "usuarios" && s !== "logs" && s !== "seguimiento" && s !== "soporte") s = "resumen";
+      if (s !== "resumen" && s !== "empresas" && s !== "oficina" && s !== "gestion" && s !== "keys" && s !== "logs" && s !== "soporte" && s !== "conocimiento") s = "resumen";
       setTicket(s === "soporte" ? f : undefined);
       setFilter(s === "empresas" && (f === "pending" || f === "approved" || f === "rejected" || f === "suspended") ? f : "todas");
       setSection(s as Section);
@@ -69,53 +76,179 @@ export function Admin() {
   );
   // The secret of a key we just issued is shown once, wherever it was issued from.
   const [secret, setSecret] = useState<Secret | null>(null);
+  const kstore = useKnowledge(p?.companies);
 
   if (!p) return null;
   const pending = p.companies.filter((c) => c.status === "pending");
+  const askedBeta = betaRequests(kstore.st).filter((r) => p.companies.some((c) => c.id === r.companyId && c.status === "approved")).length;
   const go = (s: Section, f: Filter = "todas") => goToPanel({ s, f: f === "todas" ? undefined : f });
 
   return (
     <Shell
-      title={{ resumen: "Plataforma", empresas: "Empresas", keys: "Keys", usuarios: "Usuarios", logs: "Logs", seguimiento: "Seguimiento", soporte: "Soporte" }[section]}
+      title={{ resumen: "Hoy", empresas: "Empresas", oficina: "Oficina", gestion: "Gestión por empresa", keys: "Keys", soporte: "Soporte", logs: "Logs", conocimiento: "Conocimiento de marca" }[section]}
+      hideTitle={section === "resumen"}
       subtitle="Administración"
       tour={session ? { id: `admin.${session.email}`, steps: ADMIN_TOUR } : undefined}
       active={section}
       onNav={(id) => go(id)}
       nav={[
-        { id: "resumen", label: "Resumen", icon: <IconGrid size={19} />, tip: "Lo que necesita tu atención y cómo va la plataforma" },
+        { id: "resumen", label: "Hoy", icon: <IconGrid size={19} />, tip: "Lo que necesita tu atención y cómo va la plataforma" },
         { id: "empresas", label: "Empresas", icon: <IconBuilding size={19} />, badge: pending.length || undefined, hot: pending.length > 0, tip: "Aprueba, suspende y revisa cada empresa" },
+        { id: "oficina", label: "Oficina", icon: <IconTeam size={19} />, tip: "Mira y administra la oficina de asistentes de cualquier empresa" },
+        { id: "gestion", label: "Gestión", icon: <IconShield size={19} />, tip: "Equipo, Dots y avatares de cualquier empresa" },
         { id: "keys", label: "Keys", icon: <IconKey size={19} />, tip: "Emite y revoca las keys que conectan apps con Musk" },
-        { id: "usuarios", label: "Usuarios", icon: <IconShield size={19} />, tip: "Cuentas de la plataforma: crea usuarios del equipo, cambia contraseñas y desactiva accesos" },
         { id: "soporte", label: "Soporte", icon: <IconMail size={19} />, badge: needsAttention(support.tickets, "super") || undefined, hot: needsAttention(support.tickets, "super") > 0, tip: "Solicitudes de ayuda de las empresas" },
-        { id: "seguimiento", label: "Seguimiento", icon: <IconChat size={19} />, tip: "Qué le pasa a cada cliente de cada empresa: lo que escribe y sus problemas de conexión" },
         { id: "logs", label: "Logs", icon: <IconPulse size={19} />, tip: "Qué pasó en la plataforma y cada llamada que hacen las apps de las empresas" },
+        { id: "conocimiento", label: "Conocimiento", icon: <IconSparkle size={19} />, badge: askedBeta || "Beta", hot: askedBeta > 0, tip: "Beta: las empresas enseñan a Musk su marca. Actívala por empresa" },
       ]}
     >
       {secret && <SecretBanner secret={secret.secret} label={secret.label} onDone={() => setSecret(null)} />}
 
       {section === "resumen" && (
-        <Overview p={p} pending={pending.length} go={go} />
+        <Today p={p} go={go} onSecret={setSecret} />
       )}
       {section === "empresas" && (
         <>
-          <FilterChips p={p} value={filter} onChange={(f) => go("empresas", f)} />
+          <div className="mb-3 flex flex-wrap items-center gap-3">
+            <div className="min-w-0 flex-1">
+              <FilterChips p={p} value={filter} onChange={(f) => go("empresas", f)} />
+            </div>
+            <button className="cbtn cbtn--primary glass-pill" onClick={() => setCreating(true)} data-tip="Crea una empresa ya aprobada, con su administrador" data-tip-pos="top" data-tip-align="end">
+              Nueva empresa
+            </button>
+          </div>
+          {creating && <NewCompany onClose={() => setCreating(false)} onSecret={setSecret} />}
           <Companies p={p} filter={filter} onSecret={setSecret} />
         </>
       )}
+      {section === "oficina" && <AdminOffice p={p} actor={session?.email ?? "super"} />}
+      {section === "gestion" && <AdminManage p={p} />}
       {section === "keys" && <Keys p={p} onSecret={setSecret} />}
-      {section === "usuarios" && <Users />}
-      {section === "logs" && <Logs p={p} role="super" />}
-      {section === "seguimiento" && <Tracking companies={p.companies} />}
       {section === "soporte" && <AdminSupport key={ticket ?? "all"} initialId={ticket} />}
+      {section === "logs" && <Logs p={p} role="super" />}
+      {section === "conocimiento" && <AdminKnowledge p={p} />}
       <Copilot p={p} pending={pending.length} onSecret={setSecret} />
     </Shell>
   );
 }
 
+/* ---------- Per-company tools: the super admin opens any approved company ---------- */
+
+function useCompanyPick(p: Platform) {
+  const companies = p.companies.filter((c) => c.status === "approved");
+  const [id, setId] = useState("");
+  const current = companies.find((c) => c.id === id) ?? companies[0];
+  const picker = current && (
+    <div className="mb-3 flex flex-wrap items-center gap-2">
+      <label htmlFor="admin-company" className="text-sm font-medium">
+        Empresa
+      </label>
+      <select id="admin-company" className="input !h-9 !w-auto !py-1.5 !pr-8" value={current.id} onChange={(e) => setId(e.target.value)}>
+        {companies.map((c) => (
+          <option key={c.id} value={c.id}>
+            {c.name}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+  return { current, picker };
+}
+
+function AdminOffice({ p, actor }: { p: Platform; actor: string }) {
+  const { current, picker } = useCompanyPick(p);
+  if (!current) return <p className="text-sm opacity-70">Todavía no hay empresas activas con oficina.</p>;
+  return (
+    <>
+      {picker}
+      <Office key={current.id} companyId={current.id} companyName={current.name} actor={actor} />
+    </>
+  );
+}
+
+type Tool = "equipo" | "dots" | "avatares";
+
+function AdminManage({ p }: { p: Platform }) {
+  const { current, picker } = useCompanyPick(p);
+  const [tool, setTool] = useState<Tool>("equipo");
+  if (!current) return <p className="text-sm opacity-70">Todavía no hay empresas activas.</p>;
+  return (
+    <>
+      {picker}
+      <div className="mb-4">
+        <Tabs<Tool>
+          label="Qué gestionar"
+          value={tool}
+          onChange={setTool}
+          tabs={[
+            { id: "equipo", label: "Equipo y permisos" },
+            { id: "dots", label: "Dots" },
+            { id: "avatares", label: "Avatares" },
+          ]}
+        />
+      </div>
+      {/* keyed by company: what one company sees never carries over to another */}
+      {tool === "equipo" && <Team key={current.id} company={current} />}
+      {tool === "dots" && <Dots key={current.id} company={current} />}
+      {tool === "avatares" && <Avatars key={current.id} companyId={current.id} />}
+    </>
+  );
+}
+
+/* ---------- New company: the super admin creates it, already approved ---------- */
+
+function NewCompany({ onClose, onSecret }: { onClose: () => void; onSecret: (s: Secret) => void }) {
+  const [name, setName] = useState("");
+  const [domain, setDomain] = useState("");
+  const [email, setEmail] = useState("");
+  const [keyLabel, setKeyLabel] = useState("");
+  const [error, setError] = useState("");
+  return (
+    <Sheet label="Nueva empresa" onClose={onClose}>
+      <form
+        className="grid gap-4 p-1"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const r = createCompanyBySuper({ name, domain, adminEmail: email, keyLabel });
+          if (!r.ok) return setError(r.message);
+          if (r.secret) onSecret(r.secret);
+          onClose();
+        }}
+      >
+        <div>
+          <h2 className="text-xl font-semibold">Nueva empresa</h2>
+          <p className="mt-1 text-sm text-muted">Nace aprobada. Quien tenga el correo del administrador entra con él y administra su propio equipo, Dots y avatares.</p>
+        </div>
+        <Field label="Nombre de la empresa">{({ id }) => <input id={id} autoFocus className="input !py-2.5" maxLength={60} value={name} onChange={(e) => (setName(e.target.value), setError(""))} autoComplete="off" />}</Field>
+        <Field label="Sitio web" hint="Sin https://, por ejemplo acme.com.">
+          {({ id, describedBy }) => <input id={id} aria-describedby={describedBy} className="input !py-2.5" value={domain} onChange={(e) => (setDomain(e.target.value), setError(""))} autoCapitalize="none" spellCheck={false} />}
+        </Field>
+        <Field label="Correo del administrador">
+          {({ id }) => <input id={id} type="email" className="input !py-2.5" value={email} onChange={(e) => (setEmail(e.target.value), setError(""))} autoCapitalize="none" spellCheck={false} />}
+        </Field>
+        <Field label="Primera key (opcional)" hint="Si escribes una etiqueta, emitimos una key y te la mostramos una sola vez.">
+          {({ id, describedBy }) => <input id={id} aria-describedby={describedBy} className="input !py-2.5" maxLength={40} value={keyLabel} onChange={(e) => setKeyLabel(e.target.value)} placeholder="Producción" />}
+        </Field>
+        {error && (
+          <p role="alert" className="text-sm text-[var(--danger,#e11d48)]">
+            {error}
+          </p>
+        )}
+        <div className="flex gap-3">
+          <button type="submit" className="cbtn cbtn--primary glass-pill">
+            Crear empresa
+          </button>
+          <button type="button" className="cbtn" onClick={onClose}>
+            Cancelar
+          </button>
+        </div>
+      </form>
+    </Sheet>
+  );
+}
+
 /* ---------- Overview: what needs you, and how the platform looks ---------- */
 
-const STATUS_COLOR: Record<CompanyStatus, string> = { approved: "#10b981", pending: "#f59e0b", rejected: "var(--danger)", suspended: "#94a3b8" };
-const STATUS_NAME: Record<CompanyStatus, string> = { approved: "Activas", pending: "En revisión", rejected: "Rechazadas", suspended: "Suspendidas" };
 
 type Todo = { id: string; title: string; sub: string; tag: string; color: string; to: Section; filter: Filter; hint: string };
 
@@ -130,100 +263,6 @@ function todosOf(p: Platform): Todo[] {
     else if (!c.byok) out.push({ id: `i-${c.id}`, title: `${c.name} no conectó su IA`, sub: "Aún sin proveedor de IA propio", tag: "Sin IA", color: "#94a3b8", to: "empresas", filter: "approved", hint: "Ve a la empresa; ella debe conectar su proveedor" });
   }
   return out.slice(0, 6);
-}
-
-function Overview({ p, pending, go }: { p: Platform; pending: number; go: (s: Section, f?: Filter) => void }) {
-  const count = (s: CompanyStatus) => p.companies.filter((c) => c.status === s).length;
-  const segs = (Object.keys(STATUS_NAME) as CompanyStatus[]).map((s) => ({ label: STATUS_NAME[s], value: count(s), color: STATUS_COLOR[s] }));
-  const approved = p.companies.filter((c) => c.status === "approved");
-  const bars = approved.slice(0, 6).map((c) => ({ label: c.name, pct: Math.round((c.limits.rpm / c.cap.rpm) * 100), value: `${Math.round((c.limits.rpm / c.cap.rpm) * 100)}%`, tip: `${c.name} eligió ${fmtNum(c.limits.rpm)} de ${fmtNum(c.cap.rpm)} req/min` }));
-  const todos = todosOf(p);
-
-  // events per day, last 7 days (real log)
-  const DAY = 86_400_000;
-  const startOfToday = new Date().setHours(0, 0, 0, 0);
-  const days = Array.from({ length: 7 }, (_, i) => {
-    const from = startOfToday - (6 - i) * DAY;
-    const label = new Intl.DateTimeFormat("es", { weekday: "short" }).format(from).replace(".", "").slice(0, 2);
-    return { label: label.charAt(0).toUpperCase() + label.slice(1), n: p.log.filter((l) => l.at >= from && l.at < from + DAY).length };
-  });
-
-  return (
-    <section className="ov" aria-label="Resumen de la plataforma">
-      <div className="kpis glass" data-tour="kpis">
-        <div className="kpi" data-hot={pending > 0} data-tip="Empresas que pidieron acceso y esperan tu aprobación" data-tip-pos="bottom">
-          <p className="tile__label">Por aprobar</p>
-          <p className="tile__n">{fmtNum(pending)}</p>
-          <p className="tile__hint">{pending === 0 ? "Todo al día" : pending === 1 ? "empresa espera tu visto bueno" : "empresas esperan tu visto bueno"}</p>
-        </div>
-        <div className="kpi" data-tip="Empresas aprobadas que ya pueden usar Musk" data-tip-pos="bottom">
-          <p className="tile__label">Empresas activas</p>
-          <p className="tile__n">{fmtNum(count("approved"))}</p>
-          <p className="tile__hint">de {p.companies.length} registradas</p>
-        </div>
-        <div className="kpi" data-tip="Keys vigentes (no revocadas) entre todas las empresas" data-tip-pos="bottom">
-          <p className="tile__label">Keys activas</p>
-          <p className="tile__n">{fmtNum(p.keys.filter((k) => !k.revokedAt).length)}</p>
-          <p className="tile__hint">conectan apps con Musk</p>
-        </div>
-      </div>
-
-      <div className="ovbox glass">
-        <div className="pane pane--wide" data-tour="todo">
-          <div className="tile__head">
-            <h2 className="tile__title">Por hacer</h2>
-            <span className="text-xs text-subtle">{todos.length === 0 ? "" : `${todos.length} pendientes`}</span>
-          </div>
-          {todos.length === 0 ? (
-            <p className="py-6 text-sm text-muted">Todo al día. Nada requiere tu atención.</p>
-          ) : (
-            <div className="todo">
-              {todos.map((t) => (
-                <button key={t.id} className="todo__item" onClick={() => go(t.to, t.filter)} data-tip={t.hint} data-tip-pos="top">
-                  <span className="todo__t">
-                    <b>{t.title}</b>
-                    <small>{t.sub}</small>
-                  </span>
-                  <span className="todo__tag" style={{ ["--c" as string]: t.color }}>
-                    {t.tag}
-                  </span>
-                  <IconChevron size={16} className="todo__go" />
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <div className="pane">
-          <div className="tile__head">
-            <h2 className="tile__title">Empresas</h2>
-            <span className="text-xs text-subtle">por estado</span>
-          </div>
-          <Donut segments={segs} centerN={p.companies.length} centerLabel="registradas" />
-        </div>
-      </div>
-
-      <div className="ovbox glass">
-        <div className="pane pane--wide">
-          <div className="tile__head">
-            <h2 className="tile__title">Límite vs. tope</h2>
-            <span className="text-xs text-subtle" data-tip="Qué parte del tope de Musk eligió cada empresa para sus req/min" data-tip-pos="top" data-tip-align="end">
-              por empresa activa
-            </span>
-          </div>
-          {bars.length === 0 ? <p className="py-6 text-sm text-muted">Aún no hay empresas activas.</p> : <VBars items={bars} />}
-        </div>
-
-        <div className="pane">
-          <div className="tile__head">
-            <h2 className="tile__title">Actividad</h2>
-            <span className="text-xs text-subtle">últimos 7 días</span>
-          </div>
-          <DotWeek days={days} />
-        </div>
-      </div>
-    </section>
-  );
 }
 
 function FilterChips({ p, value, onChange }: { p: Platform; value: Filter; onChange: (f: Filter) => void }) {
@@ -250,6 +289,362 @@ function FilterChips({ p, value, onChange }: { p: Platform; value: Filter; onCha
 
 type Msg = { id: number; who: "me" | "musk"; text: string; confirm?: Reply["confirm"] };
 
+/* ---------- Hoy: Musk says what matters, you clear the queue ---------- */
+
+const firstName = (email?: string) => {
+  const w = (email ?? "").split("@")[0].split(/[._-]/)[0] ?? "";
+  return w ? w.charAt(0).toUpperCase() + w.slice(1) : "";
+};
+const greetingNow = () => {
+  const h = new Date().getHours();
+  return h < 12 ? "Buenos días" : h < 19 ? "Buenas tardes" : "Buenas noches";
+};
+
+type QKind = "acceso" | "soporte" | "config" | "beta";
+type QItem = { id: string; kind: QKind; initial: string; title: string; sub: string; when: string; action: string; run: () => void };
+
+/** Open requests the team has to answer (the last word is the company's). */
+const waitingOnUs = (t: Ticket) => t.status !== "resolved" && t.messages[t.messages.length - 1]?.from === "company";
+
+function Today({ p, go, onSecret }: { p: Platform; go: (s: Section, f?: Filter) => void; onSecret: (s: Secret) => void }) {
+  const session = useSession();
+  const support = useSupport();
+  const { st: kst } = useKnowledge(p.companies);
+  const [reviewId, setReviewId] = useState<string | null>(null);
+  const [tab, setTab] = useState<"todo" | QKind>("todo");
+  const closeReview = useCallback(() => setReviewId(null), []);
+
+  const pending = p.companies.filter((c) => c.status === "pending").sort((a, b) => a.createdAt - b.createdAt);
+  const tickets = (support.tickets ?? []).filter(waitingOnUs).sort((a, b) => a.updatedAt - b.updatedAt);
+  const reviewing = p.companies.find((c) => c.id === reviewId && c.status === "pending");
+  const oldest = pending[0];
+
+  const items: QItem[] = [
+    ...pending.map<QItem>((c) => ({
+      id: `p-${c.id}`,
+      kind: "acceso",
+      initial: c.name.charAt(0).toUpperCase(),
+      title: `${c.name} pidió acceso`,
+      sub: `${c.domain} · ${FREE_MAIL.test(c.adminEmail.split("@")[1] ?? "") ? "correo personal: revisa bien" : "correo de empresa"}`,
+      when: fmtAgo(c.createdAt),
+      action: "Revisar",
+      run: () => setReviewId(c.id),
+    })),
+    ...tickets.map<QItem>((t) => ({
+      id: `t-${t.id}`,
+      kind: "soporte",
+      initial: t.companyName.charAt(0).toUpperCase(),
+      title: `${t.companyName}: ${t.subject}`,
+      sub: `Soporte · ${CATEGORIES[t.category].label}`,
+      when: fmtAgo(t.updatedAt),
+      action: "Responder",
+      run: () => goToPanel({ s: "soporte", f: t.id }),
+    })),
+    ...betaRequests(kst)
+      .map((r) => ({ r, c: p.companies.find((x) => x.id === r.companyId && x.status === "approved") }))
+      .filter((x): x is { r: { companyId: string; at: number }; c: Company } => !!x.c)
+      .map<QItem>(({ r, c }) => ({
+        id: `b-${c.id}`,
+        kind: "beta",
+        initial: c.name.charAt(0).toUpperCase(),
+        title: `${c.name} pide la beta de Conocimiento`,
+        sub: "Conocimiento de marca · aprender de su sitio, CRM y documentos",
+        when: fmtAgo(r.at),
+        action: "Activar",
+        run: () => setBeta(c.id, true),
+      })),
+    ...todosOf(p)
+      .filter((t) => !t.id.startsWith("p-"))
+      .map<QItem>((t) => ({
+        id: t.id,
+        kind: "config",
+        initial: t.title.charAt(0).toUpperCase(),
+        title: t.title,
+        sub: t.sub,
+        when: "",
+        action: "Ver",
+        run: () => go(t.to, t.filter),
+      })),
+  ];
+  const shown = tab === "todo" ? items : items.filter((i) => i.kind === tab);
+  const n = (k: QKind) => items.filter((i) => i.kind === k).length;
+
+  // Musk's briefing: only facts from the platform, in one or two sentences
+  const parts: React.ReactNode[] = [];
+  if (oldest) {
+    parts.push(
+      pending.length === 1 ? (
+        <span key="p">
+          <b>{oldest.name}</b> espera tu visto bueno: pidió acceso {fmtAgo(oldest.createdAt)}.
+        </span>
+      ) : (
+        <span key="p">
+          {pending.length} empresas esperan tu visto bueno; <b>{oldest.name}</b> es la que más lleva ({fmtAgo(oldest.createdAt)}).
+        </span>
+      ),
+    );
+  }
+  if (tickets.length) parts.push(<span key="t"> {tickets.length === 1 ? "Hay 1 solicitud de soporte" : `Hay ${tickets.length} solicitudes de soporte`} esperando respuesta.</span>);
+  if (!parts.length) parts.push(<span key="ok">Todo al día: nadie espera por ti. Buen momento para revisar cómo usan Musk las empresas.</span>);
+
+  const count = (s: CompanyStatus) => p.companies.filter((c) => c.status === s).length;
+  const approved = p.companies.filter((c) => c.status === "approved");
+  const DAY = 86_400_000;
+  const startOfToday = new Date().setHours(0, 0, 0, 0);
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const from = startOfToday - (6 - i) * DAY;
+    const label = new Intl.DateTimeFormat("es", { weekday: "short" }).format(from).replace(".", "").slice(0, 2);
+    return { label: label.charAt(0).toUpperCase() + label.slice(1), n: p.log.filter((l) => l.at >= from && l.at < from + DAY).length };
+  });
+  const name = firstName(session?.email);
+
+  return (
+    <section className="today" aria-label="Hoy">
+      <div className="today__hero today__hero--solo">
+        <div>
+          <p className="today__hello" role="heading" aria-level={2}>
+            {greetingNow()}
+            {name ? `, ${name}` : ""}.
+          </p>
+          <div className="brief">
+            <span className="brief__orb">
+              <Character state="idle" mood={items.length === 0 ? "happy" : "neutral"} size={48} interactive={false} />
+            </span>
+            <div className="min-w-0">
+              <p className="brief__text">{parts}</p>
+              <div className="brief__acts">
+                {oldest && (
+                  <button className="cbtn cbtn--primary glass-pill" onClick={() => setReviewId(oldest.id)}>
+                    Revisar a {oldest.name}
+                  </button>
+                )}
+                {!oldest && tickets[0] && (
+                  <button className="cbtn cbtn--primary glass-pill" onClick={() => goToPanel({ s: "soporte", f: tickets[0].id })}>
+                    Responder a {tickets[0].companyName}
+                  </button>
+                )}
+                <button className="cbtn" onClick={() => onCopilotAsk()}>
+                  Pregúntale a Musk
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <div className="kpis glass" data-tour="kpis">
+        <div className="kpi" data-hot={pending.length > 0} data-tip="Empresas que pidieron acceso y esperan tu aprobación" data-tip-pos="bottom">
+          <p className="tile__label">Por aprobar</p>
+          <p className="tile__n">{fmtNum(pending.length)}</p>
+          <p className="tile__hint">{oldest ? `la más antigua, ${fmtAgo(oldest.createdAt)}` : "Todo al día"}</p>
+        </div>
+        <div className="kpi" data-tip="Empresas aprobadas que ya pueden usar Musk" data-tip-pos="bottom">
+          <p className="tile__label">Empresas activas</p>
+          <p className="tile__n">{fmtNum(count("approved"))}</p>
+          <p className="tile__hint">de {p.companies.length} registradas</p>
+        </div>
+        <div className="kpi" data-tip="Keys vigentes (no revocadas) entre todas las empresas" data-tip-pos="bottom" data-tip-align="end">
+          <p className="tile__label">Keys activas</p>
+          <p className="tile__n">{fmtNum(p.keys.filter((k) => !k.revokedAt).length)}</p>
+          <p className="tile__hint">conectan apps</p>
+        </div>
+      </div>
+
+      <div className="today__grid">
+        <div className="wq glass" data-tour="todo">
+          <div className="wq__head">
+            <h2 className="wq__title">Para revisar</h2>
+            <div className="qseg" role="group" aria-label="Filtrar la cola">
+              {(
+                [
+                  ["todo", `Todo · ${items.length}`],
+                  ["acceso", `Accesos · ${n("acceso")}`],
+                  ["soporte", `Soporte · ${n("soporte")}`],
+                ] as const
+              ).map(([k, label]) => (
+                <button key={k} type="button" aria-pressed={tab === k} onClick={() => setTab(k)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+          {shown.length === 0 ? (
+            <div className="qempty">
+              <Character state="idle" mood="happy" size={40} interactive={false} />
+              <p>{tab === "todo" ? "Todo al día. Cuando alguien pida acceso o ayuda, aparecerá aquí." : "Nada por aquí. Buen trabajo."}</p>
+            </div>
+          ) : (
+            <ul className="qlist">
+              {shown.map((it) => (
+                <li key={it.id}>
+                  <button type="button" className="qrow" data-kind={it.kind} onClick={it.run}>
+                    <span className="qrow__av" aria-hidden>
+                      {it.initial}
+                    </span>
+                    <span className="qrow__t">
+                      <b>{it.title}</b>
+                      <small>{it.sub}</small>
+                    </span>
+                    <span className="qrow__when">{it.when}</span>
+                    <span className="qrow__act">{it.action}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {shown.length > 0 && <p className="wq__end">Eso es todo por ahora.</p>}
+        </div>
+
+        <div className="today__side">
+          <div className="card glass">
+            <div className="tile__head">
+              <h2 className="tile__title">Actividad</h2>
+              <span className="text-xs text-subtle">últimos 7 días</span>
+            </div>
+            <Spark points={days.map((d) => d.n)} labels={days.map((d) => d.label)} label={`Eventos de la plataforma por día: ${days.map((d) => `${d.label} ${d.n}`).join(", ")}`} />
+            <p className="card__note">
+              {(() => {
+                const total = days.reduce((a, d) => a + d.n, 0);
+                return total === 1 ? "1 evento esta semana" : `${fmtNum(total)} eventos esta semana`;
+              })()}
+            </p>
+          </div>
+          <div className="card glass">
+            <div className="tile__head">
+              <h2 className="tile__title">Límite vs. tope</h2>
+              <span className="text-xs text-subtle">req/min</span>
+            </div>
+            {approved.length === 0 ? (
+              <p className="card__note">Aún no hay empresas activas.</p>
+            ) : (
+              <HBars
+                items={approved.slice(0, 5).map((c) => {
+                  const pct = Math.round((c.limits.rpm / Math.max(1, c.cap.rpm)) * 100);
+                  return { label: c.name, pct, value: `${pct}%`, warn: pct >= 90, tip: `${c.name} eligió ${fmtNum(c.limits.rpm)} de ${fmtNum(c.cap.rpm)} req/min` };
+                })}
+              />
+            )}
+          </div>
+        </div>
+      </div>
+
+      {reviewing && (
+        <Sheet label={`Revisar a ${reviewing.name}`} onClose={closeReview}>
+          <ReviewSheetBody
+            c={reviewing}
+            onClose={closeReview}
+            onSecret={(x) => {
+              onSecret(x);
+              closeReview();
+            }}
+          />
+        </Sheet>
+      )}
+    </section>
+  );
+}
+
+const onCopilotAsk = () => openCopilotNow();
+
+/** The detail of a request, in the side sheet: Musk's read first, then the decision. */
+function ReviewSheetBody({ c, onClose, onSecret }: { c: Company; onClose: () => void; onSecret: (s: Secret) => void }) {
+  const [mode, setMode] = useState<"approve" | "reject">("approve");
+  const [reason, setReason] = useState("");
+  const corporate = !FREE_MAIL.test(c.adminEmail.split("@")[1] ?? "");
+  const nameMatches = c.domain.toLowerCase().includes(c.name.toLowerCase().replace(/\s+/g, ""));
+  const ok = corporate && nameMatches;
+  const checks = [
+    { ok: corporate, text: corporate ? "El admin usa un correo de la empresa" : "Usa un correo personal (Gmail, Outlook…)" },
+    { ok: nameMatches, text: nameMatches ? "El dominio coincide con el nombre" : "El dominio no coincide con el nombre" },
+    { ok: true, text: `Pidió acceso ${fmtAgo(c.createdAt)}` },
+  ];
+
+  return (
+    <>
+      <div className="sheet__head">
+        <div className="flex items-center justify-between">
+          <StatusPill status={c.status} />
+          <button type="button" className="cpwin__x" aria-label="Cerrar" onClick={onClose}>
+            <IconX size={16} />
+          </button>
+        </div>
+        <div className="flex items-center gap-3.5">
+          <span className="sheet__av" aria-hidden>
+            {c.name.charAt(0).toUpperCase()}
+          </span>
+          <div className="min-w-0">
+            <h2 className="sheet__title">{c.name}</h2>
+            <p className="text-sm text-muted">
+              {c.domain} · {c.adminEmail}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div className="sheet__body">
+        <div className="mread">
+          <Character state="idle" mood={ok ? "happy" : "neutral"} size={36} interactive={false} />
+          <div className="grid gap-2.5">
+            <p className="text-[15px] leading-relaxed">{ok ? "Revisé la solicitud y todo se ve en orden. Puedes aprobarla con el tope inicial." : "Revisé la solicitud: hay algo que conviene mirar antes de aprobar."}</p>
+            <ul className="mread__checks">
+              {checks.map((k) => (
+                <li key={k.text} data-ok={k.ok}>
+                  <i aria-hidden />
+                  {k.text}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+
+        <dl className="sheet__facts">
+          <dt>Solicitó</dt>
+          <dd>{fmtDate(c.createdAt)}</dd>
+          <dt>Sitio web</dt>
+          <dd>
+            <a href={`https://${c.domain}`} target="_blank" rel="noreferrer" className="text-[var(--accent)] underline-offset-4 hover:underline">
+              {c.domain}
+            </a>
+          </dd>
+        </dl>
+
+        {mode === "approve" ? (
+          <>
+            <ApproveSheet c={c} onSecret={onSecret} onCancel={onClose} />
+            <button className="cbtn cbtn--danger justify-self-start" onClick={() => setMode("reject")}>
+              Rechazar en su lugar
+            </button>
+          </>
+        ) : (
+          <div className="rise grid gap-2 rounded-2xl border border-line bg-[var(--glass-solid)] p-4">
+            <Field label="Motivo del rechazo" hint="La empresa verá este mensaje, así que sé claro y amable.">
+              {({ id, describedBy }) => (
+                <textarea id={id} aria-describedby={describedBy} autoFocus rows={3} className="input !py-2.5 !text-[15px]" value={reason} onChange={(e) => setReason(e.target.value)} />
+              )}
+            </Field>
+            <div className="flex gap-2">
+              <button
+                className="cbtn cbtn--danger"
+                disabled={!reason.trim()}
+                onClick={() => {
+                  rejectCompany(c.id, reason);
+                  onClose();
+                }}
+              >
+                Rechazar a {c.name}
+              </button>
+              <button className="cbtn" onClick={() => setMode("approve")}>
+                Volver
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
+
 function Copilot({ p, pending, onSecret }: { p: Platform; pending: number; onSecret: (s: Secret) => void }) {
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [text, setText] = useState("");
@@ -267,6 +662,8 @@ function Copilot({ p, pending, onSecret }: { p: Platform; pending: number; onSec
   useEffect(() => {
     end.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, [msgs, busy]);
+
+  useEffect(() => onCopilotOpen(() => setOpen(true)), []);
 
   const say = (m: Omit<Msg, "id">) => setMsgs((l) => [...l.slice(-5), { ...m, id: ++id.current }]);
 
@@ -286,13 +683,13 @@ function Copilot({ p, pending, onSecret }: { p: Platform; pending: number; onSec
     }, 550);
   };
 
-  const confirm = async (m: Msg) => {
+  const confirm = (m: Msg) => {
     if (!m.confirm) return;
+    const r = m.confirm.run();
     setMsgs((l) => l.map((x) => (x.id === m.id ? { ...x, confirm: undefined } : x)));
-    const r = await m.confirm.run();
     say({ who: "musk", text: r.text });
     if (r.secret) onSecret(r.secret);
-    setMood(r.failed ? "neutral" : "happy");
+    setMood("happy");
   };
 
   const state: BotState = busy ? "thinking" : focus ? "listening" : "idle";
@@ -484,9 +881,8 @@ function ApproveSheet({ c, onSecret, onCancel }: { c: Company; onSecret: (s: Sec
           className="cbtn cbtn--primary glass-pill"
           disabled={!valid}
           onClick={() => {
-            void approveCompany(c.id, { cap: { rpm: rpmN, monthlyTokens: tokN }, keyLabel: withKey ? label : undefined }).then((r) => {
-              if (r.secret) onSecret(r.secret);
-            });
+            const r = approveCompany(c.id, { cap: { rpm: rpmN, monthlyTokens: tokN }, keyLabel: withKey ? label : undefined });
+            if (r) onSecret(r);
           }}
         >
           Aprobar {withKey ? "y emitir key" : ""}
@@ -606,11 +1002,9 @@ function Companies({ p, filter, onSecret }: { p: Platform; filter: Filter; onSec
                         className="cbtn cbtn--danger"
                         disabled={!reason.trim()}
                         onClick={() => {
-                          void suspendCompany(c.id, reason).then((ok) => {
-                            if (!ok) return;
-                            setAsking(null);
-                            setReason("");
-                          });
+                          suspendCompany(c.id, reason);
+                          setAsking(null);
+                          setReason("");
                         }}
                       >
                         Confirmar suspensión
@@ -689,7 +1083,7 @@ function CompanyDetail({ id, c, p, onSecret }: { id: string; c: Company; p: Plat
         <p className="mb-3 text-sm font-medium">Keys de {c.name}</p>
         {ks.length === 0 && <p className="text-sm text-muted">Todavía no tiene keys.</p>}
         {ks.map((k) => (
-          <KeyLine key={k.id} k={k} />
+          <KeyLine key={k.id} k={k} by="super" />
         ))}
         {c.status === "approved" && (
           <form
@@ -697,11 +1091,9 @@ function CompanyDetail({ id, c, p, onSecret }: { id: string; c: Company; p: Plat
             onSubmit={(e) => {
               e.preventDefault();
               if (!label.trim()) return;
-              void createKey(c.id, label).then((r) => {
-                if (!r) return;
-                onSecret({ secret: r.secret, label: r.key.label });
-                setLabel("");
-              });
+              const r = createKey(c.id, label, "super");
+              onSecret({ secret: r.secret, label: r.key.label });
+              setLabel("");
             }}
           >
             <input aria-label="Nombre de la nueva key" placeholder="Nombre de la key" className="input !h-11 !py-0 flex-1" value={label} onChange={(e) => setLabel(e.target.value)} />
@@ -717,7 +1109,7 @@ function CompanyDetail({ id, c, p, onSecret }: { id: string; c: Company; p: Plat
 
 /* ---------- keys ---------- */
 
-function KeyLine({ k }: { k: Platform["keys"][number] }) {
+function KeyLine({ k, by }: { k: Platform["keys"][number]; by: "super" | "company" }) {
   const [sure, setSure] = useState(false);
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-line py-2.5 first:border-0">
@@ -734,7 +1126,7 @@ function KeyLine({ k }: { k: Platform["keys"][number] }) {
       ) : sure ? (
         <span className="flex items-center gap-2 text-sm">
           ¿Revocar?
-          <button className="cbtn cbtn--danger !h-8" onClick={() => revokeKey(k.id)}>
+          <button className="cbtn cbtn--danger !h-8" onClick={() => revokeKey(k.id, by)}>
             Sí
           </button>
           <button className="cbtn !h-8" onClick={() => setSure(false)}>
@@ -764,11 +1156,9 @@ function Keys({ p, onSecret }: { p: Platform; onSecret: (s: Secret) => void }) {
         onSubmit={(e) => {
           e.preventDefault();
           if (!chosen || !label.trim()) return;
-          void createKey(chosen, label).then((r) => {
-            if (!r) return;
-            onSecret({ secret: r.secret, label: r.key.label });
-            setLabel("");
-          });
+          const r = createKey(chosen, label, "super");
+          onSecret({ secret: r.secret, label: r.key.label });
+          setLabel("");
         }}
       >
         <Field label="Empresa">
@@ -829,7 +1219,7 @@ function RevokeButton({ id, disabled }: { id: string; disabled: boolean }) {
   return sure ? (
     <span className="flex items-center gap-2 text-sm">
       ¿Revocar?
-      <button className="cbtn cbtn--danger !h-8" onClick={() => revokeKey(id)}>
+      <button className="cbtn cbtn--danger !h-8" onClick={() => revokeKey(id, "super")}>
         Sí
       </button>
       <button className="cbtn !h-8" onClick={() => setSure(false)}>
