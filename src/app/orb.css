@@ -1037,4 +1037,311 @@
 }
 
 
-/* ===========================================================
+/* ==================================================================
+   Liquid characters: every costume is a drop like the loading screen.
+   Same blob outline that keeps morphing, the same glass highlights (a
+   curved streak top-left, a spark top-right) and the visor; each costume
+   keeps its colors and its pieces, which are gel too (Orb.tsx + #musk-gel).
+   ================================================================== */
+
+.orb[data-costume="liquido"] {
+  --o-ball:
+    radial-gradient(75% 70% at 50% 46%, transparent 62%, rgba(8, 14, 120, 0.45) 100%),
+    radial-gradient(60% 50% at 46% 34%, rgba(80, 105, 255, 0.55), transparent 70%),
+    linear-gradient(170deg, #2a3cf4 0%, #1f30e6 45%, #1a28d6 100%);
+  --o-ball-blur: none;
+  --o-ball-shadow:
+    inset calc(var(--size) * 0.02) calc(var(--size) * 0.03) calc(var(--size) * 0.04) rgba(150, 170, 255, 0.45),
+    inset calc(var(--size) * -0.02) calc(var(--size) * -0.04) calc(var(--size) * 0.07) rgba(5, 10, 90, 0.45),
+    0 calc(var(--size) * 0.05) calc(var(--size) * 0.14) rgba(25, 45, 230, 0.32);
+  --o-visor:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.16), transparent 34%),
+    linear-gradient(180deg, #3c4182 0%, #2a2e66 45%, #181a44 100%);
+  --o-drop-delay: 0s;
+  --o-eye: #ffffff;
+  --o-glow: rgba(200, 215, 255, 1);
+  --o-h1: #3b52ff;
+  --o-h2: #5a6dff;
+  --o-h3: #2a3cf4;
+  --o-halo: 0.42;
+  --o-sheen: 1;
+}
+
+.orb[data-costume="burbuja"] {
+  --o-ball:
+    radial-gradient(circle at 48% 42%, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.15) 58%, transparent 72%),
+    conic-gradient(from var(--o-spin), rgba(255, 143, 200, 0.75), rgba(255, 194, 122, 0.7), rgba(126, 232, 255, 0.75), rgba(155, 123, 255, 0.75), rgba(255, 143, 200, 0.75));
+  --o-ball-blur: none;
+  --o-ball-shadow:
+    inset calc(var(--size) * 0.02) calc(var(--size) * 0.03) calc(var(--size) * 0.04) rgba(255, 255, 255, 0.8),
+    inset calc(var(--size) * -0.02) calc(var(--size) * -0.04) calc(var(--size) * 0.07) rgba(120, 90, 200, 0.25),
+    0 calc(var(--size) * 0.05) calc(var(--size) * 0.14) rgba(155, 123, 255, 0.25),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.7);
+  --o-visor:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.16), transparent 34%),
+    linear-gradient(180deg, #7b75cc 0%, #4d4899 45%, #2d2a66 100%);
+  --o-drop-delay: -1.2s;
+  --o-sheen: 1;
+}
+
+.orb[data-costume="heroe"] {
+  --o-ball:
+    radial-gradient(75% 70% at 50% 46%, transparent 62%, rgba(10, 12, 70, 0.5) 100%),
+    radial-gradient(60% 50% at 46% 34%, rgba(150, 160, 255, 0.5), transparent 70%),
+    linear-gradient(170deg, #5a66ec 0%, #3a44c4 45%, #262c96 100%);
+  --o-ball-blur: none;
+  --o-ball-shadow:
+    inset calc(var(--size) * 0.02) calc(var(--size) * 0.03) calc(var(--size) * 0.04) rgba(180, 190, 255, 0.45),
+    inset calc(var(--size) * -0.02) calc(var(--size) * -0.04) calc(var(--size) * 0.07) rgba(10, 12, 70, 0.45),
+    0 calc(var(--size) * 0.05) calc(var(--size) * 0.14) rgba(40, 50, 180, 0.35);
+  --o-drop-delay: -2.4s;
+  --o-sheen: 1;
+}
+
+.orb[data-costume="dino"] {
+  --o-ball:
+    radial-gradient(75% 70% at 50% 46%, transparent 62%, rgba(20, 90, 40, 0.45) 100%),
+    radial-gradient(60% 50% at 46% 34%, rgba(225, 255, 195, 0.6), transparent 70%),
+    linear-gradient(170deg, #9be887 0%, #5fcf6b 45%, #36a356 100%);
+  --o-ball-blur: none;
+  --o-ball-shadow:
+    inset calc(var(--size) * 0.02) calc(var(--size) * 0.03) calc(var(--size) * 0.04) rgba(230, 255, 210, 0.55),
+    inset calc(var(--size) * -0.02) calc(var(--size) * -0.04) calc(var(--size) * 0.07) rgba(20, 90, 40, 0.4),
+    0 calc(var(--size) * 0.05) calc(var(--size) * 0.14) rgba(30, 140, 70, 0.3);
+  --o-visor:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.16), transparent 34%),
+    linear-gradient(180deg, #2f6239 0%, #1d4026 45%, #0f2615 100%);
+  --o-drop-delay: -3.1s;
+  --o-sheen: 1;
+}
+
+.orb[data-costume="mago"] {
+  --o-ball:
+    radial-gradient(1.3% 1.3% at 30% 78%, #fff 99%, transparent),
+    radial-gradient(1% 1% at 70% 82%, #ffe7a3 99%, transparent),
+    radial-gradient(0.9% 0.9% at 56% 90%, #fff 99%, transparent),
+    radial-gradient(1% 1% at 82% 62%, #fff 99%, transparent),
+    radial-gradient(75% 70% at 50% 46%, transparent 62%, rgba(15, 6, 50, 0.55) 100%),
+    radial-gradient(60% 50% at 46% 34%, rgba(170, 140, 255, 0.5), transparent 70%),
+    linear-gradient(170deg, #6a4bd6 0%, #4b2fb0 45%, #2c1b7a 100%);
+  --o-ball-blur: none;
+  --o-ball-shadow:
+    inset calc(var(--size) * 0.02) calc(var(--size) * 0.03) calc(var(--size) * 0.04) rgba(190, 170, 255, 0.45),
+    inset calc(var(--size) * -0.02) calc(var(--size) * -0.04) calc(var(--size) * 0.07) rgba(15, 6, 50, 0.5),
+    0 calc(var(--size) * 0.05) calc(var(--size) * 0.14) rgba(60, 20, 160, 0.4);
+  --o-visor:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.16), transparent 34%),
+    linear-gradient(180deg, #2c1d6e 0%, #1a1048 45%, #0c0628 100%);
+  --o-drop-delay: -4s;
+  --o-sheen: 1;
+}
+
+.orb[data-costume="chef"] {
+  --o-ball:
+    radial-gradient(75% 70% at 50% 46%, transparent 62%, rgba(190, 100, 50, 0.32) 100%),
+    radial-gradient(60% 50% at 46% 34%, rgba(255, 255, 255, 0.75), transparent 70%),
+    linear-gradient(170deg, #fff6ea 0%, #ffdcbc 45%, #f2b58a 100%);
+  --o-ball-blur: none;
+  --o-ball-shadow:
+    inset calc(var(--size) * 0.02) calc(var(--size) * 0.03) calc(var(--size) * 0.04) rgba(255, 255, 255, 0.8),
+    inset calc(var(--size) * -0.02) calc(var(--size) * -0.04) calc(var(--size) * 0.07) rgba(190, 100, 50, 0.28),
+    0 calc(var(--size) * 0.05) calc(var(--size) * 0.14) rgba(200, 110, 50, 0.25);
+  --o-visor:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.16), transparent 34%),
+    linear-gradient(180deg, #7a4a2e 0%, #55301b 45%, #3a1d0e 100%);
+  --o-drop-delay: -0.6s;
+  --o-sheen: 1;
+}
+
+.orb[data-costume="buzo"] {
+  --o-ball:
+    radial-gradient(75% 70% at 50% 46%, transparent 62%, rgba(10, 50, 130, 0.45) 100%),
+    radial-gradient(60% 50% at 46% 34%, rgba(225, 250, 255, 0.6), transparent 70%),
+    linear-gradient(170deg, #86e4f7 0%, #3fb8e6 45%, #2266c4 100%);
+  --o-ball-blur: none;
+  --o-ball-shadow:
+    inset calc(var(--size) * 0.02) calc(var(--size) * 0.03) calc(var(--size) * 0.04) rgba(225, 250, 255, 0.6),
+    inset calc(var(--size) * -0.02) calc(var(--size) * -0.04) calc(var(--size) * 0.07) rgba(10, 50, 130, 0.4),
+    0 calc(var(--size) * 0.05) calc(var(--size) * 0.14) rgba(20, 90, 180, 0.3);
+  --o-visor:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.16), transparent 34%),
+    linear-gradient(180deg, #1f5c8e 0%, #164a78 45%, #0a2440 100%);
+  --o-drop-delay: -5.2s;
+  --o-sheen: 1;
+}
+
+.orb[data-costume="sombra"] {
+  --o-ball:
+    radial-gradient(75% 70% at 50% 46%, transparent 62%, rgba(0, 0, 0, 0.55) 100%),
+    radial-gradient(60% 50% at 46% 34%, rgba(140, 110, 200, 0.35), transparent 70%),
+    linear-gradient(170deg, #3d3358 0%, #261f3d 45%, #120e1f 100%);
+  --o-ball-blur: none;
+  --o-ball-shadow:
+    inset calc(var(--size) * 0.02) calc(var(--size) * 0.03) calc(var(--size) * 0.04) rgba(160, 130, 230, 0.35),
+    inset calc(var(--size) * -0.02) calc(var(--size) * -0.04) calc(var(--size) * 0.07) rgba(0, 0, 0, 0.5),
+    0 calc(var(--size) * 0.05) calc(var(--size) * 0.14) rgba(30, 15, 60, 0.45);
+  --o-visor:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.16), transparent 34%),
+    linear-gradient(180deg, #1f1630 0%, #120c1d 45%, #07050c 100%);
+  --o-drop-delay: -1.8s;
+  --o-sheen: 1;
+}
+
+.orb[data-costume="hechicera"] {
+  --o-ball:
+    radial-gradient(75% 70% at 50% 46%, transparent 62%, rgba(10, 70, 80, 0.4) 100%),
+    radial-gradient(60% 50% at 46% 34%, rgba(240, 255, 253, 0.65), transparent 70%),
+    linear-gradient(170deg, #b2f3eb 0%, #6fd8cd 45%, #2a9f9e 100%);
+  --o-ball-blur: none;
+  --o-ball-shadow:
+    inset calc(var(--size) * 0.02) calc(var(--size) * 0.03) calc(var(--size) * 0.04) rgba(240, 255, 253, 0.65),
+    inset calc(var(--size) * -0.02) calc(var(--size) * -0.04) calc(var(--size) * 0.07) rgba(10, 70, 80, 0.38),
+    0 calc(var(--size) * 0.05) calc(var(--size) * 0.14) rgba(30, 140, 150, 0.3);
+  --o-visor:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.16), transparent 34%),
+    linear-gradient(180deg, #124754 0%, #0c3a44 45%, #062a33 100%);
+  --o-drop-delay: -3.6s;
+  --o-sheen: 1;
+}
+
+.orb[data-costume] .orb__ball,
+.orb[data-costume] .orb__sheen {
+  inset: -6% -8% -4% -8%;
+  border-radius: 56% 44% 40% 60% / 46% 58% 42% 54%;
+  animation:
+    orb-spin 12s linear infinite,
+    orb-drop 6.5s ease-in-out var(--o-drop-delay, 0s) infinite;
+}
+.orb[data-costume][data-state="thinking"] .orb__ball,
+.orb[data-costume][data-state="thinking"] .orb__sheen {
+  animation-duration: 3s, 2.4s;
+}
+.orb[data-costume] .orb__sheen {
+  background: none;
+  opacity: 1;
+}
+/* curved glass streak on the upper left */
+.orb[data-costume] .orb__sheen::before {
+  content: "";
+  position: absolute;
+  left: 9%;
+  top: 9%;
+  width: 46%;
+  height: 46%;
+  border-radius: 50%;
+  border-top: calc(var(--size) * 0.022) solid rgba(255, 255, 255, 0.88);
+  border-left: calc(var(--size) * 0.012) solid rgba(255, 255, 255, 0.35);
+  rotate: -14deg;
+  filter: blur(calc(var(--size) * 0.006));
+  mask-image: linear-gradient(100deg, transparent 8%, #000 40%, #000 70%, transparent 95%);
+}
+/* little spark on the upper right */
+.orb[data-costume] .orb__sheen::after {
+  content: "";
+  position: absolute;
+  right: 13%;
+  top: 24%;
+  width: calc(var(--size) * 0.05);
+  height: calc(var(--size) * 0.022);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.88);
+  rotate: -20deg;
+  filter: blur(calc(var(--size) * 0.003));
+}
+.orb[data-costume] .orb__visor {
+  width: 70%;
+  height: 34%;
+  top: 49%;
+}
+@keyframes orb-drop {
+  0%, 100% { border-radius: 56% 44% 40% 60% / 46% 58% 42% 54%; rotate: 0deg; }
+  25% { border-radius: 48% 52% 46% 54% / 54% 46% 56% 44%; rotate: 2deg; }
+  50% { border-radius: 60% 40% 52% 48% / 44% 56% 40% 60%; rotate: -2deg; }
+  75% { border-radius: 45% 55% 42% 58% / 56% 44% 52% 48%; rotate: 1deg; }
+}
+
+/* gel pieces, placed in % of the character's box */
+.lq > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.lq-cape {
+  transform-origin: 50% 0;
+  animation:
+    od-pop 0.6s 0.15s cubic-bezier(0.3, 1.6, 0.5, 1) both,
+    lq-sway 3.6s ease-in-out 0.8s infinite;
+}
+@keyframes lq-sway {
+  0%, 100% { rotate: 0deg; }
+  50% { rotate: 3deg; }
+}
+.lq-blush {
+  top: 71%;
+  width: 15%;
+  height: 8%;
+  border-radius: 50%;
+  background: rgba(255, 140, 170, 0.6);
+  filter: blur(1px);
+}
+.lq-helmet {
+  inset: -11%;
+  border-radius: 50%;
+  border: calc(var(--size) * 0.018) solid rgba(255, 255, 255, 0.8);
+  background: radial-gradient(circle at 50% 50%, transparent 62%, rgba(170, 235, 255, 0.35) 100%);
+  box-shadow:
+    inset 0 0 calc(var(--size) * 0.06) rgba(255, 255, 255, 0.5),
+    0 calc(var(--size) * 0.04) calc(var(--size) * 0.1) rgba(20, 90, 180, 0.2);
+}
+.lq-helmet-glare {
+  left: -3%;
+  top: -2%;
+  width: 50%;
+  height: 50%;
+  border-radius: 50%;
+  border-top: calc(var(--size) * 0.016) solid rgba(255, 255, 255, 0.9);
+  rotate: -30deg;
+  mask-image: linear-gradient(90deg, transparent, #000 40%, transparent);
+}
+.lq-bubble {
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.9);
+  background: radial-gradient(circle at 35% 30%, #fff 0 18%, rgba(160, 230, 255, 0.35) 22%);
+  animation:
+    od-pop 0.6s 0.15s cubic-bezier(0.3, 1.6, 0.5, 1) both,
+    lq-rise 3.2s ease-in-out infinite;
+}
+.lq-bubble:nth-child(4) { animation-delay: 0.15s, -1.1s; }
+.lq-bubble:nth-child(5) { animation-delay: 0.15s, -2.2s; }
+@keyframes lq-rise {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 calc(var(--size) * -0.03); }
+}
+.lq-moon > svg {
+  filter: drop-shadow(0 0 calc(var(--size) * 0.04) rgba(190, 240, 255, 0.9));
+}
+.lq-float {
+  animation:
+    od-pop 0.6s 0.15s cubic-bezier(0.3, 1.6, 0.5, 1) both,
+    lq-rise 4s ease-in-out infinite;
+}
+/* the liquid Santa hat is taller than the old one */
+.od-santa {
+  translate: none;
+  rotate: none;
+  filter: drop-shadow(0 calc(var(--size) * 0.02) calc(var(--size) * 0.03) rgba(120, 10, 30, 0.25));
+}
+.intro-pop:has(.od-santa) .poke-bubble {
+  bottom: calc(100% + 40px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orb[data-costume] .orb__ball,
+  .orb[data-costume] .orb__sheen,
+  .lq-cape,
+  .lq-bubble,
+  .lq-float {
+    animation: none;
+  }
+}

@@ -975,7 +975,6 @@
   align-items: center;
 }
 @media (min-width: 768px) {
-  /* the two sides take what they need and the sections get the rest, so nothing can spill out of the bar */
   .console__bar {
     grid-template-columns: auto minmax(0, 1fr) auto;
   }
@@ -3056,4 +3055,2140 @@
   z-index: 25;
 }
 
-/* ===========================================================
+/* ==================================================================
+   Liquid calmo: Hoy, the work queue and the side sheet
+   ================================================================== */
+
+/* sidebar: ask Musk (⌘K) */
+.rail__ask {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 42px;
+  margin: 4px 0 10px;
+  padding: 0 8px 0 14px;
+  border-radius: 999px;
+  color: var(--fg-muted);
+  font-size: 13.5px;
+  background: color-mix(in oklab, var(--glass-strong) 75%, transparent);
+  box-shadow: inset 0 0 0 1px var(--glass-border);
+  transition:
+    color 0.2s,
+    box-shadow 0.2s,
+    transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.rail__ask:hover {
+  color: var(--fg);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklab, var(--accent) 35%, transparent),
+    0 8px 20px -12px color-mix(in oklab, var(--accent) 60%, transparent);
+}
+.rail__ask:active {
+  transform: scale(0.97);
+}
+.rail__ask kbd {
+  margin-left: auto;
+  padding: 3px 7px;
+  border-radius: 7px;
+  font: 500 11px var(--font-geist-sans), sans-serif;
+  color: var(--fg-muted);
+  background: var(--glass-strong);
+  border: 1px solid var(--glass-border);
+}
+.console[data-rail="true"] .rail__ask {
+  justify-content: center;
+  padding: 0;
+}
+.console[data-rail="true"] .rail__ask span,
+.console[data-rail="true"] .rail__ask kbd {
+  display: none;
+}
+
+/* Hoy */
+.today {
+  display: grid;
+  gap: 28px;
+}
+.today__hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 36px;
+  align-items: end;
+}
+.today__hello {
+  margin: 0;
+  font-family: var(--font-display), var(--font-geist-sans), sans-serif;
+  font-size: clamp(34px, 3.8vw, 50px);
+  font-weight: 600;
+  line-height: 1.02;
+  letter-spacing: -0.035em;
+}
+.brief {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  margin-top: 18px;
+}
+.brief__orb {
+  flex: none;
+  margin-top: -4px;
+}
+.brief__text {
+  margin: 0;
+  max-width: 58ch;
+  font-size: 18px;
+  line-height: 1.5;
+  color: var(--fg);
+}
+.brief__text b {
+  font-weight: 650;
+}
+.brief__acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+.today__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+.today__side {
+  display: grid;
+  gap: 18px;
+}
+.today .card {
+  border-radius: 26px;
+  padding: 20px 22px;
+}
+@media (max-width: 1100px) {
+  .today__hero,
+  .today__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* the queue */
+.wq {
+  border-radius: 26px;
+  overflow: hidden;
+}
+.wq__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 20px 22px 14px;
+}
+.wq__title {
+  margin: 0;
+  font-family: var(--font-display), var(--font-geist-sans), sans-serif;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.qseg {
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--fg) 6%, transparent);
+}
+.qseg button {
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  color: var(--fg-muted);
+  transition:
+    background-color 0.2s,
+    color 0.2s;
+}
+.qseg button[aria-pressed="true"] {
+  color: var(--fg);
+  background: var(--glass-strong);
+  box-shadow: 0 1px 3px rgba(10, 20, 48, 0.1);
+}
+.qlist {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.qlist li {
+  animation: liquid-section 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.qlist li:nth-child(2) {
+  animation-delay: 40ms;
+}
+.qlist li:nth-child(3) {
+  animation-delay: 80ms;
+}
+.qlist li:nth-child(n + 4) {
+  animation-delay: 120ms;
+}
+.qrow {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto auto;
+  gap: 14px;
+  align-items: center;
+  width: 100%;
+  padding: 13px 22px;
+  text-align: left;
+  border-top: 1px solid var(--glass-border);
+  transition: background-color 0.2s;
+}
+.qrow:hover {
+  background: color-mix(in oklab, var(--accent) 5%, transparent);
+}
+.qrow:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.qrow__av {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  font-weight: 600;
+  color: var(--fg-muted);
+  background: color-mix(in oklab, var(--fg) 6%, transparent);
+}
+.qrow[data-kind="acceso"] .qrow__av {
+  color: var(--accent);
+  background: color-mix(in oklab, var(--accent) 12%, transparent);
+}
+.qrow__t {
+  min-width: 0;
+}
+.qrow__t b {
+  display: block;
+  font-weight: 600;
+}
+.qrow__t small {
+  display: block;
+  overflow: hidden;
+  font-size: 13px;
+  color: var(--fg-muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.qrow__when {
+  font-size: 12.5px;
+  color: var(--fg-muted);
+  white-space: nowrap;
+}
+.qrow__act {
+  display: inline-flex;
+  align-items: center;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
+  background: var(--glass-strong);
+  box-shadow: inset 0 0 0 1px var(--glass-border);
+  transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.qrow:active .qrow__act {
+  transform: scale(0.95);
+}
+.qrow[data-kind="acceso"] .qrow__act {
+  color: #fff;
+  background: var(--liquid);
+  box-shadow: var(--liquid-shadow);
+}
+.qempty {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 26px 22px 30px;
+  color: var(--fg-muted);
+  border-top: 1px solid var(--glass-border);
+}
+@media (max-width: 640px) {
+  .qrow {
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+  }
+  .qrow__when {
+    display: none;
+  }
+}
+
+/* the side sheet */
+.sheet-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background: rgba(10, 14, 30, 0.22);
+  animation: liquid-fade-in 0.25s ease both;
+}
+.sheet {
+  position: fixed;
+  z-index: 71;
+  top: 14px;
+  right: 14px;
+  bottom: 14px;
+  width: min(480px, calc(100vw - 28px));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 30px;
+  outline: none;
+  background: color-mix(in oklab, var(--bg) 78%, transparent);
+  animation: sheet-in 0.55s cubic-bezier(0.32, 1.2, 0.5, 1) both;
+}
+@keyframes sheet-in {
+  from {
+    opacity: 0.4;
+    transform: translateX(calc(100% + 24px)) scale(0.97);
+  }
+}
+@media (max-width: 640px) {
+  .sheet {
+    top: auto;
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    width: auto;
+    max-height: 88dvh;
+    animation-name: sheet-up;
+  }
+  @keyframes sheet-up {
+    from {
+      transform: translateY(105%);
+    }
+  }
+}
+.sheet__head {
+  display: grid;
+  gap: 14px;
+  padding: 20px 22px 16px;
+  border-bottom: 1px solid var(--glass-border);
+}
+.sheet__av {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  border-radius: 16px;
+  font-family: var(--font-display), sans-serif;
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--accent);
+  background: color-mix(in oklab, var(--accent) 12%, transparent);
+}
+.sheet__title {
+  margin: 0;
+  font-family: var(--font-display), var(--font-geist-sans), sans-serif;
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+}
+.sheet__body {
+  display: grid;
+  flex: 1;
+  align-content: start;
+  gap: 18px;
+  padding: 18px 22px 24px;
+  overflow-y: auto;
+}
+.sheet__facts {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: 10px 12px;
+  margin: 0;
+  font-size: 14px;
+}
+.sheet__facts dt {
+  color: var(--fg-muted);
+}
+.sheet__facts dd {
+  margin: 0;
+}
+/* Musk's read: the liquid moment of the sheet */
+.mread {
+  display: flex;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 20px;
+  background: linear-gradient(135deg, color-mix(in oklab, var(--accent) 9%, transparent), color-mix(in oklab, var(--c4) 8%, transparent));
+}
+.mread__checks {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13.5px;
+  color: var(--fg-muted);
+}
+.mread__checks li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mread__checks i {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  border-radius: 50%;
+  background: #1f8a5b;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm4.6 7.6-5.3 5.6a1 1 0 0 1-1.4 0l-2.5-2.5 1.4-1.4 1.8 1.8 4.6-4.9Z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm4.6 7.6-5.3 5.6a1 1 0 0 1-1.4 0l-2.5-2.5 1.4-1.4 1.8 1.8 4.6-4.9Z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.mread__checks li[data-ok="false"] {
+  color: var(--fg);
+}
+.mread__checks li[data-ok="false"] i {
+  background: #b26b12;
+  -webkit-mask: none;
+  mask: none;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 4px color-mix(in oklab, #b26b12 30%, white);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet,
+  .sheet-scrim,
+  .qlist li {
+    animation: none;
+  }
+}
+
+/* no visible title (Hoy opens with Musk's greeting): the tools keep to the right */
+.console__head:has(> h1.sr-only) {
+  justify-content: flex-end;
+}
+.today__hero--solo {
+  grid-template-columns: minmax(0, 1fr);
+  margin-bottom: 6px;
+}
+
+/* Hoy: the queue and the side column always end on the same line */
+.today__grid {
+  align-items: stretch;
+}
+.today__grid > .wq {
+  display: flex;
+  flex-direction: column;
+}
+.today__grid > .wq > .qempty {
+  flex: 1;
+}
+.wq__end {
+  margin: auto 0 0;
+  padding: 16px 22px 18px;
+  font-size: 12.5px;
+  text-align: center;
+  color: var(--fg-subtle);
+  border-top: 1px solid var(--glass-border);
+}
+.today__side {
+  display: flex;
+  flex-direction: column;
+}
+.today__side > .card {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.today__side > .card > :last-child {
+  margin-block: auto;
+}
+
+/* Hoy: the three numbers get their own row; every label and hint on one line */
+.today .kpi p {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+@media (max-width: 640px) {
+  /* phones: a short list, label and hint on the left, the number on the right */
+  .today .kpis {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .today .kpi {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "label n"
+      "hint n";
+    align-items: center;
+    column-gap: 12px;
+    padding: 14px 18px;
+  }
+  .today .kpi + .kpi {
+    border-left: 0;
+    border-top: 1px solid var(--glass-border);
+  }
+  .today .kpi .tile__label {
+    grid-area: label;
+  }
+  .today .kpi .tile__hint {
+    grid-area: hint;
+    padding-top: 2px;
+  }
+  .today .kpi .tile__n {
+    grid-area: n;
+    margin: 0;
+    font-size: 30px;
+  }
+  .today__hello {
+    font-size: 32px;
+  }
+  .brief {
+    gap: 12px;
+  }
+  .brief__text {
+    font-size: 16px;
+  }
+  /* one clear action on phones; Musk's floating bubble is the way to ask */
+  .brief__acts > .cbtn:not(.cbtn--primary) {
+    display: none;
+  }
+  .wq__head {
+    padding: 16px 16px 12px;
+  }
+  .qrow {
+    padding: 12px 16px;
+    gap: 12px;
+  }
+}
+
+/* ---------- Compact Hoy + fixed tools ---------- */
+.today {
+  gap: 20px;
+}
+.today__hello {
+  font-size: clamp(26px, 2.4vw, 34px);
+  letter-spacing: -0.03em;
+}
+.brief {
+  gap: 12px;
+  margin-top: 10px;
+  align-items: center;
+}
+.brief__text {
+  font-size: 16px;
+}
+.brief__acts {
+  margin-top: 10px;
+}
+.today .kpi {
+  padding: 14px 20px 13px;
+}
+.today .kpi .tile__n {
+  font-size: clamp(26px, 2.2vw, 32px);
+  margin-top: 2px;
+}
+.today .kpi .tile__hint {
+  padding-top: 4px;
+}
+.today .card {
+  padding: 16px 20px;
+}
+.wq__head {
+  padding: 16px 20px 12px;
+}
+.qrow {
+  padding: 11px 20px;
+}
+.today__hero--solo {
+  margin-bottom: 0;
+}
+
+@media (min-width: 768px) {
+  /* the account tools stay put while the page scrolls */
+  .console__tools {
+    position: fixed;
+    top: 14px;
+    right: 22px;
+    z-index: 40;
+    background: color-mix(in oklab, var(--bg) 70%, transparent);
+    -webkit-backdrop-filter: blur(20px) saturate(1.8);
+    backdrop-filter: blur(20px) saturate(1.8);
+  }
+  /* titles leave room for them */
+  .console__head {
+    min-height: 56px;
+    padding-right: 300px;
+  }
+  /* no visible title: still keep the row, so nothing slides under the fixed tools */
+  .console__head:has(> h1.sr-only) {
+    min-height: 58px;
+  }
+  .console__main {
+    padding-top: 10px;
+  }
+}
+/* section titles match the greeting: present, not shouting */
+.console__title {
+  font-size: clamp(26px, 2.4vw, 34px);
+  letter-spacing: -0.03em;
+}
+
+/* ---------- Calm charts: a line and thin bars ---------- */
+.spark {
+  margin: 4px 0 0;
+}
+.spark svg {
+  display: block;
+  width: 100%;
+  height: 84px;
+  overflow: visible;
+}
+.spark__line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.spark__area {
+  fill: color-mix(in oklab, var(--accent) 9%, transparent);
+}
+.spark__dot {
+  fill: var(--accent);
+  stroke: var(--glass-strong);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.spark__x {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--fg-muted);
+}
+.hbars {
+  display: grid;
+  gap: 12px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.hbars li {
+  display: grid;
+  grid-template-columns: minmax(64px, 30%) minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 12px;
+  font-size: 13.5px;
+}
+.hbars__l {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.hbars__t {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--fg) 8%, transparent);
+}
+.hbars__t i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  animation: hbar-in 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  transform-origin: left;
+}
+.hbars__t i[data-warn] {
+  background: #b26b12;
+}
+.hbars__v {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--fg-muted);
+}
+@keyframes hbar-in {
+  from {
+    transform: scaleX(0);
+  }
+}
+.today .card .tile__head {
+  margin-bottom: 4px;
+}
+.card__note {
+  margin: 10px 0 0;
+  font-size: 12.5px;
+  color: var(--fg-muted);
+}
+
+/* ---------- Empresa · Hoy: setup at a glance ---------- */
+.today__hero--setup {
+  grid-template-columns: minmax(0, 1.4fr) minmax(280px, 1fr);
+  align-items: stretch;
+}
+.setup {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  border-radius: 24px;
+  padding: 16px 20px;
+}
+.setup__bar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+.setup__bar i {
+  height: 6px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--fg) 10%, transparent);
+}
+.setup__bar i[data-on] {
+  background: var(--accent);
+}
+.setup ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.setup li button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 8px;
+  margin: 0 -8px;
+  border-radius: 12px;
+  font-size: 13.5px;
+  text-align: left;
+  color: var(--fg-muted);
+  transition: background-color 0.2s;
+}
+.setup li button:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--accent) 6%, transparent);
+  color: var(--fg);
+}
+.setup li[data-done="false"] button {
+  color: var(--fg);
+  font-weight: 500;
+}
+.setup__mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--fg) 22%, transparent);
+}
+.setup li[data-done="true"] .setup__mark {
+  color: #fff;
+  background: #1f8a5b;
+  box-shadow: none;
+}
+.setup li[data-next="true"] .setup__mark {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.beta {
+  margin-left: auto;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #4b3bc9;
+  background: rgba(124, 107, 255, 0.14);
+}
+[data-theme="dark"] .beta {
+  color: #c4bcff;
+}
+.srcs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 6px;
+}
+.srcs span {
+  display: grid;
+  gap: 2px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  font-size: 13.5px;
+  background: color-mix(in oklab, var(--glass-strong) 70%, transparent);
+  box-shadow: inset 0 0 0 1px var(--glass-border);
+}
+.srcs small {
+  font-size: 12px;
+  color: var(--fg-muted);
+}
+@media (max-width: 1100px) {
+  .today__hero--setup {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.today__grid--even {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (max-width: 900px) {
+  .today__grid--even {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* greeting and setup card start on the same line; the greeting sits centered beside the card */
+.today__hero--setup {
+  align-items: center;
+}
+.today__lead {
+  padding: 4px 0;
+}
+
+/* ==================================================================
+   Conocimiento de marca (BETA)
+   ================================================================== */
+.srcs > * {
+  display: grid;
+  gap: 2px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  font-size: 13.5px;
+  text-align: left;
+  background: color-mix(in oklab, var(--glass-strong) 70%, transparent);
+  box-shadow: inset 0 0 0 1px var(--glass-border);
+  transition:
+    box-shadow 0.2s,
+    transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.srcs > button:hover:not(:disabled) {
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklab, var(--accent) 35%, transparent),
+    0 8px 20px -14px color-mix(in oklab, var(--accent) 70%, transparent);
+}
+.srcs > button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.srcs > button:disabled {
+  cursor: default;
+}
+.kn {
+  display: grid;
+  gap: 20px;
+}
+.kn__note,
+.kn__intro {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  color: var(--fg-muted);
+}
+.kn__intro {
+  margin: 0;
+  max-width: 70ch;
+  font-size: 14px;
+}
+.kn-off {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.kn__sources {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+@media (max-width: 1200px) {
+  .kn__sources {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 640px) {
+  .kn__sources {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.ksrc {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border-radius: 24px;
+  padding: 16px 18px;
+}
+.ksrc__head {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.ksrc__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  color: var(--accent);
+  background: color-mix(in oklab, var(--accent) 11%, transparent);
+}
+.ksrc__title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.ksrc__hint {
+  margin: 1px 0 0;
+  font-size: 12.5px;
+  color: var(--fg-muted);
+}
+.ksrc__list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ksrc__list li {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  font-size: 13.5px;
+  background: color-mix(in oklab, var(--glass-strong) 65%, transparent);
+  box-shadow: inset 0 0 0 1px var(--glass-border);
+  animation: liquid-section 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+.ksrc__list b {
+  min-width: 0;
+  font-weight: 600;
+}
+.ksrc__state {
+  flex: none;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+.ksrc__state[data-state="ready"] {
+  color: #1f8a5b;
+}
+.ksrc__meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--fg-muted);
+}
+.ksrc__meta button {
+  color: var(--fg-muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.ksrc__meta button:hover {
+  color: var(--fg);
+}
+.ksrc__add {
+  margin-top: auto;
+  height: 38px;
+  border-radius: 999px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--accent);
+  background: color-mix(in oklab, var(--accent) 9%, transparent);
+  transition:
+    background-color 0.2s,
+    transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.ksrc__add:hover {
+  background: color-mix(in oklab, var(--accent) 15%, transparent);
+}
+.ksrc__add:active {
+  transform: scale(0.97);
+}
+.ksrc__form {
+  display: grid;
+  gap: 10px;
+  margin-top: auto;
+  animation: liquid-section 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+.kfile {
+  font-size: 13px;
+  color: var(--fg-muted);
+}
+.kfile::file-selector-button {
+  margin-right: 10px;
+  padding: 7px 14px;
+  border: 0;
+  border-radius: 999px;
+  font: inherit;
+  font-weight: 500;
+  color: var(--fg);
+  background: var(--glass-strong);
+  box-shadow: inset 0 0 0 1px var(--glass-border);
+  cursor: pointer;
+}
+/* reading: a capsule filling with liquid */
+.kbar {
+  position: relative;
+  display: block;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--fg) 8%, transparent);
+}
+.kbar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 999px;
+  background:
+    linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent) 0 0 / 60% 100% no-repeat,
+    linear-gradient(90deg, var(--accent), var(--c4));
+  animation: kbar-flow 1.3s linear infinite;
+  transition: width 0.3s ease;
+}
+@keyframes kbar-flow {
+  from {
+    background-position:
+      -60% 0,
+      0 0;
+  }
+  to {
+    background-position:
+      160% 0,
+      0 0;
+  }
+}
+.kprof,
+.ksug {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+}
+.kprof__empty {
+  display: grid;
+  gap: 12px;
+  padding: 6px 0;
+}
+.kshimmer {
+  display: block;
+  height: 64px;
+  border-radius: 16px;
+  background: linear-gradient(100deg, color-mix(in oklab, var(--fg) 5%, transparent) 30%, color-mix(in oklab, var(--accent) 12%, transparent) 50%, color-mix(in oklab, var(--fg) 5%, transparent) 70%) 0 0 / 220% 100%;
+  animation: kshimmer 1.6s ease-in-out infinite;
+}
+@keyframes kshimmer {
+  to {
+    background-position: -120% 0;
+  }
+}
+.kfield {
+  display: grid;
+  gap: 6px;
+}
+.kfield__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 12.5px;
+  color: var(--fg-muted);
+}
+.kfield__head button {
+  font-weight: 500;
+  color: var(--accent);
+}
+.kfield p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.ktag {
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--accent);
+  background: color-mix(in oklab, var(--accent) 10%, transparent);
+}
+.klist {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13.5px;
+}
+.klist li {
+  position: relative;
+  padding-left: 16px;
+}
+.klist li::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 0.6em;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.klist--avoid li::before {
+  background: #b26b12;
+}
+.ksug__list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ksug__list li {
+  display: grid;
+  gap: 6px;
+  padding: 14px;
+  border-radius: 18px;
+  background: color-mix(in oklab, var(--glass-strong) 65%, transparent);
+  box-shadow: inset 0 0 0 1px var(--glass-border);
+  animation: liquid-section 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+.ksug__list b {
+  font-weight: 600;
+}
+.ksug__list p {
+  margin: 0 0 4px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--fg-muted);
+}
+.ksug__kind {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #4b3bc9;
+}
+[data-theme="dark"] .ksug__kind {
+  color: #c4bcff;
+}
+/* admin rows */
+.krow {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto auto;
+  gap: 14px;
+  align-items: center;
+  padding: 11px 20px;
+  border-top: 1px solid var(--glass-border);
+}
+.kstate {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--fg-muted);
+  background: color-mix(in oklab, var(--fg) 6%, transparent);
+}
+.kstate[data-on="true"] {
+  color: var(--accent);
+  background: color-mix(in oklab, var(--accent) 10%, transparent);
+}
+.kstate[data-ready="true"][data-on="true"] {
+  color: #17653f;
+  background: #e6f4ec;
+}
+.ktoggle {
+  position: relative;
+  width: 46px;
+  height: 28px;
+  flex: none;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--fg) 14%, transparent);
+  transition: background-color 0.25s;
+}
+.ktoggle i {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 6px rgba(10, 20, 48, 0.25);
+  transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.ktoggle[aria-checked="true"] {
+  background: var(--liquid);
+}
+.ktoggle[aria-checked="true"] i {
+  transform: translateX(18px);
+}
+.ktoggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+@media (max-width: 640px) {
+  .krow {
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+  }
+  .krow .kstate {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kbar i,
+  .kshimmer {
+    animation: none;
+  }
+}
+.kn .card,
+.kn-off.card {
+  border-radius: 26px;
+  padding: 20px 22px;
+}
+.kn .ksrc.card {
+  padding: 16px 18px;
+}
+/* side-by-side cards always share the same height; their text starts on the same line */
+.kn .today__grid {
+  align-items: stretch;
+}
+.kprof__empty {
+  padding: 0;
+}
+.kprof .card__note,
+.ksug .card__note {
+  margin: 0;
+}
+
+/* ---------- Beta: the pitch and the requests ---------- */
+.kpitch {
+  display: grid;
+  gap: 16px;
+}
+.kpitch .card {
+  border-radius: 26px;
+  padding: 20px 22px;
+}
+.kpitch__lead {
+  display: flex;
+  gap: 20px;
+  align-items: center;
+  background:
+    linear-gradient(135deg, color-mix(in oklab, var(--accent) 7%, transparent), color-mix(in oklab, var(--c4) 7%, transparent)),
+    var(--glass);
+}
+.kpitch__orb {
+  flex: none;
+}
+.kpitch__title {
+  margin: 8px 0 6px;
+  font-family: var(--font-display), var(--font-geist-sans), sans-serif;
+  font-size: clamp(22px, 2vw, 28px);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.1;
+}
+.kpitch__text {
+  margin: 0 0 14px;
+  max-width: 62ch;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--fg-muted);
+}
+.kpitch__sent {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 9px 14px;
+  border-radius: 999px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: #17653f;
+  background: #e6f4ec;
+}
+[data-theme="dark"] .kpitch__sent {
+  color: #8fe3b8;
+  background: rgba(31, 138, 91, 0.18);
+}
+.kpitch__perks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.kpitch__perks .card {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+.kpitch__perks b {
+  font-weight: 600;
+}
+.kpitch__perks p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--fg-muted);
+}
+.kn__sources--ghost {
+  opacity: 0.55;
+  filter: saturate(0.6);
+  pointer-events: none;
+}
+@media (max-width: 900px) {
+  .kpitch__perks {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .kpitch__lead {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+.kstate[data-asked="true"] {
+  color: #8a4f08;
+  background: #fbf1e2;
+}
+.qrow[data-kind="beta"] .qrow__av {
+  color: #4b3bc9;
+  background: rgba(124, 107, 255, 0.14);
+}
+.qrow[data-kind="beta"] .qrow__act {
+  color: #fff;
+  background: var(--liquid);
+  box-shadow: var(--liquid-shadow);
+}
+
+/* badges on the active (liquid) item: white on the blue, always readable */
+.rnav__item[data-active="true"] .snav__badge,
+.bnav__item[data-active="true"] .snav__badge {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.24);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+}
+.rnav__item[data-active="true"] .snav__badge[data-hot="true"],
+.bnav__item[data-active="true"] .snav__badge[data-hot="true"] {
+  color: var(--accent);
+  background: #fff;
+  box-shadow: none;
+}
+
+/* folded rail: "Pregúntale a Musk" becomes a round icon button, like the section icons */
+.console[data-rail="true"] .rail__ask {
+  width: 44px;
+  height: 44px;
+  margin: 4px auto 10px;
+  padding: 0;
+  border-radius: 50%;
+  justify-content: center;
+}
+/* folded rail: a word badge ("Beta") becomes a small dot so it never covers the icon */
+.console[data-rail="true"] .rnav__item .snav__badge[data-word] {
+  width: 8px;
+  height: 8px;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  font-size: 0;
+  border-radius: 50%;
+  color: transparent;
+  background: #7c6bff;
+  box-shadow: 0 0 0 2px var(--glass-strong);
+}
+/* folded: the button itself carries the round shape */
+.rail__ask.rail__ask--icon {
+  width: 44px;
+  min-width: 44px;
+  max-width: 44px;
+  height: 44px;
+  aspect-ratio: 1;
+  margin: 4px auto 10px;
+  padding: 0;
+  border-radius: 50%;
+  justify-content: center;
+}
+.rail__ask.rail__ask--icon span,
+.rail__ask.rail__ask--icon kbd {
+  display: none;
+}
+
+/* ---------- Rail: floating fold button, and a folded rail that always fits ---------- */
+@media (min-width: 768px) {
+  /* the fold button floats on the rail's right edge, in both states */
+  .rail__top {
+    position: static;
+  }
+  .rail__top .rail__toggle {
+    position: absolute;
+    top: 30px;
+    right: -15px;
+    z-index: 35;
+    width: 30px;
+    height: 30px;
+    color: var(--fg);
+    background: var(--glass-strong);
+    border: 1px solid var(--glass-border);
+    box-shadow:
+      inset 1px 1.5px 0 -0.5px var(--glass-edge),
+      0 6px 16px -8px rgba(10, 20, 48, 0.45);
+    transition:
+      transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1),
+      box-shadow 0.2s;
+  }
+  .rail__top .rail__toggle:hover {
+    transform: scale(1.08);
+    color: var(--accent);
+  }
+  .console[data-rail="true"] .rail__top {
+    flex-direction: row;
+    justify-content: center;
+    gap: 0;
+  }
+  /* the section list scrolls on very short screens instead of pushing the chat button out */
+  .rnav {
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-width: none;
+  }
+  .rnav::-webkit-scrollbar {
+    display: none;
+  }
+  .rail__card {
+    flex: none;
+  }
+  /* folded: tighter items, and the card keeps just the round chat button */
+  .console[data-rail="true"] .rail {
+    gap: 10px;
+  }
+  .console[data-rail="true"] .rnav__item {
+    height: 42px;
+  }
+  .console[data-rail="true"] .rail__musk,
+  .console[data-rail="true"] .rail__say {
+    display: none;
+  }
+  .console[data-rail="true"] .rail__card {
+    padding: 4px 0 2px;
+  }
+  .console[data-rail="true"] .chatbtn--block {
+    margin: 0 auto;
+  }
+}
+/* a word badge that needs attention ("!") is an amber dot when folded */
+.console[data-rail="true"] .rnav__item .snav__badge[data-word][data-hot="true"] {
+  background: #f59e0b;
+}
+
+/* the list may scroll, but never clips the active capsule or its glow:
+   room inside the scroll box, given back outside so nothing moves */
+@media (min-width: 768px) {
+  .rnav {
+    padding: 4px 8px 18px;
+    margin: -4px -8px -18px;
+  }
+  /* shorter screens: compact items and a smaller Musk card so everything fits without scrolling */
+  @media (max-height: 900px) {
+    .rnav__item {
+      height: 40px;
+    }
+    .rnav {
+      gap: 2px;
+    }
+    .rail {
+      gap: 10px;
+    }
+    .rail__card {
+      gap: 4px;
+      padding: 10px 10px 10px;
+    }
+    .rail__musk {
+      transform: scale(0.78);
+      margin: -6px 0;
+    }
+  }
+  @media (max-height: 780px) {
+    .rail__musk {
+      display: none;
+    }
+  }
+}
+
+/* The section list takes the room between the search and the chat card and scrolls inside it.
+   Items keep a fixed height (46px, 40px on short screens, 42px folded), so adding sections never
+   squeezes them or pushes the chat button out of the rail. The vertical padding leaves room for
+   the active capsule's glow and is given back with the negative margin, so nothing moves. */
+@media (min-width: 768px) {
+  .rnav {
+    flex: 1 1 0;
+    align-content: start;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    /* room for the active capsule's glow (given back with the negative margin so nothing moves).
+       The air under the last item is a real element (::after below), because padding at the end
+       of a scroll box is not counted by every browser. */
+    padding: 4px 0 0;
+    margin: -4px 0 -6px;
+    scrollbar-width: thin;
+  }
+  .rnav::-webkit-scrollbar {
+    display: block;
+    width: 6px;
+  }
+  .rnav::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--fg) 22%, transparent);
+  }
+  .rnav__item {
+    flex: none;
+  }
+  .rnav::after {
+    content: "";
+    display: block;
+    height: 12px;
+  }
+}
+
+/* shorter screens: Musk stays, small, on the same line as "¿Volvemos al chat?" */
+@media (min-width: 768px) and (max-height: 900px) {
+  .rail__card {
+    grid-template-columns: auto auto;
+    justify-content: center;
+    align-items: center;
+    column-gap: 4px;
+  }
+  .rail__musk,
+  .console .rail__musk {
+    display: block;
+    width: 34px;
+    height: 34px;
+    margin: 0;
+    overflow: visible;
+    transform: none;
+  }
+  .rail__musk > * {
+    transform: scale(0.62);
+    transform-origin: top left;
+  }
+  .rail__card .chatbtn--block {
+    grid-column: 1 / -1;
+  }
+}
+/* folded rail keeps only the round chat button */
+@media (min-width: 768px) {
+  .console[data-rail="true"] .rail__musk {
+    display: none;
+  }
+  .console[data-rail="true"] .rail__card {
+    grid-template-columns: auto;
+  }
+}
+
+/* ==================================================================
+   Integrations: flow canvas, add panel and starter cards
+   ================================================================== */
+.flowwrap {
+  display: grid;
+  gap: 16px;
+  align-items: stretch;
+}
+@media (min-width: 1180px) {
+  .flowwrap {
+    grid-template-columns: minmax(0, 1fr) 300px;
+  }
+}
+.flow {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 420px;
+  border-radius: 28px;
+  border: 1px solid var(--glass-border);
+  background:
+    radial-gradient(circle, color-mix(in oklab, var(--fg) 13%, transparent) 1px, transparent 1.3px) 0 0 / 22px 22px,
+    color-mix(in oklab, var(--glass-solid) 70%, transparent);
+  overflow: hidden;
+}
+.flow__viewport {
+  flex: 1;
+  overflow: auto;
+  padding: 16px 16px 8px;
+  display: flex;
+  justify-content: center;
+  scrollbar-width: thin;
+}
+.flow__stage {
+  position: relative;
+  flex: none;
+}
+.flow__plane {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+.flow__wires {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+.flow__juice {
+  stroke-dasharray: 10 220;
+  animation: flow-juice 1.6s linear infinite;
+  opacity: 0.9;
+  filter: blur(0.4px);
+}
+@keyframes flow-juice {
+  to {
+    stroke-dashoffset: -230;
+  }
+}
+.flow__edit {
+  position: absolute;
+  translate: -50% -50%;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  background: var(--glass-solid);
+  border: 1px solid var(--glass-border);
+  box-shadow: 0 2px 6px rgba(20, 24, 60, 0.08);
+  transition:
+    color 0.2s,
+    scale 0.25s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.flow__edit:hover {
+  color: var(--accent);
+  scale: 1.15;
+}
+
+/* nodes: tinted rounded squares, a big icon, a title and what it does */
+.fnode {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 14px 12px;
+  border-radius: 30px;
+  text-align: center;
+  color: var(--fg);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.55), transparent 60%),
+    color-mix(in oklab, var(--tone) 13%, var(--glass-solid));
+  border: 1px solid color-mix(in oklab, var(--tone) 18%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    0 10px 26px -14px color-mix(in oklab, var(--tone) 55%, transparent);
+  transition:
+    translate 0.3s cubic-bezier(0.3, 1.4, 0.5, 1),
+    box-shadow 0.3s;
+}
+button.fnode:hover {
+  translate: 0 -3px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    0 16px 30px -14px color-mix(in oklab, var(--tone) 70%, transparent);
+}
+button.fnode:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.fnode[data-dark] {
+  color: #fff;
+  background:
+    radial-gradient(120% 80% at 50% 0%, rgba(120, 140, 255, 0.28), transparent 60%),
+    linear-gradient(180deg, #23264a, #12142a);
+  border-color: rgba(255, 255, 255, 0.08);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 18px 36px -16px rgba(20, 24, 80, 0.6);
+}
+.fnode[data-ghost] {
+  background: color-mix(in oklab, var(--glass-solid) 40%, transparent);
+  border: 1.5px dashed color-mix(in oklab, var(--tone) 45%, transparent);
+  box-shadow: none;
+}
+.fnode__icon {
+  width: 48px;
+  height: 48px;
+  margin-bottom: 8px;
+  display: grid;
+  place-items: center;
+  border-radius: 16px;
+  color: var(--tone);
+  background: color-mix(in oklab, var(--tone) 14%, white);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 4px 10px -4px color-mix(in oklab, var(--tone) 50%, transparent);
+}
+.fnode[data-dark] .fnode__icon {
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15);
+}
+.fnode[data-ghost] .fnode__icon {
+  background: transparent;
+  box-shadow: none;
+  border: 1.5px dashed color-mix(in oklab, var(--tone) 45%, transparent);
+}
+.fnode__title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.fnode__sub {
+  max-width: 100%;
+  font-size: 13px;
+  line-height: 1.3;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fnode[data-dark] .fnode__sub {
+  color: rgba(255, 255, 255, 0.65);
+}
+.fnode__dot {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: #10b981;
+  box-shadow: 0 0 0 3px color-mix(in oklab, #10b981 22%, transparent);
+}
+.fnode__dot[data-s="warn"] {
+  background: #f59e0b;
+  box-shadow: 0 0 0 3px color-mix(in oklab, #f59e0b 22%, transparent);
+}
+.fnode__dot[data-s="busy"] {
+  background: var(--accent);
+  animation: fnode-pulse 1.1s ease-in-out infinite;
+}
+@keyframes fnode-pulse {
+  50% {
+    box-shadow: 0 0 0 6px color-mix(in oklab, var(--accent) 0%, transparent);
+  }
+}
+.fnode__badge {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  color: #fff;
+  background: var(--liquid, var(--accent));
+}
+.fnode__bar {
+  position: absolute;
+  left: 22px;
+  right: 22px;
+  bottom: 14px;
+  height: 5px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--tone) 15%, transparent);
+  overflow: hidden;
+}
+.fnode__bar > i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--liquid, var(--accent));
+  transition: width 0.3s;
+}
+
+/* bottom bar: run on the left, tools in the middle, zoom on the right */
+.flow__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding: 10px 14px 14px;
+}
+.flow__run {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 46px;
+  padding: 0 18px 0 5px;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 500;
+  background: var(--glass-solid);
+  border: 1px solid var(--glass-border);
+  box-shadow: 0 6px 16px -10px rgba(20, 24, 60, 0.3);
+  transition: scale 0.25s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.flow__run:active {
+  scale: 0.97;
+}
+.flow__run:disabled {
+  opacity: 0.8;
+}
+.flow__play {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #fff;
+  background: var(--liquid, var(--accent));
+  box-shadow: var(--liquid-shadow, none);
+}
+.flow__status {
+  min-width: 0;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+.flow__tools {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--glass-solid);
+  border: 1px solid var(--glass-border);
+}
+.flow__zoom {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-left: 6px;
+  margin-left: 2px;
+  border-left: 1px solid var(--glass-border);
+}
+.flow__tool {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--muted);
+  transition:
+    background 0.2s,
+    color 0.2s;
+}
+.flow__tool:hover {
+  color: var(--fg);
+  background: color-mix(in oklab, var(--fg) 6%, transparent);
+}
+.flow__pct {
+  min-width: 46px;
+  height: 38px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+/* add panel */
+.fpanel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 14px;
+  border-radius: 28px;
+  min-width: 0;
+}
+.fpanel__search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 48px;
+  padding: 0 16px;
+  border-radius: 999px;
+  color: var(--muted);
+  background: var(--glass-solid);
+  border: 1px solid var(--glass-border);
+}
+.fpanel__search:focus-within {
+  border-color: color-mix(in oklab, var(--accent) 50%, transparent);
+}
+.fpanel__search input {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+  color: var(--fg);
+  background: none;
+  outline: none;
+}
+.fpanel__title {
+  padding: 2px 6px 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.fpanel__groups {
+  display: grid;
+  gap: 4px;
+}
+.fpanel__ghead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 10px 6px;
+  font-size: 16px;
+  font-weight: 600;
+  border-radius: 12px;
+}
+.fpanel__ghead > svg {
+  transition: rotate 0.25s;
+  color: var(--muted);
+}
+.fpanel__ghead[aria-expanded="true"] > svg {
+  rotate: 90deg;
+}
+.fpanel__items {
+  display: grid;
+  gap: 2px;
+  padding-bottom: 6px;
+}
+.fpanel__item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  padding: 9px 6px;
+  border-radius: 16px;
+  text-align: left;
+  transition: background 0.2s;
+}
+.fpanel__item:hover {
+  background: color-mix(in oklab, var(--fg) 5%, transparent);
+}
+.fpanel__icon {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--tone);
+  background: color-mix(in oklab, var(--tone) 12%, var(--glass-solid));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+.fpanel__item b {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.fpanel__item em {
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 7px;
+  border-radius: 999px;
+  color: #fff;
+  background: var(--liquid, var(--accent));
+}
+.fpanel__item small {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--muted);
+}
+.fpanel__empty {
+  padding: 8px 6px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+/* starter cards with Musk peeking over the last one */
+.starts-host {
+  container-type: inline-size;
+  min-width: 0;
+}
+.starts {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  padding-top: 56px;
+}
+.starts__cell {
+  position: relative;
+  display: flex;
+}
+.starts__musk {
+  position: absolute;
+  right: 72px;
+  bottom: calc(100% - 26px);
+  z-index: 0;
+  pointer-events: none;
+}
+.start {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 22px 22px 20px;
+  border-radius: 26px;
+  text-align: left;
+  background: color-mix(in oklab, var(--glass-solid) 92%, transparent);
+  transition:
+    translate 0.3s cubic-bezier(0.3, 1.4, 0.5, 1),
+    box-shadow 0.3s;
+}
+.start:hover {
+  translate: 0 -3px;
+}
+.start__icon {
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  border-radius: 15px;
+  color: var(--tone);
+  background: color-mix(in oklab, var(--tone) 13%, white);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+.start__title {
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.start__meta {
+  margin-top: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+.start__meta > svg {
+  color: #10b981;
+}
+/* when the cards don't fit side by side (about 210px each) they slide sideways in one row,
+   so Musk keeps peeking over a card that is in view */
+@container (max-width: 860px) {
+  .starts {
+    display: flex;
+    gap: 12px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    padding: 108px 2px 8px;
+    margin: -20px -2px 0;
+    scrollbar-width: none;
+  }
+  .starts::-webkit-scrollbar {
+    display: none;
+  }
+  .starts__cell {
+    flex: 0 0 min(250px, 74%);
+    scroll-snap-align: start;
+  }
+  .starts .starts__cell:last-child .starts__musk {
+    display: none;
+  }
+  .starts .starts__musk--first {
+    display: block;
+  }
+}
+@media (max-width: 640px) {
+  .start {
+    padding: 16px;
+    border-radius: 22px;
+  }
+  .start__title {
+    font-size: 15px;
+  }
+  .flow {
+    border-radius: 22px;
+  }
+}
+/* forms that live in a panel elsewhere sit flat inside a sheet: the sheet's
+   header already names them, so their own heading and intro line step aside */
+.sheet .sheet__body--form > .panel.glass {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.sheet .sheet__body--form > .panel.glass::before,
+.sheet .sheet__body--form > .panel.glass::after {
+  display: none;
+}
+.sheet .sheet__body--form > .panel > h2:first-child,
+.sheet .sheet__body--form > .panel > h2:first-child + p {
+  display: none;
+}
+.sheet .sheet__body--form > .panel > :nth-child(3) {
+  margin-top: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .flow__juice {
+    animation: none;
+  }
+}
+
+/* the canvas sets the row's height; the panel scrolls inside it instead of stretching it */
+@media (min-width: 1180px) {
+  .flowwrap {
+    align-items: stretch;
+  }
+  .flowwrap > .fpanel {
+    height: 0;
+    min-height: 100%;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+}
+.flow {
+  min-height: 0;
+}
+.flow__viewport {
+  align-items: center;
+}
+
+/* titles break between words, never inside one */
+.console__title {
+  overflow-wrap: break-word;
+  hyphens: none;
+}
+/* tablet: the fixed tools are narrower than the room reserved on desktop */
+@media (min-width: 768px) and (max-width: 1100px) {
+  .console__head {
+    padding-right: 190px;
+  }
+}
+.starts__musk--first {
+  display: none;
+}
+/* Conocimiento: source icons a size up in cards and nodes; the source sheet */
+.kicon {
+  display: grid;
+  place-items: center;
+}
+.kicon > svg,
+.fnode__icon > svg:not(.shrink-0),
+.sheet__av > svg {
+  width: 22px;
+  height: 22px;
+}
+.ksheet {
+  display: grid;
+  gap: 18px;
+}
+.ksheet .ksrc__list {
+  margin: 0;
+}
+.ksheet .ksrc__form {
+  display: grid;
+  gap: 14px;
+}
+.kn > .kn__note {
+  margin-top: -6px;
+  padding-inline: 4px;
+}
