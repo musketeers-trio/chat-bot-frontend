@@ -205,8 +205,12 @@ function NewCompany({ onClose, onSecret }: { onClose: () => void; onSecret: (s: 
   const [error, setError] = useState("");
   return (
     <Sheet label="Nueva empresa" onClose={onClose}>
+      <div className="sheet__head">
+        <h2 className="sheet__title">Nueva empresa</h2>
+        <p className="text-sm text-muted">Nace aprobada. Quien tenga el correo del administrador entra con él y administra su propio equipo, Dots y avatares.</p>
+      </div>
       <form
-        className="grid gap-4 p-1"
+        className="sheet__body"
         onSubmit={(e) => {
           e.preventDefault();
           const r = createCompanyBySuper({ name, domain, adminEmail: email, keyLabel });
@@ -215,10 +219,6 @@ function NewCompany({ onClose, onSecret }: { onClose: () => void; onSecret: (s: 
           onClose();
         }}
       >
-        <div>
-          <h2 className="text-xl font-semibold">Nueva empresa</h2>
-          <p className="mt-1 text-sm text-muted">Nace aprobada. Quien tenga el correo del administrador entra con él y administra su propio equipo, Dots y avatares.</p>
-        </div>
         <Field label="Nombre de la empresa">{({ id }) => <input id={id} autoFocus className="input !py-2.5" maxLength={60} value={name} onChange={(e) => (setName(e.target.value), setError(""))} autoComplete="off" />}</Field>
         <Field label="Sitio web" hint="Sin https://, por ejemplo acme.com.">
           {({ id, describedBy }) => <input id={id} aria-describedby={describedBy} className="input !py-2.5" value={domain} onChange={(e) => (setDomain(e.target.value), setError(""))} autoCapitalize="none" spellCheck={false} />}
