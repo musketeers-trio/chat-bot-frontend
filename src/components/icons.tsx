@@ -213,3 +213,9 @@ export const IconTeam = (p: P) => (
     <path d="M16.5 13.7c2.7 0 4.5 1.8 4.5 4.3" />
   </Icon>
 );
+
+export const IconCode = (p: P) => (
+  <Icon {...p}>
+    <path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16" />
+  </Icon>
+);
