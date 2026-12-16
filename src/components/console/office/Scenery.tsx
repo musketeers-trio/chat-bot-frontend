@@ -927,15 +927,15 @@ function Gym() {
 const ZONE_ART: Record<ZoneId, () => React.JSX.Element> = { cancha: Court, juegos: Games, jardin: Garden, gym: Gym };
 
 /** The shared plaza: one plate in front of the offices with the pool, the café and the extra areas. Everybody walks here when they have nothing to do. */
-export function Plaza({ plaza, env, cam }: { plaza: PlazaPlan; env: Env; cam: MutableRefObject<Cam> }) {
+export function Plaza({ plaza, env, cam, bare = false, night = false }: { plaza: PlazaPlan; env: Env; cam: MutableRefObject<Cam>; bare?: boolean; night?: boolean }) {
   const t = THEME[env];
   const { w: W, d: D } = plaza;
   return (
     <DimsCtx.Provider value={{ W, D, zf: D / 2 }}>
       <group position={[plaza.cx, 0, plaza.cz]}>
-        <B p={[0, -0.15, 0]} s={[W, 0.3, D]} c={t.base} r={0.45} />
-        {t.under && <B p={[0, -0.6, 0]} s={[W - 0.12, 0.6, D - 0.12]} c={t.under} r={0.8} />}
-        <Studs x0={-W / 2 + 0.25} x1={W / 2 - 0.25} z0={-D / 2 + 0.25} z1={D / 2 - 0.25} y={0.035} color={t.stud} />
+        {!bare && <B p={[0, -0.15, 0]} s={[W, 0.3, D]} c={t.base} r={0.45} />}
+        {!bare && t.under && <B p={[0, -0.6, 0]} s={[W - 0.12, 0.6, D - 0.12]} c={t.under} r={0.8} />}
+        <Studs x0={-W / 2 + 0.25} x1={W / 2 - 0.25} z0={-D / 2 + 0.25} z1={D / 2 - 0.25} y={bare ? 0.02 : 0.035} color={bare ? (night ? "#4a7d52" : "#8fd47a") : t.stud} />
         {plaza.items.map((it) => {
           const x = it.x - plaza.cx;
           const z = it.z - plaza.cz;
@@ -1015,15 +1015,15 @@ function Sign({ logo, name }: { logo: string; name: string }) {
   );
 }
 
-export function Floor({ env, plan, ox, oz, accent, cam, logo = "", name = "" }: { env: Env; plan: FloorPlan; ox: number; oz: number; accent: string; cam: MutableRefObject<Cam>; logo?: string; name?: string }) {
+export function Floor({ env, plan, ox, oz, accent, cam, logo = "", name = "", bare = false, night = false }: { bare?: boolean; night?: boolean; env: Env; plan: FloorPlan; ox: number; oz: number; accent: string; cam: MutableRefObject<Cam>; logo?: string; name?: string }) {
   const t = THEME[env];
   const { w: W, d: D } = plan;
   return (
     <DimsCtx.Provider value={{ W, D, zf: plan.zf }}>
       <group position={[ox, 0, oz]}>
-        <B p={[0, -0.15, 0]} s={[W, 0.3, D]} c={t.base} r={0.45} />
-        {t.under && <B p={[0, -0.6, 0]} s={[W - 0.12, 0.6, D - 0.12]} c={t.under} r={0.8} />}
-        <Studs x0={-W / 2 + 0.25} x1={W / 2 - 0.25} z0={-D / 2 + 0.25} z1={D / 2 - 0.25} y={0.035} color={t.stud} />
+        {!bare && <B p={[0, -0.15, 0]} s={[W, 0.3, D]} c={t.base} r={0.45} />}
+        {!bare && t.under && <B p={[0, -0.6, 0]} s={[W - 0.12, 0.6, D - 0.12]} c={t.under} r={0.8} />}
+        <Studs x0={-W / 2 + 0.25} x1={W / 2 - 0.25} z0={-D / 2 + 0.25} z1={D / 2 - 0.25} y={bare ? 0.02 : 0.035} color={bare ? (night ? "#4a7d52" : "#8fd47a") : t.stud} />
         {plan.areas.length > 1 &&
           plan.areas.map((ap, i) => <B key={ap.id} p={[ap.x0 + ap.w / 2, 0.07, ap.z0 + ap.d / 2 - 0.1]} s={[ap.w + 0.5, 0.1, ap.d]} c={RUGS[i % RUGS.length]} op={0.38} cast={false} />)}
         <Decor env={env} accent={accent} cam={cam} />

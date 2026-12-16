@@ -692,7 +692,6 @@ function Ground({ lay, night }: { lay: Layout; night: boolean }) {
   const grass = night ? "#3f6b46" : "#7fc46a";
   const grass2 = night ? "#37603e" : "#72b85d";
   const soil = night ? "#5a4636" : "#9a7650";
-  const stone = night ? "#8d93a3" : "#d6d8de";
   const trees = useMemo(() => {
     const out: { x: number; z: number; s: number; k: number }[] = [];
     const nx = Math.max(3, Math.round(w / 4.2));
@@ -724,19 +723,9 @@ function Ground({ lay, night }: { lay: Layout; night: boolean }) {
           <meshStandardMaterial color={grass2} roughness={1} />
         </mesh>
       ))}
-      {lay.shown.map((f) => {
-        const o = lay.origin(f);
-        const p = lay.plans[f];
-        return (
-          <mesh key={f} position={[o.x, 0.012, o.z]} receiveShadow>
-            <boxGeometry args={[p.w + 1.6, 0.03, p.d + 1.6]} />
-            <meshStandardMaterial color={stone} roughness={0.9} />
-          </mesh>
-        );
-      })}
       {lay.view.mode === "all" && (() => {
         const { cw, ch, cols, rows } = lay.grid;
-        const lane = night ? "#a7adbd" : "#c3c7d2";
+        const lane = night ? "#8a8470" : "#d8cfb2";
         const gw = cols * cw - (cw - 0) + (cw - 3.2); // width of the block of offices
         const top = -(rows * ch - 3.2) / 2;
         const bottom = lay.plaza.top;
@@ -753,10 +742,6 @@ function Ground({ lay, night }: { lay: Layout; night: boolean }) {
         void gw;
         return out;
       })()}
-      <mesh position={[lay.plaza.cx, 0.012, lay.plaza.cz]} receiveShadow>
-        <boxGeometry args={[lay.plaza.w + 1.6, 0.03, lay.plaza.d + 1.6]} />
-        <meshStandardMaterial color={stone} roughness={0.9} />
-      </mesh>
       {trees.map((tr) => (
         <group key={tr.k} position={[tr.x, 0, tr.z]} scale={tr.s}>
           <mesh position={[0, 0.45, 0]} castShadow>
@@ -785,6 +770,7 @@ export default function OfficeScene({ logos, list, busyIds, waitingIds, layout: 
   const t = THEME[env];
   const bySeat = useMemo(() => new Map(list.map((a) => [seatKey(a), a])), [list]);
   const night = dark || env === "espacio" || env === "neon";
+  const grounded = lay.view.mode === "all" || (lay.view.mode === "solo" && lay.focus === 0 && env === "oficina");
   const below = useMemo(() => (lay.view.mode === "solo" ? lay.plans.slice(0, lay.focus).reverse() : []), [lay]);
 
   // "Ir a …": the person walks to where that assistant is now.
@@ -812,9 +798,9 @@ export default function OfficeScene({ logos, list, busyIds, waitingIds, layout: 
       <Labels anchors={anchors} layer={layer} live={live} />
       <ambientLight intensity={night ? 0.85 : 1.1} />
       <directionalLight position={[8, 18, 6]} intensity={night ? 1.2 : 1.6} castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-26} shadow-camera-right={26} shadow-camera-top={26} shadow-camera-bottom={-26} shadow-bias={-0.0004} />
-      {(lay.view.mode === "all" || (below.length === 0 && env === "oficina")) && <Ground lay={lay} night={night} />}
+      {grounded && <Ground lay={lay} night={night} />}
       {lay.view.mode === "solo" && below.length > 0 && <Tower below={below} t={t} />}
-      <Plaza plaza={lay.plaza} env={cfg.env} cam={cam} />
+      <Plaza plaza={lay.plaza} env={cfg.env} cam={cam} bare={grounded} night={night} />
       {lay.view.mode === "solo" && (
         <mesh position={[0, 0.02, lay.plaza.top - 1.3]} receiveShadow>
           <boxGeometry args={[3.2, 0.08, 2.9]} />
@@ -826,7 +812,7 @@ export default function OfficeScene({ logos, list, busyIds, waitingIds, layout: 
         const o = lay.origin(f);
         return (
           <group key={f}>
-            <Floor env={envOf(cfg, f)} plan={plan} ox={o.x} oz={o.z} accent={accent} cam={cam} logo={logos?.[f] ?? ""} name={cfg.floors[f]?.appId ? cfg.floors[f].name : ""} />
+            <Floor env={envOf(cfg, f)} plan={plan} ox={o.x} oz={o.z} accent={accent} cam={cam} bare={grounded} night={night} logo={logos?.[f] ?? ""} name={cfg.floors[f]?.appId ? cfg.floors[f].name : ""} />
             {/* Double-click anywhere on the floor to walk there. */}
             <mesh position={[o.x, 0.12, o.z]} rotation={[-Math.PI / 2, 0, 0]} onDoubleClick={(e) => (e.stopPropagation(), nav.go(f, e.point.x - o.x, e.point.z - o.z))}>
               <planeGeometry args={[plan.w, plan.d]} />
