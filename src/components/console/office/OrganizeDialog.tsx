@@ -4,14 +4,15 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { countSkillRules, skillsOfApp, useGraph } from "@/lib/appgraph";
 import { listSkills, type Skill } from "@/lib/skills";
-import { MAX_AREAS, MAX_DESKS, MAX_FLOORS, ZONES, ZONE_IDS, areaInfo, planVacate, seatLabel, type Assistant, type OfficeConfig, type OpResult, type Vacate, type ZoneId } from "@/lib/assistants";
+import { ENVS, ENV_GROUPS, MAX_AREAS, MAX_DESKS, MAX_FLOORS, ZONES, ZONE_IDS, areaInfo, envOf, planVacate, seatLabel, type Assistant, type OfficeConfig, type Env, type OpResult, type Vacate, type ZoneId } from "@/lib/assistants";
 import { Modal } from "./Modal";
 import { DangerBtn } from "../ui";
 
 type Ops = {
   addFloor: () => number;
   renameFloor: (i: number, name: string) => void;
-  setZones: (i: number, zones: ZoneId[]) => void;
+  setCommons: (zones: ZoneId[]) => void;
+  setFloorEnv: (i: number, env: Env) => void;
   addArea: (floor: number, name: string, desks: number) => string | null;
   updateArea: (id: string, p: { name?: string; desks?: number }) => OpResult;
   removeArea: (id: string) => OpResult;
@@ -74,6 +75,7 @@ function AppSkills({ companyId, appId }: { companyId: string; appId: string }) {
 export function OrganizeDialog({ companyId, cfg, list, ops, onClose, only, byApp }: { companyId?: string; byApp?: boolean; cfg: OfficeConfig; list: Assistant[]; ops: Ops; onClose: () => void; /** Edit just this floor (floors that follow an app are not added or removed here) */ only?: number }) {
   const [ask, setAsk] = useState<Vacate | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  const [styling, setStyling] = useState<number | null>(null);
   const plan = ask ? planVacate(cfg, list, ask) : null;
   const who = (floor: number) => list.filter((a) => areaInfo(cfg, a.areaId)?.floor === floor).length;
 
@@ -125,7 +127,7 @@ export function OrganizeDialog({ companyId, cfg, list, ops, onClose, only, byApp
   );
 
   return (
-    <Modal title={only !== undefined ? `Editar ${cfg.floors[only]?.name ?? "oficina"}` : "Organizar la oficina"} subtitle={only !== undefined ? "Puestos, áreas y zonas de esta oficina. Todo cambio queda en el historial." : "Pisos, áreas y puestos. Todo cambio queda en el historial."} onClose={onClose} wide labelId="org-title">
+    <Modal title={only !== undefined ? `Editar ${cfg.floors[only]?.name ?? "oficina"}` : "Organizar la oficina"} subtitle={only !== undefined ? "Estilo y puestos de esta oficina, y las zonas comunes de todos. Todo cambio queda en el historial." : "Estilo y puestos de cada oficina, y las zonas comunes de todos. Todo cambio queda en el historial."} onClose={onClose} wide labelId="org-title">
       <div className="grid gap-4">
         {cfg.floors.map((f, fi) => only !== undefined && fi !== only ? null : (
           <section key={fi} className="grid gap-3 rounded-2xl border border-line bg-[var(--glass-solid)] p-3.5" aria-label={f.name}>
@@ -163,18 +165,32 @@ export function OrganizeDialog({ companyId, cfg, list, ops, onClose, only, byApp
                 );
               })}
             </ul>
-            <div role="group" aria-label={`Zonas comunes de ${f.name}`} className="flex flex-wrap items-center gap-1.5">
-              <span className="mr-1 text-sm text-muted">Zonas comunes</span>
-              <span className="rounded-full border border-line px-3 py-1 text-sm opacity-70">Piscina y café</span>
-              {ZONE_IDS.map((z) => {
-                const on = (f.zones ?? []).includes(z);
-                return (
-                  <button key={z} type="button" aria-pressed={on} data-tip={ZONES[z].hint} data-tip-pos="top" onClick={() => ops.setZones(fi, on ? (f.zones ?? []).filter((x) => x !== z) : [...(f.zones ?? []), z])} className="rounded-full border border-line bg-[var(--glass-solid)] px-3 py-1 text-sm transition aria-pressed:border-[var(--accent)] aria-pressed:font-medium aria-pressed:shadow-[0_0_0_1px_var(--accent)]">
-                    {on ? "✓ " : "+ "}
-                    {ZONES[z].label}
-                  </button>
-                );
-              })}
+            <div>
+              <button type="button" className="flex w-full items-center gap-3 rounded-xl border border-line bg-[var(--glass-solid)] px-3 py-2 text-left transition hover:bg-[var(--glass-strong)]" aria-expanded={styling === fi} onClick={() => setStyling(styling === fi ? null : fi)}>
+                <i aria-hidden className="size-6 shrink-0 rounded-lg border border-black/10" style={{ background: ENVS[envOf(cfg, fi)].dot }} />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-medium">Estilo: {ENVS[envOf(cfg, fi)].label}</span>
+                  <span className="block truncate text-[13px] text-subtle">{ENVS[envOf(cfg, fi)].hint}</span>
+                </span>
+                <span className="text-sm text-muted">{styling === fi ? "Cerrar" : "Cambiar"}</span>
+              </button>
+              {styling === fi && (
+                <div className="mt-2 grid gap-3 rounded-xl border border-line p-3">
+                  {ENV_GROUPS.map((g) => (
+                    <div key={g.label}>
+                      <p className="mb-1.5 text-[12px] font-semibold uppercase tracking-wide text-subtle">{g.label}</p>
+                      <div role="group" aria-label={g.label} className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+                        {g.ids.map((id) => (
+                          <button key={id} type="button" aria-pressed={envOf(cfg, fi) === id} data-tip={ENVS[id].hint} data-tip-pos="top" onClick={() => ops.setFloorEnv(fi, id)} className="flex min-w-0 items-center gap-2 rounded-xl border border-line bg-[var(--glass-solid)] px-2.5 py-2 text-left text-sm transition hover:bg-[var(--glass-strong)] aria-pressed:border-[var(--accent)] aria-pressed:font-medium aria-pressed:shadow-[0_0_0_1px_var(--accent)]">
+                            <i aria-hidden className="size-4 shrink-0 rounded-md border border-black/10" style={{ background: ENVS[id].dot }} />
+                            <span className="min-w-0 truncate">{ENVS[id].label}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
             <div>
               <button type="button" className="cbtn" disabled={f.areas.length >= MAX_AREAS} onClick={() => (setMsg(null), ops.addArea(fi, "", 6))}>
@@ -185,6 +201,24 @@ export function OrganizeDialog({ companyId, cfg, list, ops, onClose, only, byApp
             {ask && ((ask.kind === "floor" && ask.index === fi) || (ask.kind !== "floor" && f.areas.some((a) => a.id === ask.areaId))) && askBox}
           </section>
         ))}
+        <section className="grid gap-2.5 rounded-2xl border border-line bg-[var(--glass-solid)] p-3.5" aria-label="Zonas comunes de toda la empresa">
+          <div>
+            <h3 className="text-[15px] font-semibold">Zonas comunes</h3>
+            <p className="text-[13px] text-subtle">Son de todos: lo que actives aquí aparece para todas las oficinas por igual.</p>
+          </div>
+          <div role="group" aria-label="Zonas comunes" className="flex flex-wrap items-center gap-1.5">
+            <span className="rounded-full border border-line px-3 py-1 text-sm opacity-70">Piscina y café</span>
+            {ZONE_IDS.map((z) => {
+              const on = cfg.commons.includes(z);
+              return (
+                <button key={z} type="button" aria-pressed={on} data-tip={ZONES[z].hint} data-tip-pos="top" onClick={() => ops.setCommons(on ? cfg.commons.filter((x) => x !== z) : [...cfg.commons, z])} className="rounded-full border border-line bg-[var(--glass-solid)] px-3 py-1 text-sm transition aria-pressed:border-[var(--accent)] aria-pressed:font-medium aria-pressed:shadow-[0_0_0_1px_var(--accent)]">
+                  {on ? "✓ " : "+ "}
+                  {ZONES[z].label}
+                </button>
+              );
+            })}
+          </div>
+        </section>
         {companyId && only !== undefined && cfg.floors[only]?.appId && <AppSkills companyId={companyId} appId={cfg.floors[only].appId!} />}
         {msg && (
           <p role="alert" className="rounded-2xl border border-[var(--danger,#e5484d)] p-3 text-sm">

@@ -1,6 +1,6 @@
 "use client";
 
-import { MAX_LOGO_BYTES, appLogoId, saveCompanyLogo } from "@/lib/company-logo";
+import { MAX_LOGO_BYTES, useCompanyLogo, appLogoId, saveCompanyLogo } from "@/lib/company-logo";
 import {
   useCallback,
   useEffect,
@@ -968,9 +968,56 @@ export function Integrations({
 
 /* Keys + how to connect */
 /** One key: name and masked value, copy (active keys) and revoke. Copy asks for the secret only when pressed. */
-function KeyRow({ k, children }: { k: ApiKey; children: React.ReactNode }) {
+/** The app's logo, changeable any time: click it to pick another image. */
+function LogoButton({ logoId, name, onError }: { logoId: string; name: string; onError: (m: string) => void }) {
+  const src = useCompanyLogo(logoId);
+  const ref = useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <input
+        ref={ref}
+        type="file"
+        accept="image/png,image/jpeg,image/webp,image/svg+xml"
+        className="sr-only"
+        tabIndex={-1}
+        aria-label={`Logo de ${name}`}
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          e.target.value = "";
+          if (!f) return;
+          if (f.size > MAX_LOGO_BYTES) return onError("Usa una imagen PNG, JPG, WebP o SVG de menos de 4 MB.");
+          void saveCompanyLogo(logoId, f).then((err) => onError(err ?? ""));
+        }}
+      />
+      <button
+        type="button"
+        className="group relative grid size-11 shrink-0 place-items-center overflow-hidden rounded-xl border"
+        style={{ borderColor: "var(--glass-border)", background: "var(--glass-solid)" }}
+        aria-label={src ? `Cambiar el logo de ${name}` : `Subir el logo de ${name}`}
+        data-tip={src ? "Cambiar logo" : "Subir logo"}
+        data-tip-pos="top"
+        onClick={() => ref.current?.click()}
+      >
+        {src ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={src} alt="" width={34} height={34} style={{ objectFit: "contain", maxWidth: 34, maxHeight: 34 }} />
+        ) : (
+          <span aria-hidden className="text-base font-semibold text-muted">
+            {name.trim().charAt(0).toUpperCase() || "+"}
+          </span>
+        )}
+        <span aria-hidden className="absolute inset-0 grid place-items-center bg-black/45 text-[11px] font-semibold text-white opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100">
+          Cambiar
+        </span>
+      </button>
+    </>
+  );
+}
+
+function KeyRow({ k, logoId, children }: { k: ApiKey; logoId?: string; children: React.ReactNode }) {
   const [state, setState] = useState<"idle" | "ok" | "err">("idle");
   const [msg, setMsg] = useState("");
+  const [logoMsg, setLogoMsg] = useState("");
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
   const flash = (s: "ok" | "err", m = "") => {
@@ -991,17 +1038,25 @@ function KeyRow({ k, children }: { k: ApiKey; children: React.ReactNode }) {
   };
   return (
     <div className="kkey">
-      <div className="min-w-0">
+      <div className="flex min-w-0 flex-1 items-center gap-3">
+        {logoId && <LogoButton logoId={logoId} name={k.label} onError={setLogoMsg} />}
+        <div className="min-w-0">
         <p className="truncate text-[15px] font-medium">{k.label}</p>
         {state === "err" ? (
           <p className="text-[12.5px] text-[var(--danger,#e11d48)]" role="alert">
             {msg}
           </p>
         ) : (
-          <p className="secret truncate text-[13px] text-muted">
-            {k.prefix}…{k.last4} · {k.createdBy === "super" ? "emitida por Maker" : "creada por ti"}
+          <p className="secret truncate text-[13px] text-muted" title={k.createdBy === "super" ? "Emitida por Maker" : "Creada por ti"}>
+            {k.prefix}…{k.last4}
           </p>
         )}
+        {logoMsg && (
+          <p className="text-[12.5px] text-[var(--danger,#e11d48)]" role="alert">
+            {logoMsg}
+          </p>
+        )}
+        </div>
       </div>
       <div className="kkey__end">
         {!k.revokedAt && (
@@ -1176,7 +1231,7 @@ function KeysPanel({
         {ks.length === 0 && <p className="py-6 text-center text-sm text-muted">Aún no tienes keys.</p>}
         {ks.length > 0 && shown.length === 0 && <p className="py-6 text-center text-sm text-muted">{show === "active" ? "No tienes keys activas." : "No tienes keys revocadas."}</p>}
         {shown.map((k) => (
-          <KeyRow key={k.id} k={k}>
+          <KeyRow key={k.id} k={k} logoId={appLogoId(c.id, k.id)}>
               {k.revokedAt ? (
                 <span className="pill" data-s="revoked">
                   Revocada

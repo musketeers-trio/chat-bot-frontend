@@ -74,14 +74,14 @@ export type FloorPlan = {
   stripZ: number;
 };
 
-export function planFloor(f: FloorCfg, index: number): FloorPlan {
+export function planFloor(f: FloorCfg, index: number, commons: ZoneId[] = []): FloorPlan {
   const groups: FloorCfg["areas"][] = [];
   for (let i = 0; i < f.areas.length; i += PER_ROW) groups.push(f.areas.slice(i, i + PER_ROW));
   const dims = groups.map((g) => {
     const as = g.map((a) => ({ cols: colsFor(a.desks), rows: Math.ceil(a.desks / colsFor(a.desks)) }));
     return { as, w: as.reduce((n, a) => n + a.cols * DX, 0) + (g.length - 1) * AREA_GAP, depth: Math.max(...as.map((a) => a.rows)) * DZ };
   });
-  const zs = f.zones ?? [];
+  const zs = commons;
   const w = Math.max(MIN_W, 2 * PADX + Math.max(...dims.map((g) => g.w)), zs.length ? 2 * PADX + zs.length * ZW : 0);
   const d = PADT + dims.reduce((n, g) => n + g.depth, 0) + (groups.length - 1) * ROW_GAP + 0.4 + LOUNGE + (zs.length ? EXTRA : 0);
   const areas: AreaPlan[] = [];
@@ -152,7 +152,7 @@ export type Layout = {
 };
 
 export function buildLayout(cfg: OfficeConfig, v: View): Layout {
-  const plans = cfg.floors.map((f, i) => planFloor(f, i));
+  const plans = cfg.floors.map((f, i) => planFloor(f, i, cfg.commons));
   const focus = Math.min(Math.max(0, v.focus), plans.length - 1);
   const view: View = { mode: v.mode, focus };
   const n = plans.length;

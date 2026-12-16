@@ -594,9 +594,97 @@ function Cafe({ t, cam }: { t: Theme; cam: MutableRefObject<Cam> }) {
 
 /* ---------- one floor ---------- */
 
+/* ---------- coworking, loft, park ---------- */
+
+/** A low glass screen on one side: it keeps the light and the view, and does not wall anyone in. */
+function GlassSide({ side, accent, cam }: { side: "n" | "w"; accent: string; cam: MutableRefObject<Cam> }) {
+  const { W, D } = useDims();
+  const alongX = side === "n";
+  const mat = <meshStandardMaterial color="#cfeaff" transparent opacity={0.45} roughness={0.1} />;
+  return (
+    <Side at={alongX ? [0, -D] : [-W, 0]} cam={cam}>
+      {alongX ? (
+        <group>
+          <B p={[0, 0.06, -(D / 2 - 0.05)]} s={[W, 0.12, 0.1]} c={accent} cast={false} />
+          <mesh position={[0, 0.7, -(D / 2 - 0.05)]}><boxGeometry args={[W, 1.3, 0.05]} />{mat}</mesh>
+        </group>
+      ) : (
+        <group>
+          <B p={[-(W / 2 - 0.05), 0.06, 0]} s={[0.1, 0.12, D]} c={accent} cast={false} />
+          <mesh position={[-(W / 2 - 0.05), 0.7, 0]}><boxGeometry args={[0.05, 1.3, D]} />{mat}</mesh>
+        </group>
+      )}
+    </Side>
+  );
+}
+
+function Beanbag({ x, z, c }: { x: number; z: number; c: string }) {
+  return (
+    <group position={[x, 0, z]}>
+      <Cy p={[0, 0.2, 0]} r={0.36} h={0.4} c={c} rough={0.9} />
+      <Cy p={[0, 0.47, 0]} r={0.26} h={0.16} c={c} rough={0.9} />
+    </group>
+  );
+}
+
+function Bench({ x, z }: { x: number; z: number }) {
+  return (
+    <group position={[x, 0, z]}>
+      <B p={[0, 0.3, 0]} s={[1.1, 0.1, 0.4]} c="#b8834a" r={0.6} />
+      <B p={[-0.45, 0.15, 0]} s={[0.1, 0.3, 0.36]} c="#7a4f26" />
+      <B p={[0.45, 0.15, 0]} s={[0.1, 0.3, 0.36]} c="#7a4f26" />
+    </group>
+  );
+}
+
+function Lamp({ x, z, c }: { x: number; z: number; c: string }) {
+  return (
+    <group position={[x, 0, z]}>
+      <B p={[0, 0.65, 0]} s={[0.07, 1.3, 0.07]} c="#2b2b2b" />
+      <Cy p={[0, 1.4, 0]} r={0.26} h={0.3} c={c} rough={0.6} />
+    </group>
+  );
+}
+
 function Decor({ env, accent, cam }: { env: Env; accent: string; cam: MutableRefObject<Cam> }) {
-  const { X, Z } = useDims();
+  const { X, Z, W, D } = useDims();
   switch (env) {
+    case "coworking":
+      return (
+        <>
+          <GlassSide side="n" accent={accent} cam={cam} />
+          <GlassSide side="w" accent={accent} cam={cam} />
+          <Plant x={X(3.85)} z={Z(-4.4)} cam={cam} />
+          <Plant x={X(-3.85)} z={Z(0.95)} cam={cam} />
+          <Beanbag x={X(3.6)} z={Z(0.8)} c="#f2b134" />
+          <Beanbag x={X(3.0)} z={Z(1.1)} c="#e56b6f" />
+        </>
+      );
+    case "loft":
+      return (
+        <>
+          <Side at={[0, -10]} cam={cam}>
+            <B p={[0, 1.2, -(D / 2 + 0.12)]} s={[W + 0.48, 2.4, 0.24]} c="#a8553a" r={0.85} />
+          </Side>
+          <GlassSide side="w" accent={accent} cam={cam} />
+          <Lamp x={X(-3.2)} z={Z(-4.0)} c="#f2b134" />
+          <Lamp x={X(3.4)} z={Z(-4.0)} c="#e0703a" />
+          <Beanbag x={X(3.6)} z={Z(0.8)} c="#e0703a" />
+          <Beanbag x={X(-3.5)} z={Z(1.2)} c="#2d9c8f" />
+          <Plant x={X(3.85)} z={Z(-1.6)} cam={cam} />
+        </>
+      );
+    case "parque":
+      return (
+        <>
+          <Tree x={X(-3.7)} z={Z(-4.2)} cam={cam} />
+          <Tree x={X(3.8)} z={Z(-4.0)} cam={cam} />
+          <Tree x={X(-3.85)} z={Z(0.9)} cam={cam} />
+          <Tree x={X(3.9)} z={Z(1.0)} cam={cam} />
+          <Bench x={X(3.5)} z={Z(-1.8)} />
+          <Bench x={X(-3.4)} z={Z(-1.8)} />
+        </>
+      );
     case "oficina":
       return (
         <>

@@ -35,7 +35,7 @@ const OfficeScene = dynamic(() => import("./OfficeScene"), { ssr: false, loading
 type Tab = "oficina" | "edificio" | "lista" | "historial";
 
 export function Office({ companyId, companyName, actor, apps }: { companyId: string; companyName: string; actor: string; /** The company's apps: each one gets its own floor */ apps?: { id: string; name: string }[] }) {
-  const { list, config, capacity, full, hire, update, moveTo, remove, order, setFloorEnv, syncApps, addFloor, renameFloor, setZones, addArea, updateArea, removeArea, removeFloor } = useOffice(companyId, actor);
+  const { list, config, capacity, full, hire, update, moveTo, remove, order, setFloorEnv, syncApps, addFloor, renameFloor, setCommons, addArea, updateArea, removeArea, removeFloor } = useOffice(companyId, actor);
   const events = useTrace(companyId);
   const notices = useInbox(companyId);
   const pending = useMemo(() => pendingByAssistant(events), [events]);
@@ -204,11 +204,20 @@ export function Office({ companyId, companyName, actor, apps }: { companyId: str
                   ))}
                   {visible
                     .filter((a) => waitingIds.has(a.id))
-                    .map((a) => (
-                      <button key={`w${a.id}`} type="button" data-anchor={`${a.id}:alert`} className="oalert olabel" aria-label={`${a.name} tiene algo que decirte`} onClick={() => setNoticeId(open.find((n) => n.assistantId === a.id)?.id ?? null)}>
-                        !
-                      </button>
-                    ))}
+                    .map((a) => {
+                      const n = open.find((x) => x.assistantId === a.id);
+                      return mode === "solo" && n ? (
+                        <button key={`w${a.id}`} type="button" data-anchor={`${a.id}:alert`} className="obubble olabel" aria-label={`${a.name} te escribe: ${n.text}`} onClick={() => setNoticeId(n.id)}>
+                          <span className="obubble__who">{a.name}{open.filter((x) => x.assistantId === a.id).length > 1 ? ` · ${open.filter((x) => x.assistantId === a.id).length}` : ""}</span>
+                          <span className="obubble__txt">{n.text}</span>
+                          <span className="obubble__cta">Responder →</span>
+                        </button>
+                      ) : (
+                        <button key={`w${a.id}`} type="button" data-anchor={`${a.id}:alert`} className="oalert olabel" aria-label={`${a.name} tiene algo que decirte`} onClick={() => setNoticeId(n?.id ?? null)}>
+                          !
+                        </button>
+                      );
+                    })}
                   <span data-anchor="me" className="ome olabel" aria-hidden>
                     Tú
                   </span>
@@ -476,7 +485,7 @@ export function Office({ companyId, companyName, actor, apps }: { companyId: str
         {selEl}
       {hiring && <Hire list={list} cfg={config} preferred={free} initial={initial} onCancel={() => setHiring(false)} onHire={onHire} />}
         {editingMe && <MyLook look={myLook} initial={initial} onSave={(l) => (saveMyLook(companyId, l), setEditingMe(false))} onClose={() => setEditingMe(false)} />}
-        {organizing && <OrganizeDialog companyId={companyId} byApp={!!apps} only={apps && mode === "solo" ? view.focus : undefined} cfg={config} list={list} ops={{ addFloor, renameFloor, setZones, addArea, updateArea, removeArea, removeFloor }} onClose={() => setOrganizing(false)} />}
+        {organizing && <OrganizeDialog companyId={companyId} byApp={!!apps} only={apps && mode === "solo" ? view.focus : undefined} cfg={config} list={list} ops={{ addFloor, renameFloor, setCommons, setFloorEnv, addArea, updateArea, removeArea, removeFloor }} onClose={() => setOrganizing(false)} />}
         {noticeOpen && <NoticeDialog notice={noticeOpen} a={list.find((a) => a.id === noticeOpen.assistantId)} initial={initial} onAnswer={answer} onClose={() => setNoticeId(null)} onGo={() => (setNoticeId(null), select(noticeOpen.assistantId), goTo(noticeOpen.assistantId))} />}
       </div>
   ) : null;
@@ -621,7 +630,7 @@ export function Office({ companyId, companyName, actor, apps }: { companyId: str
       )}
       {hiring && <Hire list={list} cfg={config} preferred={free} initial={initial} onCancel={() => setHiring(false)} onHire={onHire} />}
       {editingMe && <MyLook look={myLook} initial={initial} onSave={(l) => (saveMyLook(companyId, l), setEditingMe(false))} onClose={() => setEditingMe(false)} />}
-      {organizing && <OrganizeDialog companyId={companyId} byApp={!!apps} only={apps && mode === "solo" ? view.focus : undefined} cfg={config} list={list} ops={{ addFloor, renameFloor, setZones, addArea, updateArea, removeArea, removeFloor }} onClose={() => setOrganizing(false)} />}
+      {organizing && <OrganizeDialog companyId={companyId} byApp={!!apps} only={apps && mode === "solo" ? view.focus : undefined} cfg={config} list={list} ops={{ addFloor, renameFloor, setCommons, setFloorEnv, addArea, updateArea, removeArea, removeFloor }} onClose={() => setOrganizing(false)} />}
       {noticeOpen && <NoticeDialog notice={noticeOpen} a={list.find((a) => a.id === noticeOpen.assistantId)} initial={initial} onAnswer={answer} onClose={() => setNoticeId(null)} onGo={() => (setNoticeId(null), select(noticeOpen.assistantId), goTo(noticeOpen.assistantId))} />}
     </div>
   );

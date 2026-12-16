@@ -87,10 +87,13 @@ export type Area = { id: string; name: string; desks: number };
 export type FloorCfg = { name: string; areas: Area[]; zones?: ZoneId[]; /** The app (key) this floor belongs to */ appId?: string; /** This floor's own scenery (missing: the office's) */ env?: Env };
 export type Seat = { areaId: string; slot: number };
 
-export const ENV_IDS = ["oficina", "campo", "playa", "selva", "desierto", "nieve", "navidad", "mar", "espacio", "dulces", "castillo", "neon"] as const;
+export const ENV_IDS = ["coworking", "loft", "parque", "oficina", "campo", "playa", "selva", "desierto", "nieve", "navidad", "mar", "espacio", "dulces", "castillo", "neon"] as const;
 export type Env = (typeof ENV_IDS)[number];
 /** `cafe` and `agua` are the two common areas where an assistant spends its free time; each scenery names them its own way. */
 export const ENVS: Record<Env, { label: string; hint: string; dot: string; cafe: string; agua: string }> = {
+  coworking: { label: "Coworking abierto", hint: "Mesas compartidas, plantas y sin muros", dot: "#d9a86a", cafe: "Zona de café", agua: "Piscina" },
+  loft: { label: "Loft creativo", hint: "Ladrillo, lámparas y puffs de colores", dot: "#b4572f", cafe: "Barra de café", agua: "Piscina" },
+  parque: { label: "Parque", hint: "Pasto, árboles, bancas y un caminito", dot: "#74c365", cafe: "Kiosco de café", agua: "Lago" },
   oficina: { label: "Oficina", hint: "Escritorios, ventanas y plantas", dot: "#8d96a6", cafe: "Zona de café", agua: "Piscina de la terraza" },
   campo: { label: "Campo", hint: "Pasto, cerca, granero y árboles", dot: "#5cb94a", cafe: "Quiosco de café", agua: "Estanque" },
   playa: { label: "Playa", hint: "Arena, palmeras y sombrilla", dot: "#f0d48a", cafe: "Chiringuito", agua: "El mar" },
@@ -106,13 +109,15 @@ export const ENVS: Record<Env, { label: string; hint: string; dot: string; cafe:
 };
 /** For the selector: sceneries grouped by mood. */
 export const ENV_GROUPS: { label: string; ids: Env[] }[] = [
-  { label: "Para trabajar", ids: ["oficina", "campo"] },
+  { label: "Para trabajar", ids: ["coworking", "loft", "parque", "oficina", "campo"] },
   { label: "Naturaleza", ids: ["playa", "selva", "desierto", "nieve", "mar"] },
   { label: "Más locos", ids: ["espacio", "dulces", "castillo", "neon", "navidad"] },
 ];
-export type OfficeConfig = { env: Env; floors: FloorCfg[] };
+/** `commons`: the common areas (court, games…) the whole company shares; every office has the same ones. */
+export type OfficeConfig = { env: Env; floors: FloorCfg[]; commons: ZoneId[] };
+export const DEFAULT_COMMONS: ZoneId[] = ["cancha"];
 /** The first version had a number of floors with 6 desks each: those become floors with one area "m<N>". */
-export const DEFAULT_CONFIG: OfficeConfig = { env: "oficina", floors: [{ name: "Piso 1", areas: [{ id: "m0", name: "Oficina", desks: 6 }] }] };
+export const DEFAULT_CONFIG: OfficeConfig = { env: "coworking", commons: DEFAULT_COMMONS, floors: [{ name: "Piso 1", areas: [{ id: "m0", name: "Oficina", desks: 6 }] }] };
 
 /* ---------- starting points ---------- */
 
@@ -261,7 +266,7 @@ export const newAreaId = () => `n${Date.now().toString(36)}${Math.random().toStr
 
 function parseConfig(raw: unknown): OfficeConfig {
   const o = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-  const env = oneOf<Env>(o.env, ENV_IDS, "oficina");
+  const env = oneOf<Env>(o.env, ENV_IDS, "coworking");
   let floors: FloorCfg[] = [];
   if (Array.isArray(o.floors)) {
     const seen = new Set<string>();
@@ -282,7 +287,10 @@ function parseConfig(raw: unknown): OfficeConfig {
   } else if (typeof o.floors === "number") {
     floors = Array.from({ length: clamp(o.floors, 1, 3, 1) }, (_, i) => ({ name: `Piso ${i + 1}`, areas: [{ id: `m${i}`, name: "Oficina", desks: 6 }] }));
   }
-  return { env, floors: floors.length ? floors : DEFAULT_CONFIG.floors };
+  // The common areas are the company's, not each office's. Older saves kept them per floor: gather them all.
+  const legacy = ZONE_IDS.filter((z) => floors.some((f) => f.zones?.includes(z)));
+  const commons = Array.isArray(o.commons) ? ZONE_IDS.filter((z) => (o.commons as unknown[]).includes(z)) : legacy.length ? legacy : DEFAULT_COMMONS;
+  return { env, commons, floors: (floors.length ? floors : DEFAULT_CONFIG.floors).map((f) => ({ ...f, zones: undefined })) };
 }
 
 /** Reads the list. Understands the first version (a `desk` number); anyone without a valid seat gets the first free one. */
@@ -594,21 +602,20 @@ export function useOffice(companyId: string, actor: string) {
     [companyId, actor],
   );
 
-  const setZones = useCallback(
-    (index: number, zones: ZoneId[]) => {
+  const setCommons = useCallback(
+    (zones: ZoneId[]) => {
       const cfg = readCfg(companyId);
-      const f = cfg.floors[index];
-      if (!f) return;
       const next = ZONE_IDS.filter((z) => zones.includes(z));
-      const before = f.zones ?? [];
+      const before = cfg.commons;
       if (next.join() === before.join()) return;
-      commit(companyId, { cfg: { ...cfg, floors: cfg.floors.map((x, i) => (i === index ? { ...x, zones: next.length ? next : undefined } : x)) } });
+      commit(companyId, { cfg: { ...cfg, commons: next } });
       const added = next.filter((z) => !before.includes(z)).map((z) => ZONES[z].label);
       const gone = before.filter((z) => !next.includes(z)).map((z) => ZONES[z].label);
-      log(companyId, actor, `${f.name}: ${[added.length ? `agregó ${added.join(", ")}` : "", gone.length ? `quitó ${gone.join(", ")}` : ""].filter(Boolean).join("; ")}`);
+      log(companyId, actor, `Zonas comunes: ${[added.length ? `agregó ${added.join(", ")}` : "", gone.length ? `quitó ${gone.join(", ")}` : ""].filter(Boolean).join("; ")}`);
     },
     [companyId, actor],
   );
+
 
   const addArea = useCallback(
     (floor: number, name: string, desks: number): string | null => {
@@ -678,7 +685,7 @@ export function useOffice(companyId: string, actor: string) {
 
   const capacity = totalDesks(config);
   return useMemo(
-    () => ({ list, config, capacity, full: list.length >= capacity, hire, update, moveTo, remove, order, setEnv, setFloorEnv, syncApps, addFloor, renameFloor, setZones, addArea, updateArea, removeArea, removeFloor }),
-    [list, config, capacity, hire, update, moveTo, remove, order, setEnv, setFloorEnv, syncApps, addFloor, renameFloor, setZones, addArea, updateArea, removeArea, removeFloor],
+    () => ({ list, config, capacity, full: list.length >= capacity, hire, update, moveTo, remove, order, setEnv, setFloorEnv, syncApps, addFloor, renameFloor, setCommons, addArea, updateArea, removeArea, removeFloor }),
+    [list, config, capacity, hire, update, moveTo, remove, order, setEnv, setFloorEnv, syncApps, addFloor, renameFloor, setCommons, addArea, updateArea, removeArea, removeFloor],
   );
 }
