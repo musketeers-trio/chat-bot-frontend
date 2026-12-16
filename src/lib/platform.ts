@@ -401,6 +401,16 @@ export function createCompany(email: string, name: string): Company {
   return c;
 }
 
+/** Design-only sign-in (NEXT_PUBLIC_DEMO_LOGIN): makes sure the email has an approved company in this browser. */
+export function ensureDemoCompany(email: string): void {
+  const p = read();
+  const e = email.trim().toLowerCase();
+  if (p.companies.some((c) => c.adminEmail.toLowerCase() === e)) return;
+  const c = createCompany(email, "Mi empresa");
+  const q = read();
+  commit({ ...q, companies: q.companies.map((x) => (x.id === c.id ? { ...x, status: "approved" as const } : x)) });
+}
+
 const nameOf = (id: string) => read().companies.find((c) => c.id === id)?.name ?? "la empresa";
 
 const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";

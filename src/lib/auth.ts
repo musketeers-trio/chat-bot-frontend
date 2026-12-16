@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { getSession, signIn, signOut, useSession as useAuthSession } from "next-auth/react";
 import { ApiError, type ApiFailure, type ApiSuccess } from "./api";
-import { accountExists, companyLanding, createCompany, resetPlatform } from "./platform";
+import { accountExists, companyLanding, createCompany, ensureDemoCompany, resetPlatform } from "./platform";
 import { flushSettings, forgetSettings } from "./settings";
 import { resetConversations } from "./conversations";
 
@@ -91,7 +91,9 @@ export async function login(input: { email: string; password: string }, signal?:
     // Demo: the companies live in this browser, so the "does the account exist?" check is here.
     await sleep(1100, signal);
     const isTeam = /@musk\.ai$/i.test(email);
-    if (!isTeam && !accountExists(email)) throw new ApiError("invalid_credentials", "Correo o contraseña incorrectos.");
+    const designOnly = process.env.NEXT_PUBLIC_DEMO_LOGIN === "1" && process.env.NODE_ENV !== "production";
+    if (designOnly) ensureDemoCompany(email);
+    if (!designOnly && !isTeam && !accountExists(email)) throw new ApiError("invalid_credentials", "Correo o contraseña incorrectos.");
   }
   return startSession({ email, password: input.password });
 }

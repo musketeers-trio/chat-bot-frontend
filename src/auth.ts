@@ -38,7 +38,14 @@ type BackendAccount = {
   company: { name: string } | null;
 };
 
+/** Design-only sign-in without a backend. Only when DEMO_LOGIN=1 and never in a production build. */
+const demoLogin = process.env.NEXT_PUBLIC_DEMO_LOGIN === "1" && process.env.NODE_ENV !== "production";
+
 async function backendLogin(email: string, password: string): Promise<Identity | null> {
+  if (demoLogin) {
+    if (!email.includes("@") || password.length < 8) return null;
+    return { id: `demo-${email.toLowerCase()}`, email, company: "Demo", role: "company" };
+  }
   try {
     const { user, company } = await backendCall<BackendAccount>("/auth/login", { body: { email, password } });
     // The id is the person's id in the backend: it travels in the encrypted cookie and is sent
