@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { goToPanel } from "@/lib/panel-nav";
 import { inviteMember, isCustom, KINDS, MAX_MEMBERS, PERMS, PERM_LABEL, removeMember, ROLES, roleCan, STATUS_LABEL, updateMember, useTeam, type Member, type MemberKind, type MemberStatus, type Perm, type Role } from "@/lib/team";
-import { fmtAgo, Field, Sheet } from "./ui";
+import { ConfirmDialog, DangerBtn, fmtAgo, Field, Sheet } from "./ui";
 
 type Scope = { id: string; name: string; adminEmail: string };
 type Panel = null | { t: "invite" } | { t: "edit"; id: string };
@@ -69,7 +69,7 @@ export function Team({ company, canOpenOffice = false }: { company: Scope; canOp
         {members.length > 0 && (
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <input type="search" className="input !h-10 min-w-[200px] flex-1 !py-2" placeholder="Buscar por nombre o correo" aria-label="Buscar personas" value={q} onChange={(e) => (setQ(e.target.value), setPage(0))} autoComplete="off" spellCheck={false} />
-            <select className="input !h-10 !w-auto !py-2 !pr-8" aria-label="Filtrar por rol" value={role} onChange={(e) => (setRole(e.target.value as "todos" | Role), setPage(0))}>
+            <select className="input !h-10 !w-auto !py-2 !pr-12" aria-label="Filtrar por rol" value={role} onChange={(e) => (setRole(e.target.value as "todos" | Role), setPage(0))}>
               <option value="todos">Todos los roles</option>
               {(Object.keys(ROLES) as Role[]).map((r) => (
                 <option key={r} value={r}>
@@ -359,21 +359,11 @@ function PersonBody({ companyId, m, onClose }: { companyId: string; m: Member; o
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2 border-t border-[var(--glass-border)] px-5 py-4">
-        {asking ? (
+        {(
           <>
-            <span className="mr-auto text-sm">¿Quitar a {m.name}?</span>
-            <button type="button" className="cbtn !h-10 !px-4 !text-sm" onClick={() => (removeMember(companyId, m.id), onClose())}>
-              Sí, quitar
-            </button>
-            <button type="button" className="cbtn !h-10 !px-4 !text-sm" onClick={() => setAsking(false)}>
-              Cancelar
-            </button>
-          </>
-        ) : (
-          <>
-            <button type="button" className="cbtn !h-10 !px-4 !text-sm mr-auto" onClick={() => setAsking(true)}>
-              Quitar
-            </button>
+            <DangerBtn className="!h-10 !px-4 !text-sm mr-auto" onClick={() => setAsking(true)}>
+              Quitar del equipo
+            </DangerBtn>
             <button type="button" className="cbtn !h-10 !px-5 !text-sm" onClick={onClose}>
               {same ? "Cerrar" : "Cancelar"}
             </button>
@@ -391,6 +381,16 @@ function PersonBody({ companyId, m, onClose }: { companyId: string; m: Member; o
           </>
         )}
       </div>
+      {asking && (
+        <ConfirmDialog
+          title={`¿Quitar a ${m.name} del equipo?`}
+          effects={[`${m.name} deja de tener acceso a tu panel en cuanto confirmes.`, "Se borran su rol y los módulos que tenía asignados."]}
+          reversible="Puedes volver a invitarle, pero tendrás que elegir de nuevo su rol y sus módulos. Si solo quieres frenarlo un tiempo, ponlo en «Pausado»."
+          confirmLabel="Quitar del equipo"
+          onCancel={() => setAsking(false)}
+          onConfirm={() => (removeMember(companyId, m.id), onClose())}
+        />
+      )}
     </>
   );
 }

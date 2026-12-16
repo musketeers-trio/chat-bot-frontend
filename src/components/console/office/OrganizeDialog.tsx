@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { MAX_AREAS, MAX_DESKS, MAX_FLOORS, ZONES, ZONE_IDS, areaInfo, planVacate, seatLabel, type Assistant, type OfficeConfig, type OpResult, type Vacate, type ZoneId } from "@/lib/assistants";
 import { Modal } from "./Modal";
+import { DangerBtn } from "../ui";
 
 type Ops = {
   addFloor: () => number;
@@ -89,9 +90,9 @@ export function OrganizeDialog({ cfg, list, ops, onClose }: { cfg: OfficeConfig;
               <span className="text-[13px] text-subtle">
                 {who(fi)} {who(fi) === 1 ? "persona" : "personas"} · {f.areas.reduce((n, a) => n + a.desks, 0)} puestos
               </span>
-              <button type="button" className="cbtn" disabled={cfg.floors.length <= 1} onClick={() => (setMsg(null), who(fi) ? setAsk({ kind: "floor", index: fi }) : done(ops.removeFloor(fi)))} data-tip={cfg.floors.length <= 1 ? "La oficina necesita al menos un piso" : undefined} data-tip-pos="top">
+              <DangerBtn disabled={cfg.floors.length <= 1} onClick={() => (setMsg(null), who(fi) ? setAsk({ kind: "floor", index: fi }) : done(ops.removeFloor(fi)))} data-tip={cfg.floors.length <= 1 ? "La oficina necesita al menos un piso" : undefined} data-tip-pos="top">
                 Quitar piso
-              </button>
+              </DangerBtn>
             </div>
             <ul className="grid gap-2">
               {f.areas.map((a) => {
@@ -111,9 +112,9 @@ export function OrganizeDialog({ cfg, list, ops, onClose }: { cfg: OfficeConfig;
                       </button>
                     </div>
                     <span className="w-24 text-[13px] text-subtle">{n} {n === 1 ? "persona" : "personas"}</span>
-                    <button type="button" className="cbtn" disabled={f.areas.length <= 1} onClick={() => (setMsg(null), n ? setAsk({ kind: "area", areaId: a.id }) : done(ops.removeArea(a.id)))} data-tip={f.areas.length <= 1 ? "Cada piso necesita al menos un área" : undefined} data-tip-pos="top">
+                    <DangerBtn disabled={f.areas.length <= 1} onClick={() => (setMsg(null), n ? setAsk({ kind: "area", areaId: a.id }) : done(ops.removeArea(a.id)))} data-tip={f.areas.length <= 1 ? "Cada piso necesita al menos un área" : undefined} data-tip-pos="top">
                       Quitar
-                    </button>
+                    </DangerBtn>
                   </li>
                 );
               })}

@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { CompanyStatus } from "@/lib/platform";
 import { useLiquidGlass } from "@/lib/liquid-glass";
+import { IconTrash } from "@/components/icons";
 
 /* Small building blocks shared by both consoles. Text only: no icons. */
 
@@ -126,36 +127,44 @@ export function Switch({ checked, onChange, label, hint }: { checked: boolean; o
   );
 }
 
-/** One-shot secret: shown once, with copy. */
+/** One-shot secret: a dialog in the middle of the screen. It only closes with the button, so a stray click never loses the key. */
 export function SecretBanner({ secret, label, title, hint, onDone }: { secret: string; label: string; title?: string; hint?: string; onDone: () => void }) {
   const [copied, setCopied] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
+  const done = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    ref.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    const before = document.activeElement as HTMLElement | null;
+    done.current?.focus();
+    return () => before?.focus?.();
   }, []);
-  return (
-    <div ref={ref} className="glass rise rounded-3xl p-5" role="status">
-      <p className="text-[15px] font-semibold">{title ?? `Key “${label}” creada`}</p>
-      <p className="mt-1 text-sm text-muted">{hint ?? "Cópiala ahora. Por seguridad no se vuelve a mostrar."}</p>
-      <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
-        <code className="secret min-w-0 flex-1 rounded-xl border border-line bg-[var(--glass-solid)] px-3.5 py-2.5 text-[13.5px] break-all">{secret}</code>
-        <button
-          type="button"
-          className="cbtn"
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(secret);
-              setCopied(true);
-            } catch {}
-          }}
-        >
-          {copied ? "Copiada" : "Copiar"}
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(secret);
+      setCopied(true);
+    } catch {}
+  };
+  return createPortal(
+    <div className="secretdlg" role="presentation">
+      <div className="secretdlg__box" role="alertdialog" aria-modal="true" aria-labelledby="secret-title" aria-describedby="secret-hint">
+        <span className="secretdlg__icon" aria-hidden>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="8" cy="15" r="4" />
+            <path d="m10.8 12.2 8.2-8.2M16 7l3 3M14 9l2 2" />
+          </svg>
+        </span>
+        <h2 id="secret-title">{title ?? `Key “${label}” creada`}</h2>
+        <p id="secret-hint">{hint ?? "Cópiala ahora. Por seguridad no se vuelve a mostrar."}</p>
+        <div className="secretdlg__field">
+          <code className="secret">{secret}</code>
+          <button type="button" className="secretdlg__copy" onClick={copy} data-copied={copied || undefined}>
+            {copied ? "Copiada ✓" : "Copiar"}
+          </button>
+        </div>
+        <button ref={done} type="button" className="cbtn cbtn--primary secretdlg__done" onClick={onDone}>
+          Ya la guardé
         </button>
       </div>
-      <button type="button" className="cbtn cbtn--primary glass-pill mt-4" onClick={onDone}>
-        Ya la guardé
-      </button>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -198,5 +207,120 @@ export function Sheet({ label, onClose, children }: { label: string; onClose: ()
       </aside>
     </>,
     document.body,
+  );
+}
+
+/**
+ * Confirmation for something that cannot be undone (or is hard to). It always says WHAT happens
+ * ("what you lose") and whether it can be reversed, and the confirm button repeats the action
+ * ("Quitar acceso"), never a bare "Sí". Cancel has the focus, so Enter never destroys by accident.
+ */
+export function ConfirmDialog({
+  title,
+  effects,
+  reversible,
+  confirmLabel,
+  onConfirm,
+  onCancel,
+}: {
+  title: string;
+  /** What will happen, one short sentence each */
+  effects: string[];
+  /** How to undo it, or why it cannot be undone */
+  reversible: string;
+  confirmLabel: string;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  const cancel = useRef<HTMLButtonElement>(null);
+  const tid = useId();
+  const did = useId();
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement | null;
+    cancel.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        onCancel();
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => {
+      window.removeEventListener("keydown", onKey, true);
+      before?.focus?.();
+    };
+  }, [onCancel]);
+  if (typeof document === "undefined") return null;
+  return createPortal(
+    <div className="cfm" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onCancel()}>
+      <div className="cfm__box" role="alertdialog" aria-modal="true" aria-labelledby={tid} aria-describedby={did}>
+        <span className="cfm__icon" aria-hidden>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M12 3 2.5 20h19L12 3Z" />
+            <path d="M12 10v4M12 17.2v.1" />
+          </svg>
+        </span>
+        <h2 id={tid} className="cfm__title">
+          {title}
+        </h2>
+        <div id={did}>
+          <p className="cfm__lead">Si continúas:</p>
+          <ul className="cfm__list">
+            {effects.map((x) => (
+              <li key={x}>{x}</li>
+            ))}
+          </ul>
+          <p className="cfm__rev">{reversible}</p>
+        </div>
+        <div className="cfm__btns">
+          <button ref={cancel} type="button" className="cbtn" onClick={onCancel}>
+            Cancelar
+          </button>
+          <button type="button" className="cbtn cbtn--solid-danger" onClick={onConfirm}>
+            {confirmLabel}
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+/** Where you are, and a way back: every step but the last is a button that goes there. */
+export function Crumbs({ items }: { items: { label: string; onClick?: () => void }[] }) {
+  return (
+    <nav className="crumbs" aria-label="Ruta de navegación">
+      <ol>
+        {items.map((it, i) => {
+          const last = i === items.length - 1;
+          return (
+            <li key={`${i}-${it.label}`}>
+              {last || !it.onClick ? (
+                <span aria-current={last ? "page" : undefined}>{it.label}</span>
+              ) : (
+                <button type="button" onClick={it.onClick}>
+                  {it.label}
+                </button>
+              )}
+              {!last && (
+                <span className="crumbs__sep" aria-hidden>
+                  ›
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  );
+}
+
+/** The button that STARTS a destructive action: always red with a trash can, so it is never mistaken for a normal one. */
+export function DangerBtn({ children, className = "", icon = true, ...rest }: React.ButtonHTMLAttributes<HTMLButtonElement> & { icon?: boolean }) {
+  return (
+    <button type="button" {...rest} className={`cbtn cbtn--danger dgr ${className}`}>
+      {icon && <IconTrash size={16} aria-hidden />}
+      <span>{children}</span>
+    </button>
   );
 }

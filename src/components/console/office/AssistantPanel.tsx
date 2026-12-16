@@ -6,7 +6,7 @@ import type { Notice } from "@/lib/office-inbox";
 import type { TraceEvent } from "@/lib/office-trace";
 import { TONES, type Tone } from "@/lib/settings";
 import { VoicePicker } from "../../studio/Studio";
-import { Field, Switch } from "../ui";
+import { DangerBtn, Field, Switch } from "../ui";
 import { Avatar } from "./Avatar";
 import { DeskPicker } from "./DeskPicker";
 import { Chips, LookEditor } from "./LookEditor";
@@ -27,7 +27,10 @@ export function AssistantPanel({ a, cfg, list, notice, onOpenNotice, onSimulate,
   const [confirm, setConfirm] = useState(false);
   const [order, setOrder] = useState("");
   const [moving, setMoving] = useState(false);
+  const [view, setView] = useState<"actividad" | "ajustes">("actividad");
+  const [filter, setFilter] = useState<"todo" | "ordenes" | "cambios">("todo");
   const mine = events.filter((e) => e.assistantId === a.id);
+  const shown = mine.filter((e) => (filter === "todo" ? true : filter === "ordenes" ? e.kind === "order" : e.kind !== "order"));
   const look = (p: Partial<Look>) => onChange({ look: { ...a.look, ...p } });
 
   return (
@@ -38,6 +41,58 @@ export function AssistantPanel({ a, cfg, list, notice, onOpenNotice, onSimulate,
         label={a.active ? "Trabajando" : "Descansando"}
         hint={a.active ? "Responde a tus clientes" : `No responde. Está en pausa y se fue a ${restLabel(env, a.rest).toLowerCase()}`}
       />
+      <div role="tablist" aria-label={`Secciones de ${a.name}`} className="flex gap-1 rounded-full border border-line bg-[var(--glass-solid)] p-1" onKeyDown={(e) => { if (e.key === "ArrowRight" || e.key === "ArrowLeft") setView(view === "actividad" ? "ajustes" : "actividad"); }}>
+        {([["actividad", pending > 0 ? `Actividad · ${pending}` : "Actividad"], ["ajustes", "Ajustes"]] as const).map(([id, label]) => (
+          <button key={id} type="button" role="tab" aria-selected={view === id} tabIndex={view === id ? 0 : -1} onClick={() => setView(id)} className={`flex-1 rounded-full px-3 py-1.5 text-sm transition ${view === id ? "bg-[var(--accent)] font-medium text-[var(--accent-fg,#fff)]" : "text-muted hover:text-fg"}`}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {view === "actividad" ? (
+        <>
+      <Block title={`Historial de ${a.name}`}>
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtrar el historial">
+          {([["todo", "Todo"], ["ordenes", "Órdenes"], ["cambios", "Cambios"]] as const).map(([id, label]) => (
+            <button key={id} type="button" aria-pressed={filter === id} onClick={() => setFilter(id)} className={`rounded-full border px-3 py-1 text-[13px] transition ${filter === id ? "border-[var(--accent)] bg-[color-mix(in_oklab,var(--accent)_10%,transparent)] font-medium text-fg" : "border-line text-muted hover:text-fg"}`}>
+              {label}
+              <span className="ml-1.5 tabular-nums text-subtle">{id === "todo" ? mine.length : id === "ordenes" ? mine.filter((e) => e.kind === "order").length : mine.filter((e) => e.kind !== "order").length}</span>
+            </button>
+          ))}
+        </div>
+        {shown.length === 0 ? (
+          <p className="rounded-2xl border border-dashed border-line p-4 text-center text-sm text-muted">
+            {mine.length === 0 ? `Aún no hay movimientos. Cuando le pidas algo a ${a.name}, la tarea queda aquí.` : "No hay nada en este filtro."}
+          </p>
+        ) : (
+          <ol className="grid gap-2" aria-label="Movimientos, del más reciente al más antiguo">
+            {shown.slice(0, 60).map((e) => (
+              <TraceRow key={e.id} e={e} showName={false} onClose={onCloseOrder} />
+            ))}
+          </ol>
+        )}
+        <button type="button" className="cbtn self-start" onClick={onHistory}>
+          Ver el historial de toda la oficina
+        </button>
+      </Block>
+      <Block title={`Pedirle algo a ${a.name}`}>
+        <form
+          className="grid gap-2.5"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!order.trim()) return;
+            onOrder(order);
+            setOrder("");
+          }}
+        >
+          <Field label="¿Qué quieres que haga?" hint={`Por ejemplo: «Conéctate al sistema de pedidos y revisa los pendientes». Por ahora la orden queda registrada en el historial; cuando el servidor lo permita, ${a.name} la ejecuta.`}>
+            {({ id, describedBy }) => <textarea id={id} aria-describedby={describedBy} className="input min-h-[64px] resize-y !py-2.5" maxLength={500} value={order} onChange={(e) => setOrder(e.target.value)} />}
+          </Field>
+          <button type="submit" className="cbtn cbtn--primary glass-pill self-start" disabled={!order.trim()}>
+            Enviar orden a {a.name}
+          </button>
+        </form>
+      </Block>
+
       <Block title={`Avisos de ${a.name}`}>
         {notice ? (
           <div className="grid gap-2 rounded-2xl border border-[#ef4444] p-3">
@@ -59,6 +114,9 @@ export function AssistantPanel({ a, cfg, list, notice, onOpenNotice, onSimulate,
         </div>
       </Block>
 
+        </>
+      ) : (
+        <>
       <Block title="Dónde se sienta">
         <p className="-mt-1 text-sm text-muted">{seatLabel(cfg, a)}. Si eliges un puesto ocupado, se intercambian.</p>
         {moving ? (
@@ -78,42 +136,6 @@ export function AssistantPanel({ a, cfg, list, notice, onOpenNotice, onSimulate,
       <Block title="Cuando no tiene nada que hacer">
         <p className="-mt-1 text-sm text-muted">{pending > 0 ? `Tiene ${pending === 1 ? "1 orden abierta" : `${pending} órdenes abiertas`}: se queda en su puesto hasta que las marques como hechas.` : "No tiene órdenes abiertas: sale solo a las zonas comunes y pasea entre ellas."} Este es el lugar que más le gusta.</p>
         <Chips<Rest> label="Lugar favorito" value={a.rest} onPick={(v) => onChange({ rest: v })} options={(["cafe", "agua", ...(cfg.floors[areaInfo(cfg, a.areaId)?.floor ?? 0]?.zones ?? [])] as Rest[]).map((r) => ({ id: r, label: restLabel(env, r) }))} />
-      </Block>
-
-      <Block title={`Pedirle algo a ${a.name}`}>
-        <form
-          className="grid gap-2.5"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!order.trim()) return;
-            onOrder(order);
-            setOrder("");
-          }}
-        >
-          <Field label="¿Qué quieres que haga?" hint={`Por ejemplo: «Conéctate al sistema de pedidos y revisa los pendientes». Por ahora la orden queda registrada en el historial; cuando el servidor lo permita, ${a.name} la ejecuta.`}>
-            {({ id, describedBy }) => <textarea id={id} aria-describedby={describedBy} className="input min-h-[84px] resize-y !py-2.5" maxLength={500} value={order} onChange={(e) => setOrder(e.target.value)} />}
-          </Field>
-          <button type="submit" className="cbtn cbtn--primary glass-pill self-start" disabled={!order.trim()}>
-            Enviar orden a {a.name}
-          </button>
-        </form>
-      </Block>
-
-      <Block title={`Historial de ${a.name}`}>
-        {mine.length === 0 ? (
-          <p className="text-sm text-muted">Aún no hay movimientos.</p>
-        ) : (
-          <ol className="grid gap-2" aria-label="Movimientos, del más reciente al más antiguo">
-            {mine.slice(0, 5).map((e) => (
-              <TraceRow key={e.id} e={e} showName={false} onClose={onCloseOrder} />
-            ))}
-          </ol>
-        )}
-        {mine.length > 0 && (
-          <button type="button" className="cbtn self-start" onClick={onHistory}>
-            Ver todo el historial
-          </button>
-        )}
       </Block>
 
       <Block title="Qué hace">
@@ -180,9 +202,9 @@ export function AssistantPanel({ a, cfg, list, notice, onOpenNotice, onSimulate,
 
       <Block title="Quitar de la oficina">
         {!confirm ? (
-          <button type="button" className="cbtn self-start" onClick={() => setConfirm(true)}>
+          <DangerBtn className="self-start" onClick={() => setConfirm(true)}>
             Quitar a {a.name}
-          </button>
+          </DangerBtn>
         ) : (
           <div className="rounded-2xl border border-[var(--danger,#e5484d)] p-3.5" role="alert">
             <p className="text-sm">
@@ -199,6 +221,8 @@ export function AssistantPanel({ a, cfg, list, notice, onOpenNotice, onSimulate,
           </div>
         )}
       </Block>
+        </>
+      )}
     </div>
   );
 }

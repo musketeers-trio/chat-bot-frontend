@@ -37,7 +37,7 @@ import { Team } from "./Team";
 import { Dots } from "./Dots";
 import { Avatars } from "./Avatars";
 import { Shell } from "./Shell";
-import { Field, fmtAgo, fmtDate, fmtNum, fmtShort, SecretBanner, Sheet, StatusPill, Switch, Tabs } from "./ui";
+import { DangerBtn, Field, fmtAgo, fmtDate, fmtNum, fmtShort, SecretBanner, Sheet, StatusPill, Switch, Tabs } from "./ui";
 
 type Section = "resumen" | "empresas" | "oficina" | "gestion" | "keys" | "logs" | "soporte" | "conocimiento";
 type Filter = "todas" | CompanyStatus;
@@ -143,7 +143,7 @@ function useCompanyPick(p: Platform) {
       <label htmlFor="admin-company" className="text-sm font-medium">
         Empresa
       </label>
-      <select id="admin-company" className="input !h-9 !w-auto !py-1.5 !pr-8" value={current.id} onChange={(e) => setId(e.target.value)}>
+      <select id="admin-company" className="input !h-9 !w-auto !py-1.5 !pr-12" value={current.id} onChange={(e) => setId(e.target.value)}>
         {companies.map((c) => (
           <option key={c.id} value={c.id}>
             {c.name}
@@ -205,8 +205,12 @@ function NewCompany({ onClose, onSecret }: { onClose: () => void; onSecret: (s: 
   const [error, setError] = useState("");
   return (
     <Sheet label="Nueva empresa" onClose={onClose}>
+      <div className="sheet__head">
+        <h2 className="sheet__title">Nueva empresa</h2>
+        <p className="text-sm text-muted">Nace aprobada. Quien tenga el correo del administrador entra con él y administra su propio equipo, Dots y avatares.</p>
+      </div>
       <form
-        className="grid gap-4 p-1"
+        className="sheet__body"
         onSubmit={(e) => {
           e.preventDefault();
           const r = createCompanyBySuper({ name, domain, adminEmail: email, keyLabel });
@@ -215,10 +219,6 @@ function NewCompany({ onClose, onSecret }: { onClose: () => void; onSecret: (s: 
           onClose();
         }}
       >
-        <div>
-          <h2 className="text-xl font-semibold">Nueva empresa</h2>
-          <p className="mt-1 text-sm text-muted">Nace aprobada. Quien tenga el correo del administrador entra con él y administra su propio equipo, Dots y avatares.</p>
-        </div>
         <Field label="Nombre de la empresa">{({ id }) => <input id={id} autoFocus className="input !py-2.5" maxLength={60} value={name} onChange={(e) => (setName(e.target.value), setError(""))} autoComplete="off" />}</Field>
         <Field label="Sitio web" hint="Sin https://, por ejemplo acme.com.">
           {({ id, describedBy }) => <input id={id} aria-describedby={describedBy} className="input !py-2.5" value={domain} onChange={(e) => (setDomain(e.target.value), setError(""))} autoCapitalize="none" spellCheck={false} />}
@@ -1134,9 +1134,9 @@ function KeyLine({ k, by }: { k: Platform["keys"][number]; by: "super" | "compan
           </button>
         </span>
       ) : (
-        <button className="cbtn !h-8" onClick={() => setSure(true)}>
+        <DangerBtn className="!h-8" onClick={() => setSure(true)}>
           Revocar
-        </button>
+        </DangerBtn>
       )}
     </div>
   );
@@ -1227,9 +1227,9 @@ function RevokeButton({ id, disabled }: { id: string; disabled: boolean }) {
       </button>
     </span>
   ) : (
-    <button className="cbtn !h-8" onClick={() => setSure(true)}>
+    <DangerBtn className="!h-8" onClick={() => setSure(true)}>
       Revocar
-    </button>
+    </DangerBtn>
   );
 }
 

@@ -4,6 +4,7 @@ import { Providers } from "@/components/Providers";
 import { themeScript } from "@/components/ThemeToggle";
 import "./globals.css";
 import "./orb.css";
+import "./surface.css";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",

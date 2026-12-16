@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { reconcile } from "./platform-store";
 
 /**
  * Platform data for the two consoles (super admin and company admin):
@@ -141,16 +142,18 @@ let cache: Platform | undefined;
 
 function read(): Platform {
   if (cache) return cache;
+  let raw: string | null = null;
   try {
-    const raw = localStorage.getItem(STORE);
-    const v = raw ? (JSON.parse(raw) as Platform) : null;
-    if (v && Array.isArray(v.companies) && Array.isArray(v.keys) && Array.isArray(v.log)) {
-      cache = v;
-      return v;
-    }
+    raw = localStorage.getItem(STORE);
   } catch {}
-  cache = seed();
-  persist(cache);
+  const r = reconcile(raw, seed);
+  cache = r.platform;
+  if (r.backup !== undefined) {
+    try {
+      localStorage.setItem(`${STORE}.backup`, r.backup);
+    } catch {}
+  }
+  if (JSON.stringify(cache) !== raw) persist(cache);
   return cache;
 }
 
@@ -204,12 +207,12 @@ function patchCompany(id: string, fn: (c: Company) => Company, logText?: string)
 export const companyByEmail = (p: Platform, email: string) => p.companies.find((c) => c.adminEmail.toLowerCase() === email.toLowerCase());
 /** Used by the local sign-in stand-in. The real backend answers this on its own. */
 /**
- * Where a company lands after signing in: the chat once it is approved (notices wait in the
- * bell); its panel while it is in review, rejected or suspended.
+ * Where a company lands after signing in: always its panel (the chat is an area inside it).
  */
-export function companyLanding(email: string): "/" | "/empresa" {
-  const c = companyByEmail(read(), email);
-  return c?.status === "approved" ? "/" : "/empresa";
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export function companyLanding(_email: string): "/empresa" {
+  // The chat now lives inside the panel (area "Chat"), so everyone lands on the panel.
+  return "/empresa";
 }
 export const accountExists = (email: string) => companyByEmail(read(), email) !== undefined;
 export const keysOf = (p: Platform, companyId: string) => p.keys.filter((k) => k.companyId === companyId);

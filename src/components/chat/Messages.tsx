@@ -28,7 +28,7 @@ export function Messages({ messages, streaming, thinking, onSuggestion, busy }: 
   const showFollowUps = !busy && last?.role === "assistant" && !!last.suggestions?.length;
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 pt-4 pb-6 sm:px-6">
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-5 px-4 pt-4 pb-6 sm:px-6">
       {messages.map((m) =>
         m.role === "user" ? (
           <div key={m.id} className="fade-up flex flex-col items-end gap-1">
