@@ -1,6 +1,8 @@
 "use client";
 
 import { companyStore, oneOf, str, uid, type Outcome } from "./company-store";
+import { startsOpen } from "./dot-launch";
+import { cleanSkillIds } from "./dot-skills";
 
 /**
  * Dots: small helpers a company puts inside its own platforms (website, web app, intranet).
@@ -30,12 +32,16 @@ export type Dot = {
   emotions: boolean;
   /** Speaks its answers out loud (ElevenLabs voice); the avatar moves with the audio */
   voice: boolean;
+  /** Opens with the chat showing; off = the visitor sees a bubble and opens it */
+  startOpen: boolean;
+  /** Company skills this Dot may use (ids from the skills catalog) */
+  skillIds: string[];
   active: boolean;
   createdAt: number;
   updatedAt: number;
 };
 
-export type DotDraft = Pick<Dot, "name" | "platform" | "origins" | "avatarId" | "greeting" | "instructions" | "color" | "position" | "emotions" | "voice">;
+export type DotDraft = Pick<Dot, "name" | "platform" | "origins" | "avatarId" | "greeting" | "instructions" | "color" | "position" | "emotions" | "voice" | "startOpen" | "skillIds">;
 
 export const MAX_DOTS = 30;
 export const MAX_ORIGINS = 10;
@@ -67,6 +73,8 @@ export const EMPTY_DRAFT: DotDraft = {
   position: "derecha",
   emotions: true,
   voice: false,
+  startOpen: false,
+  skillIds: [],
 };
 
 type Store = { dots: Dot[] };
@@ -94,6 +102,8 @@ function parse(raw: unknown): Store {
       position: oneOf<DotPosition>(d.position, ["derecha", "izquierda"], "derecha"),
       emotions: d.emotions !== false,
       voice: d.voice === true,
+      startOpen: startsOpen(d.startOpen),
+      skillIds: cleanSkillIds(d.skillIds),
       active: d.active !== false,
       createdAt: typeof d.createdAt === "number" ? d.createdAt : 0,
       updatedAt: typeof d.updatedAt === "number" ? d.updatedAt : 0,

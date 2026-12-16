@@ -41,9 +41,9 @@ const editOf = (a: Avatar): Edit => ({ id: a.id, name: a.name, auto: a.auto, bas
 const same = (a: Edit, b: Edit) => a.name === b.name && a.auto === b.auto && a.baseMood === b.baseMood && a.image === b.image && JSON.stringify(a.anim) === JSON.stringify(b.anim) && JSON.stringify(a.emotions) === JSON.stringify(b.emotions);
 
 /** A small on/off switch for a row (the shared Switch is a full-width card). */
-function MiniSwitch({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+export function MiniSwitch({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
-    <button type="button" role="switch" aria-checked={checked} aria-label={label} onClick={() => onChange(!checked)} className="flex-none rounded-full">
+    <button type="button" role="switch" aria-checked={checked} aria-label={label} onClick={() => onChange(!checked)} className="flex flex-none rounded-full">
       <span className="switch" data-on={checked} aria-hidden>
         <span />
       </span>

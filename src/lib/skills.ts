@@ -235,7 +235,7 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<Ou
     });
     const json = (await res.json().catch(() => null)) as { data?: T; error?: { message?: string; details?: { fields?: string[] } } } | null;
     // A 404 without the backend's error envelope means the route itself does not exist
-    if (res.status === 404 && !json?.error) {
+    if (res.status === 404 && !json?.error && !process.env.NEXT_PUBLIC_API_URL) {
       demo = true;
       return demoCall(method, path, body) as Outcome<T>;
     }
