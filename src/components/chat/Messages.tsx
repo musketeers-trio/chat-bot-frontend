@@ -90,7 +90,7 @@ export function Messages({ messages, live, thinking, onSuggestion, onDecide, bus
               <span className="typing-dot" />
               <span className="typing-dot" />
             </span>
-            <span className="sr-only">Musk está pensando</span>
+            <span className="sr-only">Maker está pensando</span>
           </div>
         </div>
       )}

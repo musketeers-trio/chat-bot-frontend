@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Accounts of the platform: the list for the Musk team, creating team accounts, resetting or
+ * Accounts of the platform: the list for the Maker team, creating team accounts, resetting or
  * turning accounts off, and each person changing their own password. Everything goes through
  * /api/backend/*; passwords are only ever sent, never kept.
  */

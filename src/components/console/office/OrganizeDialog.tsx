@@ -1,14 +1,18 @@
 "use client";
 
-import { useState } from "react";
-import { MAX_AREAS, MAX_DESKS, MAX_FLOORS, ZONES, ZONE_IDS, areaInfo, planVacate, seatLabel, type Assistant, type OfficeConfig, type OpResult, type Vacate, type ZoneId } from "@/lib/assistants";
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { countSkillRules, skillsOfApp, useGraph } from "@/lib/appgraph";
+import { listSkills, type Skill } from "@/lib/skills";
+import { MAX_AREAS, MAX_DESKS, MAX_FLOORS, ZONES, ZONE_IDS, areaInfo, planVacate, seatLabel, type Assistant, type OfficeConfig, type Env, type OpResult, type Vacate, type ZoneId } from "@/lib/assistants";
 import { Modal } from "./Modal";
 import { DangerBtn } from "../ui";
 
 type Ops = {
   addFloor: () => number;
   renameFloor: (i: number, name: string) => void;
-  setZones: (i: number, zones: ZoneId[]) => void;
+  setCommons: (zones: ZoneId[]) => void;
+  setFloorEnv: (i: number, env: Env) => void;
   addArea: (floor: number, name: string, desks: number) => string | null;
   updateArea: (id: string, p: { name?: string; desks?: number }) => OpResult;
   removeArea: (id: string) => OpResult;
@@ -27,7 +31,48 @@ const round = "grid size-8 place-items-center rounded-full border border-line bg
  * Floors, areas and desks. Nothing here deletes a person: whatever would leave someone without a desk
  * first shows who moves where and asks, and if there is no room it says so and does nothing.
  */
-export function OrganizeDialog({ cfg, list, ops, onClose }: { cfg: OfficeConfig; list: Assistant[]; ops: Ops; onClose: () => void }) {
+/** What this app's office can do: the skills the app uses and how many rules each has. Edited in Conexión. */
+function AppSkills({ companyId, appId }: { companyId: string; appId: string }) {
+  const graph = useGraph(companyId);
+  const [all, setAll] = useState<Skill[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    void listSkills().then((r) => live && setAll(r.ok ? r.data : []));
+    return () => {
+      live = false;
+    };
+  }, []);
+  const mine = all ? skillsOfApp(graph, appId, all).filter((s) => s.enabled) : [];
+  return (
+    <section className="rounded-2xl border p-4" style={{ borderColor: "var(--glass-border)" }} aria-label="Skills y reglas de esta app">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-[15px] font-semibold">Skills y reglas de esta app</h3>
+        <Link href="/empresa/keys" className="cbtn">
+          Editar en Conexión
+        </Link>
+      </div>
+      {all === null ? (
+        <p className="mt-2 text-sm text-muted">Cargando…</p>
+      ) : mine.length === 0 ? (
+        <p className="mt-2 text-sm text-muted">Esta app aún no usa skills. Conéctalas en Conexión.</p>
+      ) : (
+        <ul className="mt-2 flex flex-col gap-1.5">
+          {mine.map((s) => {
+            const n = countSkillRules(graph[appId]?.skillRules?.[s.id]);
+            return (
+              <li key={s.id} className="flex items-center justify-between gap-3 text-sm">
+                <span className="min-w-0 truncate">{s.slug}</span>
+                <span className="shrink-0 text-muted">{n ? `${n} ${n === 1 ? "regla" : "reglas"}` : "sin reglas"}</span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+export function OrganizeDialog({ companyId, cfg, list, ops, onClose, only, byApp }: { companyId?: string; byApp?: boolean; cfg: OfficeConfig; list: Assistant[]; ops: Ops; onClose: () => void; /** Edit just this floor (floors that follow an app are not added or removed here) */ only?: number }) {
   const [ask, setAsk] = useState<Vacate | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const plan = ask ? planVacate(cfg, list, ask) : null;
@@ -81,18 +126,18 @@ export function OrganizeDialog({ cfg, list, ops, onClose }: { cfg: OfficeConfig;
   );
 
   return (
-    <Modal title="Organizar la oficina" subtitle="Pisos, áreas y puestos. Todo cambio queda en el historial." onClose={onClose} wide labelId="org-title">
+    <Modal title={only !== undefined ? `Editar ${cfg.floors[only]?.name ?? "oficina"}` : "Organizar la oficina"} subtitle={only !== undefined ? "Puestos y áreas de esta oficina, y las zonas comunes de todos. El estilo se cambia dentro de la oficina. Todo cambio queda en el historial." : "Puestos y áreas de cada oficina, y las zonas comunes de todos. Todo cambio queda en el historial."} onClose={onClose} wide labelId="org-title">
       <div className="grid gap-4">
-        {cfg.floors.map((f, fi) => (
+        {cfg.floors.map((f, fi) => only !== undefined && fi !== only ? null : (
           <section key={fi} className="grid gap-3 rounded-2xl border border-line bg-[var(--glass-solid)] p-3.5" aria-label={f.name}>
             <div className="flex flex-wrap items-center gap-2">
-              <NameField key={f.name} value={f.name} label={`Nombre del piso ${fi + 1}`} onCommit={(v) => ops.renameFloor(fi, v)} />
+              {f.appId ? <b className="min-w-0 flex-1 truncate" title="El piso lleva el nombre de su app">{f.name}</b> : <NameField key={f.name} value={f.name} label={`Nombre del piso ${fi + 1}`} onCommit={(v) => ops.renameFloor(fi, v)} />}
               <span className="text-[13px] text-subtle">
                 {who(fi)} {who(fi) === 1 ? "persona" : "personas"} · {f.areas.reduce((n, a) => n + a.desks, 0)} puestos
               </span>
-              <DangerBtn disabled={cfg.floors.length <= 1} onClick={() => (setMsg(null), who(fi) ? setAsk({ kind: "floor", index: fi }) : done(ops.removeFloor(fi)))} data-tip={cfg.floors.length <= 1 ? "La oficina necesita al menos un piso" : undefined} data-tip-pos="top">
+              {!f.appId && <DangerBtn disabled={cfg.floors.length <= 1} onClick={() => (setMsg(null), who(fi) ? setAsk({ kind: "floor", index: fi }) : done(ops.removeFloor(fi)))} data-tip={cfg.floors.length <= 1 ? "La oficina necesita al menos un piso" : undefined} data-tip-pos="top">
                 Quitar piso
-              </DangerBtn>
+              </DangerBtn>}
             </div>
             <ul className="grid gap-2">
               {f.areas.map((a) => {
@@ -119,19 +164,6 @@ export function OrganizeDialog({ cfg, list, ops, onClose }: { cfg: OfficeConfig;
                 );
               })}
             </ul>
-            <div role="group" aria-label={`Zonas comunes de ${f.name}`} className="flex flex-wrap items-center gap-1.5">
-              <span className="mr-1 text-sm text-muted">Zonas comunes</span>
-              <span className="rounded-full border border-line px-3 py-1 text-sm opacity-70">Piscina y café</span>
-              {ZONE_IDS.map((z) => {
-                const on = (f.zones ?? []).includes(z);
-                return (
-                  <button key={z} type="button" aria-pressed={on} data-tip={ZONES[z].hint} data-tip-pos="top" onClick={() => ops.setZones(fi, on ? (f.zones ?? []).filter((x) => x !== z) : [...(f.zones ?? []), z])} className="rounded-full border border-line bg-[var(--glass-solid)] px-3 py-1 text-sm transition aria-pressed:border-[var(--accent)] aria-pressed:font-medium aria-pressed:shadow-[0_0_0_1px_var(--accent)]">
-                    {on ? "✓ " : "+ "}
-                    {ZONES[z].label}
-                  </button>
-                );
-              })}
-            </div>
             <div>
               <button type="button" className="cbtn" disabled={f.areas.length >= MAX_AREAS} onClick={() => (setMsg(null), ops.addArea(fi, "", 6))}>
                 + Agregar área
@@ -141,6 +173,25 @@ export function OrganizeDialog({ cfg, list, ops, onClose }: { cfg: OfficeConfig;
             {ask && ((ask.kind === "floor" && ask.index === fi) || (ask.kind !== "floor" && f.areas.some((a) => a.id === ask.areaId))) && askBox}
           </section>
         ))}
+        <section className="grid gap-2.5 rounded-2xl border border-line bg-[var(--glass-solid)] p-3.5" aria-label="Zonas comunes de toda la empresa">
+          <div>
+            <h3 className="text-[15px] font-semibold">Zonas comunes</h3>
+            <p className="text-[13px] text-subtle">Son de todos: lo que actives aquí aparece para todas las oficinas por igual.</p>
+          </div>
+          <div role="group" aria-label="Zonas comunes" className="flex flex-wrap items-center gap-1.5">
+            <span className="rounded-full border border-line px-3 py-1 text-sm opacity-70">Piscina y café</span>
+            {ZONE_IDS.map((z) => {
+              const on = cfg.commons.includes(z);
+              return (
+                <button key={z} type="button" aria-pressed={on} data-tip={ZONES[z].hint} data-tip-pos="top" onClick={() => ops.setCommons(on ? cfg.commons.filter((x) => x !== z) : [...cfg.commons, z])} className="rounded-full border border-line bg-[var(--glass-solid)] px-3 py-1 text-sm transition aria-pressed:border-[var(--accent)] aria-pressed:font-medium aria-pressed:shadow-[0_0_0_1px_var(--accent)]">
+                  {on ? "✓ " : "+ "}
+                  {ZONES[z].label}
+                </button>
+              );
+            })}
+          </div>
+        </section>
+        {companyId && only !== undefined && cfg.floors[only]?.appId && <AppSkills companyId={companyId} appId={cfg.floors[only].appId!} />}
         {msg && (
           <p role="alert" className="rounded-2xl border border-[var(--danger,#e5484d)] p-3 text-sm">
             {msg}
@@ -148,10 +199,10 @@ export function OrganizeDialog({ cfg, list, ops, onClose }: { cfg: OfficeConfig;
         )}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <button type="button" className="cbtn" disabled={cfg.floors.length >= MAX_FLOORS} onClick={() => (setMsg(null), ops.addFloor())}>
+            {only === undefined && !byApp && <button type="button" className="cbtn" disabled={cfg.floors.length >= MAX_FLOORS} onClick={() => (setMsg(null), ops.addFloor())}>
               + Agregar piso
-            </button>
-            {cfg.floors.length >= MAX_FLOORS && <span className="ml-2 text-[13px] text-subtle">Hasta {MAX_FLOORS} pisos</span>}
+            </button>}
+            {only === undefined && !byApp && cfg.floors.length >= MAX_FLOORS && <span className="ml-2 text-[13px] text-subtle">Hasta {MAX_FLOORS} pisos</span>}
           </div>
           <button type="button" className="cbtn cbtn--primary glass-pill" onClick={onClose}>
             Listo

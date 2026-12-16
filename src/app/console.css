@@ -143,8 +143,8 @@
 /* primary buttons that are not .glass-pill still must be the blue button, never blank */
 .cbtn--primary:not(.glass-pill) {
   border: 0;
-  background: linear-gradient(180deg, color-mix(in oklab, var(--accent) 75%, white), var(--accent) 60%, var(--accent-deep));
-  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.6), 0 8px 20px -8px color-mix(in oklab, var(--accent) 75%, transparent);
+  background: var(--accent);
+  box-shadow: none;
 }
 .cbtn--primary:not(.glass-pill):hover:not(:disabled) {
   filter: brightness(1.08);
@@ -246,7 +246,7 @@
   color: #fff;
 }
 
-/* ---------- Super admin: Musk as copilot ---------- */
+/* ---------- Super admin: Maker as copilot ---------- */
 .hero {
   position: relative;
   display: grid;
@@ -654,7 +654,7 @@
   background: linear-gradient(90deg, var(--accent-2), var(--accent));
 }
 
-/* connection pipeline: Tu app -> Musk -> Tu IA */
+/* connection pipeline: Tu app -> Maker -> Tu IA */
 .pipe {
   display: grid;
   grid-template-columns: auto minmax(20px, 1fr) auto minmax(20px, 1fr) auto;
@@ -779,7 +779,7 @@
 
 /* =====================================================================
    Ink + bento: the primary action is ink (black in light, white in dark),
-   blue is kept for Musk and for status. One strong color per screen.
+   blue is kept for Maker and for status. One strong color per screen.
    ===================================================================== */
 .console {
   --ink-a: #0a0c14;
@@ -1848,7 +1848,7 @@
   }
 }
 
-/* Musk lives in the status strip, "saying" how things are */
+/* Maker lives in the status strip, "saying" how things are */
 .conn__musk {
   position: relative;
   display: grid;
@@ -1892,7 +1892,7 @@
   }
 }
 
-/* ---------- support: tickets between a company and the Musk team ---------- */
+/* ---------- support: tickets between a company and the Maker team ---------- */
 .pill[data-s="open"] {
   --c: #f59e0b;
 }
@@ -3059,7 +3059,7 @@
    Liquid calmo: Hoy, the work queue and the side sheet
    ================================================================== */
 
-/* sidebar: ask Musk (⌘K) */
+/* sidebar: ask Maker (⌘K) */
 .rail__ask {
   display: flex;
   align-items: center;
@@ -3411,7 +3411,7 @@
 .sheet__facts dd {
   margin: 0;
 }
-/* Musk's read: the liquid moment of the sheet */
+/* Maker's read: the liquid moment of the sheet */
 .mread {
   display: flex;
   gap: 12px;
@@ -3461,7 +3461,7 @@
   }
 }
 
-/* no visible title (Hoy opens with Musk's greeting): the tools keep to the right */
+/* no visible title (Hoy opens with Maker's greeting): the tools keep to the right */
 .console__head:has(> h1.sr-only) {
   justify-content: flex-end;
 }
@@ -3548,7 +3548,7 @@
   .brief__text {
     font-size: 16px;
   }
-  /* one clear action on phones; Musk's floating bubble is the way to ask */
+  /* one clear action on phones; Maker's floating bubble is the way to ask */
   .brief__acts > .cbtn:not(.cbtn--primary) {
     display: none;
   }
@@ -4366,7 +4366,7 @@
   box-shadow: none;
 }
 
-/* folded rail: "Pregúntale a Musk" becomes a round icon button, like the section icons */
+/* folded rail: "Pregúntale a Maker" becomes a round icon button, like the section icons */
 .console[data-rail="true"] .rail__ask {
   width: 44px;
   height: 44px;
@@ -4480,7 +4480,7 @@
     padding: 4px 8px 18px;
     margin: -4px -8px -18px;
   }
-  /* shorter screens: compact items and a smaller Musk card so everything fits without scrolling */
+  /* shorter screens: compact items and a smaller Maker card so everything fits without scrolling */
   @media (max-height: 900px) {
     .rnav__item {
       height: 40px;
@@ -4544,7 +4544,7 @@
   }
 }
 
-/* shorter screens: Musk stays, small, on the same line as "¿Volvemos al chat?" */
+/* shorter screens: Maker stays, small, on the same line as "¿Volvemos al chat?" */
 @media (min-width: 768px) and (max-height: 900px) {
   .rail__card {
     grid-template-columns: auto auto;
@@ -5000,7 +5000,7 @@ button.fnode:focus-visible {
   color: var(--muted);
 }
 
-/* starter cards with Musk peeking over the last one */
+/* starter cards with Maker peeking over the last one */
 .starts-host {
   container-type: inline-size;
   min-width: 0;
@@ -5068,7 +5068,7 @@ button.fnode:focus-visible {
   color: #10b981;
 }
 /* when the cards don't fit side by side (about 210px each) they slide sideways in one row,
-   so Musk keeps peeking over a card that is in view */
+   so Maker keeps peeking over a card that is in view */
 @container (max-width: 860px) {
   .starts {
     display: flex;
@@ -5409,7 +5409,7 @@ button.fnode:focus-visible {
   filter: none;
   box-shadow: none;
 }
-/* tablet: Musk's bubble rides above the floating areas bar, not on top of it */
+/* tablet: Maker's bubble rides above the floating areas bar, not on top of it */
 @media (min-width: 768px) and (max-width: 1023px) {
   .cpfab {
     bottom: calc(max(12px, env(safe-area-inset-bottom)) + 80px);
@@ -5651,7 +5651,7 @@ button.fnode:focus-visible {
    ===================================================================== */
 @media (min-width: 1280px) {
   .flowwrap:has(> .fdock) {
-    grid-template-columns: 280px minmax(0, 1fr) 360px;
+    grid-template-columns: 280px minmax(0, 1fr) 330px;
     min-height: max(560px, calc(100dvh - 300px));
   }
   .flowwrap:has(> .fdock) > .fpanel {
@@ -5838,7 +5838,7 @@ button.fnode:focus-visible {
     height: 100%;
     min-height: 0;
     gap: 0;
-    grid-template-columns: 288px minmax(0, 1fr) 372px;
+    grid-template-columns: 320px minmax(0, 1fr) 330px;
   }
   .wsroot .fpanel,
   .wsroot .flow,
@@ -6062,7 +6062,7 @@ button.fnode:focus-visible {
   }
 }
 
-/* the workspace pins its actions to the bottom-right of the inspector: Musk's bubble goes above them */
+/* the workspace pins its actions to the bottom-right of the inspector: Maker's bubble goes above them */
 @media (min-width: 1280px) {
   body:has(.console[data-bare="true"] .fdock) .cpfab {
     bottom: 92px;
@@ -6183,7 +6183,7 @@ button.fnode:focus-visible {
 @media (min-width: 1280px) {
   .owork {
     display: grid;
-    grid-template-columns: 288px minmax(0, 1fr) 372px;
+    grid-template-columns: 340px minmax(0, 1fr);
     height: 100%;
     min-height: 0;
   }
@@ -6862,7 +6862,7 @@ button.fnode:focus-visible {
 
 /* =====================================================================
    Chat inside the panel (area "Chat"): conversations | messages, edge to
-   edge in the frame. The floating Musk button is not needed here.
+   edge in the frame. The floating Maker button is not needed here.
    ===================================================================== */
 .chatwork {
   height: 100%;
@@ -6907,7 +6907,7 @@ body:has(.console[data-section="chat"]) .cpsay {
    pills with no capsule behind them, a bordered white frame, a grey inner
    page with white cards, a sidebar of plain rows. No tint, no snow, no
    floating helpers. The only brand touches: the accent on the active pill
-   and the dark Musk node.
+   and the dark Maker node.
    ===================================================================== */
 :root[data-header="none"]:has(.console[data-areas]) .snow,
 :root[data-header="none"]:has(.console[data-areas]) .cpsay {
@@ -7054,4 +7054,12 @@ body:has(.console[data-section="chat"]) .cpsay {
 .flow__viewport .fnode,
 .flow__viewport button {
   cursor: pointer;
+}
+
+@media (min-width: 1280px) {
+  .olist__tabs { display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: color-mix(in oklab, var(--fg) 6%, transparent); flex: none; }
+  .olist__tabs button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; border-radius: 999px; font-size: 14px; font-weight: 500; color: var(--fg-muted); }
+  .olist__tabs button[aria-selected="true"] { background: var(--glass-solid); color: var(--fg); box-shadow: 0 2px 8px -4px rgba(20, 24, 60, 0.35); }
+  .olist__count { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: #ef4444; color: #fff; font-size: 12px; font-weight: 600; display: inline-grid; place-items: center; }
+  .olist__scroll { flex: 1; min-height: 0; overflow-y: auto; }
 }

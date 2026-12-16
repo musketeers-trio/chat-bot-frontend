@@ -41,7 +41,7 @@ export function FloorNav({ cfg, counts, waiting, view, onPick }: { cfg: OfficeCo
           </button>
         ))}
         <button type="button" role="radio" aria-checked={view.mode === "all"} onClick={() => onPick({ mode: "all", focus })} className={pill}>
-          Todos
+          Toda la empresa
         </button>
       </div>
     );
@@ -52,7 +52,7 @@ export function FloorNav({ cfg, counts, waiting, view, onPick }: { cfg: OfficeCo
         ‹
       </button>
       <button type="button" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="min-w-[9rem] rounded-full bg-[var(--fg)] px-3.5 py-1 text-sm font-medium text-[var(--bg)]">
-        {view.mode === "all" ? "Todos los pisos" : cfg.floors[focus].name}
+        {view.mode === "all" ? "Toda la empresa" : cfg.floors[focus].name}
         <span className="ml-1.5 text-[12px] opacity-70">{view.mode === "all" ? n : counts[focus]}</span> ▾
       </button>
       <button type="button" className="grid size-8 place-items-center rounded-full hover:bg-[var(--glass-strong)] disabled:opacity-40" aria-label="Piso de arriba" disabled={focus >= n - 1} onClick={() => onPick({ mode: "solo", focus: focus + 1 })}>
@@ -62,7 +62,7 @@ export function FloorNav({ cfg, counts, waiting, view, onPick }: { cfg: OfficeCo
         <ul role="listbox" aria-label="Pisos" className="absolute left-0 top-full z-30 mt-2 max-h-72 w-64 overflow-y-auto rounded-2xl border border-line bg-[var(--bg,#fff)] p-1.5 shadow-xl">
           <li role="option" aria-selected={view.mode === "all"}>
             <button type="button" className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm hover:bg-[var(--glass-strong)] aria-selected:font-medium" onClick={() => (onPick({ mode: "all", focus }), setOpen(false))}>
-              Todos los pisos <span className="text-[12px] text-subtle">{counts.reduce((a, b) => a + b, 0)}</span>
+              Toda la empresa <span className="text-[12px] text-subtle">{counts.reduce((a, b) => a + b, 0)}</span>
             </button>
           </li>
           {[...cfg.floors].map((f, i) => i).reverse().map((i) => (

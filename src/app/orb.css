@@ -1002,7 +1002,7 @@
   }
 }
 
-/* "Hola Musk" wake entrance: materializes inside the glass lens */
+/* "Hola Maker" wake entrance: materializes inside the glass lens */
 .orb--wake .orb__float {
   will-change: transform, opacity;
   animation: bot-wake-in 0.8s 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;

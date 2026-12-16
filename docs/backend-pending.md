@@ -70,6 +70,16 @@ Todo vive hoy en `localStorage`, con una clave por empresa (`cb.<módulo>.v1.<co
 
 **Qué no hace todavía el frontend:** los asistentes de la Oficina y los Dots son cosas distintas. Los asistentes tienen su propio aspecto (`look`, en 3D) y los Dots usan los avatares de esta sección. Unificarlos es una decisión de producto pendiente.
 
+## Keys: copiar de nuevo (decisión de producto)
+
+La empresa quiere poder **copiar una key activa en cualquier momento**, no solo al crearla. El botón "Copiar" de Integraciones → Apps ya existe y llama a:
+
+| # | Endpoint sugerido | Para qué | Qué hace el frontend mientras no exista |
+| --- | --- | --- | --- |
+| 15 | `GET /api/v1/console/keys/:id/secret` → `{ data: { secret } }` | Devolver el secreto completo de **una key activa** de la empresa que lo pide | Muestra "Tu servidor aún no permite recuperar esta key. Si la perdiste, crea una nueva." |
+
+Ojo con la seguridad: para devolverla, el backend ya no puede guardar solo un hash; tiene que guardar el secreto **cifrado** (clave de cifrado fuera de la base de datos). Reglas mínimas: solo la empresa dueña y solo si la key está activa, 403/404 en cualquier otro caso, rate limit, y una línea en el log ("copió la key X"). Al revocar, borrar el secreto. En modo demo el secreto de las keys nuevas se guarda en este navegador (`cb.keysecrets.v1`) para que la prueba funcione.
+
 ## Una cosa más que conviene arreglar
 
 El registro usa **el correo como nombre de empresa** cuando la persona no escribe uno (en el panel de admin se ve un correo como título de empresa). Sugerencia: exigir `company` no vacío en `/auth/register` o mostrar un nombre derivado del dominio.
@@ -94,3 +104,12 @@ Lo que el backend aún no tiene y el frontend ya llama o espera:
 | 18 | Guardar `startOpen` y `skillIds` de cada Dot | Dot abierto por defecto y skills asignadas | Solo se guardan en el navegador (demo) |
 
 Antes de subir a producción: confirmar que `NEXT_PUBLIC_API_URL`, `BACKEND_URL`, `BACKEND_API_KEY` y `AUTH_SECRET` existen en Vercel y que el backend (Render) responde en `/api/v1/me`.
+
+## Datos que hoy viven solo en el navegador (prototipo de la consola)
+
+Hay que llevarlos al backend para que sobrevivan entre dispositivos y personas:
+
+- **Oficinas por app**: `FloorCfg.appId` y `FloorCfg.env` (ambiente propio de cada oficina). Clave local `cb.office.cfg.v2.<companyId>`.
+- **Logo de cada app**: se sube al crear la app (Conexión → Apps → Nueva app) y se guarda como imagen reducida (PNG, máx. 512 px) en `cb.logo.v1.<companyId>:<appId>`. Necesita un campo `logo` por app (subida de archivo + URL).
+- **Skills por app** (`skillIds`), **reglas por skill** (`confirm`, `readOnly`, `extra`) y **posición de las skills en el lienzo** (`skillPos`): hoy en el store local de `appgraph`.
+- La oficina muestra las skills y reglas de su app en modo solo lectura; se editan en Conexión.

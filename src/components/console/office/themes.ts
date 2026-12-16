@@ -20,6 +20,9 @@ export type Theme = {
 };
 
 export const THEME: Record<Env, Theme> = {
+  coworking: { base: "#d9bf98", stud: "#e5cfae", desk: "#f7f3ea", leg: "#6b4a2b", chair: "#2d9c8f", tower: "#bfa57e", pool: "#5bc8f5", poolRim: "#f1e8d6", counter: "#b0743c", awning: "#2d9c8f" },
+  loft: { base: "#9b8f84", stud: "#aca095", desk: "#3a2f28", leg: "#1f1a17", chair: "#e0703a", tower: "#7d7268", pool: "#4fb6e8", poolRim: "#d8cfc4", counter: "#7a4f26", awning: "#e0703a" },
+  parque: { base: "#6fc25a", stud: "#82d46d", desk: "#c99a62", leg: "#7a4f26", chair: "#3f8f4a", tower: "#8a5a2b", under: "#8a5a2b", pool: "#4aa3df", poolRim: "#d9d3c4", counter: "#a8743c", awning: "#e05a3a" },
   oficina: { base: "#8d96a6", stud: "#9ea7b6", desk: "#f3f5f9", leg: "#4b5563", chair: "#2f3a4d", tower: "#6f7888", pool: "#5bc8f5", poolRim: "#e6eaf0", counter: "#b0743c", awning: "#2d6cdf" },
   campo: { base: "#5cb94a", stud: "#72cd5c", desk: "#cf9457", leg: "#7a4f26", chair: "#7a4f26", tower: "#8a5a2b", under: "#8a5a2b", pool: "#4aa3df", poolRim: "#9aa0a8", counter: "#a8743c", awning: "#c2392b" },
   espacio: { base: "#3d4468", stud: "#4d5680", desk: "#c7d0e6", leg: "#4b5563", chair: "#6d28d9", tower: "#2d3350", pool: "#b45cff", poolRim: "#475569", glow: true, counter: "#7c3aed", awning: "#06b6d4" },

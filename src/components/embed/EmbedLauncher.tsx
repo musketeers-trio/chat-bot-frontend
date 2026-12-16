@@ -8,7 +8,7 @@ import { acceptLauncherMessage, MSG, type IframeMessage } from "@/lib/embed-prot
 import { useEmbedTheme } from "./useEmbedTheme";
 import "./embed.css";
 
-/** The floating Musk: an animated Orb in a real button. Its eyes follow the pointer the loader forwards. */
+/** The floating Maker: an animated Orb in a real button. Its eyes follow the pointer the loader forwards. */
 export function EmbedLauncher({ allowedOrigins, theme, appearance }: { allowedOrigins: string[]; theme: string | null; appearance: EmbedAppearance }) {
   const [open, setOpen] = useState(false);
   const [gaze, setGaze] = useState<[number, number] | null>(null);

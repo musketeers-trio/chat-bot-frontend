@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * "Pregúntale a Musk": the sidebar button and ⌘K / Ctrl+K ask whichever Musk copilot the
+ * "Pregúntale a Maker": the sidebar button and ⌘K / Ctrl+K ask whichever Maker copilot the
  * current panel mounts to open. Returns false when none answered (the caller falls back to the chat).
  */
 const EVENT = "cb-copilot-open";

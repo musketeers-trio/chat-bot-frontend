@@ -70,6 +70,7 @@ export function InboxPanel({ notices, list, cfg, onOpen, onGo }: { notices: Noti
   const [floor, setFloor] = useState("");
   const [area, setArea] = useState("");
   const [kind, setKind] = useState<"" | NoticeKind>("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [q, setQ] = useState("");
   const byId = useMemo(() => new Map(list.map((a) => [a.id, a])), [list]);
   const open = notices.filter((n) => n.status === "abierto" && byId.has(n.assistantId));
@@ -82,18 +83,26 @@ export function InboxPanel({ notices, list, cfg, onOpen, onGo }: { notices: Noti
     const s = q.trim().toLowerCase();
     return !s || n.assistantName.toLowerCase().includes(s) || n.text.toLowerCase().includes(s);
   });
-  const sel = "input !h-9 !w-auto !py-1.5 !pr-8";
+  const selFull = "input !h-9 w-full !py-1.5 !pr-8";
+  const activeFilters = [q.trim(), floor, area, kind].filter(Boolean).length;
 
   return (
     <div className="grid min-w-0 gap-3">
-      <p className="text-sm text-muted" aria-live="polite">
-        {open.length === 0 ? "Nadie espera nada de ti." : `${shown.length} de ${open.length} ${open.length === 1 ? "aviso" : "avisos"}`}
-      </p>
-      {open.length > 0 && (
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar avisos">
-          <input className="input !h-9 !py-1.5 min-w-[9rem] flex-1" type="search" placeholder="Buscar por nombre o texto" aria-label="Buscar por nombre o texto" value={q} onChange={(e) => setQ(e.target.value)} />
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-sm text-muted" aria-live="polite">
+          {open.length === 0 ? "Nadie espera nada de ti." : `${shown.length} de ${open.length} ${open.length === 1 ? "aviso" : "avisos"}`}
+        </p>
+        {open.length > 1 && (
+          <button type="button" className="cbtn !h-8 !px-3 text-[13px]" aria-expanded={filtersOpen} onClick={() => setFiltersOpen((v) => !v)}>
+            Filtrar{activeFilters ? ` · ${activeFilters}` : ""}
+          </button>
+        )}
+      </div>
+      {open.length > 1 && filtersOpen && (
+        <div className="grid gap-2 rounded-2xl border border-line bg-[var(--glass-solid)] p-2.5" role="group" aria-label="Filtrar avisos">
+          <input className="input !h-9 !py-1.5 w-full" type="search" placeholder="Buscar por nombre o texto" aria-label="Buscar por nombre o texto" value={q} onChange={(e) => setQ(e.target.value)} />
           {cfg.floors.length > 1 && (
-            <select className={sel} aria-label="Piso" value={floor} onChange={(e) => (setFloor(e.target.value), setArea(""))}>
+            <select className={selFull} aria-label="Piso" value={floor} onChange={(e) => (setFloor(e.target.value), setArea(""))}>
               <option value="">Todos los pisos</option>
               {cfg.floors.map((f, i) => (
                 <option key={i} value={i}>
@@ -103,7 +112,7 @@ export function InboxPanel({ notices, list, cfg, onOpen, onGo }: { notices: Noti
             </select>
           )}
           {areas.length > 1 && (
-            <select className={sel} aria-label="Área" value={area} onChange={(e) => setArea(e.target.value)}>
+            <select className={selFull} aria-label="Área" value={area} onChange={(e) => setArea(e.target.value)}>
               <option value="">Todas las áreas</option>
               {areas.map((a) => (
                 <option key={a.id} value={a.id}>
@@ -112,7 +121,7 @@ export function InboxPanel({ notices, list, cfg, onOpen, onGo }: { notices: Noti
               ))}
             </select>
           )}
-          <select className={sel} aria-label="Tipo" value={kind} onChange={(e) => setKind(e.target.value as "" | NoticeKind)}>
+          <select className={selFull} aria-label="Tipo" value={kind} onChange={(e) => setKind(e.target.value as "" | NoticeKind)}>
             <option value="">Todos los tipos</option>
             {(Object.keys(NOTICE_KINDS) as NoticeKind[]).map((k) => (
               <option key={k} value={k}>
@@ -120,6 +129,11 @@ export function InboxPanel({ notices, list, cfg, onOpen, onGo }: { notices: Noti
               </option>
             ))}
           </select>
+          {activeFilters > 0 && (
+            <button type="button" className="cbtn !h-8 justify-self-start text-[13px]" onClick={() => (setQ(""), setFloor(""), setArea(""), setKind(""))}>
+              Limpiar filtros
+            </button>
+          )}
         </div>
       )}
       <ul className="grid gap-2" aria-label="Avisos pendientes">
@@ -133,8 +147,9 @@ export function InboxPanel({ notices, list, cfg, onOpen, onGo }: { notices: Noti
                 <span>
                   {info ? `${cfg.floors[info.floor].name} · ${info.area.name}` : ""}
                 </span>
-                <span className="ml-auto">{NOTICE_KINDS[n.kind]} · {ago(n.at)}</span>
+                <span className="ml-auto shrink-0 whitespace-nowrap">{ago(n.at)}</span>
               </div>
+              <p className="text-[12px] font-semibold uppercase tracking-wide text-subtle">{NOTICE_KINDS[n.kind]}</p>
               <p className="text-sm">{n.text}</p>
               <div className="flex gap-2">
                 <button type="button" className="cbtn cbtn--primary glass-pill" onClick={() => onOpen(n.id)}>

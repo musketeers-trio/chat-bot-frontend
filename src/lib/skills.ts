@@ -78,6 +78,18 @@ export type SkillDraft = {
   idempotent: boolean;
 };
 
+/** Ready-made skills we suggest: the person only adds the address of their own server. */
+export type SkillTemplate = { id: string; title: string; sub: string; draft: Omit<SkillDraft, "url" | "timeoutSeconds" | "idempotent"> & { idempotent?: boolean } };
+const f = (name: string, description: string, required = true): SkillField => ({ name, type: "string", description, required });
+export const SKILL_TEMPLATES: SkillTemplate[] = [
+  { id: "t_pedido", title: "Consultar pedido", sub: "Estado de un envío o compra", draft: { slug: "consultar_pedido", description: "Consulta el estado de un pedido. Úsala cuando la persona pregunte por su envío o compra y tenga el número. No la uses para crear ni cancelar pedidos.", fields: [f("numero_pedido", "Número del pedido")], idempotent: true } },
+  { id: "t_cita", title: "Agendar cita", sub: "Reserva fecha y hora", draft: { slug: "agendar_cita", description: "Agenda una cita. Úsala cuando la persona ya dio fecha y hora. No la uses para cancelar ni para consultar disponibilidad.", fields: [f("fecha", "Fecha, por ejemplo 2026-01-15"), f("hora", "Hora, por ejemplo 15:30")] } },
+  { id: "t_lead", title: "Captar lead", sub: "Guarda nombre y contacto", draft: { slug: "captar_lead", description: "Guarda los datos de una persona interesada. Úsala cuando haya dejado su nombre y un correo o teléfono. No la uses sin su permiso para ser contactada.", fields: [f("nombre", "Nombre de la persona"), f("contacto", "Correo o teléfono"), f("interes", "Qué le interesa", false)] } },
+  { id: "t_ticket", title: "Crear ticket", sub: "Abre un caso de soporte", draft: { slug: "crear_ticket", description: "Abre un ticket de soporte. Úsala cuando el problema no se resolvió en el chat. No la uses para preguntas simples que ya tienen respuesta.", fields: [f("asunto", "Resumen del problema"), f("detalle", "Detalle de lo que pasó", false)] } },
+  { id: "t_stock", title: "Consultar inventario", sub: "Disponibilidad de un producto", draft: { slug: "consultar_inventario", description: "Consulta si hay existencias de un producto. Úsala cuando pregunten si hay disponible algo concreto. No la uses para dar precios.", fields: [f("producto", "Nombre o código del producto")], idempotent: true } },
+  { id: "t_humano", title: "Escalar a una persona", sub: "Pasa la conversación al equipo", draft: { slug: "escalar_a_humano", description: "Avisa al equipo para que una persona continúe la conversación. Úsala cuando la persona lo pida o esté molesta. No la uses para dudas que Maker puede resolver.", fields: [f("motivo", "Por qué se escala")] } },
+];
+
 export type TestReport = { ok: boolean; status: number | null; durationMs: number; message: string };
 
 /* ---------- the strict schema, built from the form ---------- */
@@ -161,6 +173,7 @@ export function testArguments(fields: SkillField[], values: Record<string, strin
 
 /* ---------- example data while this app has no /api/backend ---------- */
 
+const designOnlyEarly = process.env.NEXT_PUBLIC_DEMO_LOGIN === "1" && process.env.NODE_ENV !== "production";
 let demo = false;
 /** True once a call found no backend route: what you see are examples kept in memory. */
 export const skillsAreDemo = () => demo;
@@ -178,9 +191,27 @@ const example = (id: string, slug: string, description: string, fields: string[]
   updated_at: new Date().toISOString(),
 });
 let examples: Wire[] | undefined;
+const EX_KEY = "cb.demoskills.v1";
+const loadExamples = (): Wire[] | undefined => {
+  if (!designOnlyEarly || typeof localStorage === "undefined") return undefined;
+  try {
+    const raw = JSON.parse(localStorage.getItem(EX_KEY) ?? "null");
+    return Array.isArray(raw) ? (raw as Wire[]) : undefined;
+  } catch {
+    return undefined;
+  }
+};
+const saveExamples = () => {
+  if (!designOnlyEarly || typeof localStorage === "undefined") return;
+  try {
+    localStorage.setItem(EX_KEY, JSON.stringify(examples));
+  } catch {
+    /* storage full or blocked: the examples just stay in memory */
+  }
+};
 
 function demoCall(method: string, path: string, body?: unknown): Outcome<unknown> {
-  examples ??= [
+  examples ??= loadExamples() ?? [
     example("ej_1", "consultar_pedido", "Consulta el estado de un pedido. Úsala cuando pregunten por un envío. No la uses para crear pedidos.", ["numero_pedido"], true),
     example("ej_2", "agendar_cita", "Agenda una cita. Úsala cuando la persona ya dio fecha y hora. No la uses para cancelar.", ["fecha", "hora"], false),
   ];
@@ -192,16 +223,19 @@ function demoCall(method: string, path: string, body?: unknown): Outcome<unknown
     if (examples.some((s) => s.slug === b.slug)) return { ok: false, message: "Ya tienes una skill con ese nombre." };
     const skill = { ...example(`ej_${Date.now()}`, b.slug ?? "", "", [], true), ...b } as Wire;
     examples = [skill, ...examples];
+    saveExamples();
     return { ok: true, data: { skill, secret: "ejemplo_sin_backend" } };
   }
   const found = examples.find((s) => s.id === id);
   if (!found) return { ok: false, message: "No encontramos esa skill." };
   if (method === "DELETE") {
     examples = examples.filter((s) => s.id !== id);
+    saveExamples();
     return { ok: true, data: undefined };
   }
   const skill = method === "PATCH" ? { ...found, ...b, version: found.version + 1, updated_at: new Date().toISOString() } : found;
   examples = examples.map((s) => (s.id === id ? skill : s));
+  saveExamples();
   return { ok: true, data: { skill, secret: "ejemplo_sin_backend" } };
 }
 
@@ -225,7 +259,14 @@ function explain(status: number, error?: { message?: string; details?: { fields?
   return "No pudimos completar la acción. Inténtalo de nuevo.";
 }
 
+/** Design-only mode (NEXT_PUBLIC_DEMO_LOGIN): the skills live in this browser, no backend needed. */
+const designOnly = designOnlyEarly;
+
 async function call<T>(method: string, path: string, body?: unknown): Promise<Outcome<T>> {
+  if (designOnly) {
+    demo = true;
+    return demoCall(method, path, body) as Outcome<T>;
+  }
   try {
     const res = await fetch(`/api/backend/${path}`, {
       method,

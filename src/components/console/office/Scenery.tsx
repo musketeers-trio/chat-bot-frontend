@@ -1,11 +1,11 @@
 "use client";
 
 import { useFrame } from "@react-three/fiber";
-import { createContext, useContext, useMemo, useRef, type MutableRefObject } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 import * as THREE from "three";
 import type { Env, ZoneId } from "@/lib/assistants";
 import { B, Ba, Cy, Side, Studs, To, type Cam } from "./bricks";
-import { CAFE, EXTRA, FH, POOL, ZW, type FloorPlan } from "./layout";
+import { EXTRA, FH, ZW, type FloorPlan, type Plaza as PlazaPlan } from "./layout";
 import { THEME, type Theme } from "./themes";
 
 /** The size of the plate being drawn. The props were placed for the original 8.7 x 10 plate: X and Z keep each one at its edge when the plate is bigger or smaller. */
@@ -535,11 +535,9 @@ function NeonSign({ x, z, c }: { x: number; z: number; c: string }) {
 
 /* ---------- the lounge: where an assistant with nothing to do goes ---------- */
 
-function Pool({ t, env }: { t: Theme; env: Env }) {
-  const { x, w, d } = POOL;
-  const z = useDims().zf - 1.7;
+function Pool({ t, env, w, d }: { t: Theme; env: Env; w: number; d: number }) {
   return (
-    <group position={[x, 0, z]}>
+    <group>
       {[
         [0, -d / 2 - 0.1, w + 0.4, 0.2],
         [0, d / 2 + 0.1, w + 0.4, 0.2],
@@ -567,10 +565,9 @@ function Pool({ t, env }: { t: Theme; env: Env }) {
   );
 }
 
-function Cafe({ t, cam }: { t: Theme; cam: MutableRefObject<Cam> }) {
-  const cz = useDims().zf - 2.4;
+function Cafe({ t, cam, at }: { t: Theme; cam: MutableRefObject<Cam>; at: [number, number] }) {
   return (
-    <group position={[CAFE.x, 0, cz]}>
+    <group>
       <B p={[0, 0.45, 0]} s={[2.6, 0.9, 0.55]} c={t.counter} />
       <B p={[0, 0.93, 0]} s={[2.74, 0.08, 0.7]} c="#f8fafc" />
       <B p={[-0.8, 1.15, 0]} s={[0.4, 0.38, 0.3]} c="#334155" />
@@ -579,7 +576,7 @@ function Cafe({ t, cam }: { t: Theme; cam: MutableRefObject<Cam> }) {
         <Cy key={cx} p={[cx, 1.03, 0.08]} r={0.07} h={0.12} c="#ffffff" seg={12} />
       ))}
       <Cy p={[0.95, 1.07, 0]} r={0.18} r2={0.1} h={0.2} c="#f59e0b" seg={12} />
-      <Side at={[CAFE.x, cz]} cam={cam}>
+      <Side at={at} cam={cam}>
         <B p={[0, 1.85, 0.05]} s={[2.9, 0.1, 0.9]} c={t.awning} rot={[0.22, 0, 0]} />
         {[-1.1, -0.37, 0.37, 1.1].map((sx) => (
           <B key={sx} p={[sx, 1.85, 0.08]} s={[0.36, 0.115, 0.92]} c="#f8fafc" rot={[0.22, 0, 0]} />
@@ -594,9 +591,97 @@ function Cafe({ t, cam }: { t: Theme; cam: MutableRefObject<Cam> }) {
 
 /* ---------- one floor ---------- */
 
+/* ---------- coworking, loft, park ---------- */
+
+/** A low glass screen on one side: it keeps the light and the view, and does not wall anyone in. */
+function GlassSide({ side, accent, cam }: { side: "n" | "w"; accent: string; cam: MutableRefObject<Cam> }) {
+  const { W, D } = useDims();
+  const alongX = side === "n";
+  const mat = <meshStandardMaterial color="#cfeaff" transparent opacity={0.45} roughness={0.1} />;
+  return (
+    <Side at={alongX ? [0, -D] : [-W, 0]} cam={cam}>
+      {alongX ? (
+        <group>
+          <B p={[0, 0.06, -(D / 2 - 0.05)]} s={[W, 0.12, 0.1]} c={accent} cast={false} />
+          <mesh position={[0, 0.7, -(D / 2 - 0.05)]}><boxGeometry args={[W, 1.3, 0.05]} />{mat}</mesh>
+        </group>
+      ) : (
+        <group>
+          <B p={[-(W / 2 - 0.05), 0.06, 0]} s={[0.1, 0.12, D]} c={accent} cast={false} />
+          <mesh position={[-(W / 2 - 0.05), 0.7, 0]}><boxGeometry args={[0.05, 1.3, D]} />{mat}</mesh>
+        </group>
+      )}
+    </Side>
+  );
+}
+
+function Beanbag({ x, z, c }: { x: number; z: number; c: string }) {
+  return (
+    <group position={[x, 0, z]}>
+      <Cy p={[0, 0.2, 0]} r={0.36} h={0.4} c={c} rough={0.9} />
+      <Cy p={[0, 0.47, 0]} r={0.26} h={0.16} c={c} rough={0.9} />
+    </group>
+  );
+}
+
+function Bench({ x, z }: { x: number; z: number }) {
+  return (
+    <group position={[x, 0, z]}>
+      <B p={[0, 0.3, 0]} s={[1.1, 0.1, 0.4]} c="#b8834a" r={0.6} />
+      <B p={[-0.45, 0.15, 0]} s={[0.1, 0.3, 0.36]} c="#7a4f26" />
+      <B p={[0.45, 0.15, 0]} s={[0.1, 0.3, 0.36]} c="#7a4f26" />
+    </group>
+  );
+}
+
+function Lamp({ x, z, c }: { x: number; z: number; c: string }) {
+  return (
+    <group position={[x, 0, z]}>
+      <B p={[0, 0.65, 0]} s={[0.07, 1.3, 0.07]} c="#2b2b2b" />
+      <Cy p={[0, 1.4, 0]} r={0.26} h={0.3} c={c} rough={0.6} />
+    </group>
+  );
+}
+
 function Decor({ env, accent, cam }: { env: Env; accent: string; cam: MutableRefObject<Cam> }) {
-  const { X, Z } = useDims();
+  const { X, Z, W, D } = useDims();
   switch (env) {
+    case "coworking":
+      return (
+        <>
+          <GlassSide side="n" accent={accent} cam={cam} />
+          <GlassSide side="w" accent={accent} cam={cam} />
+          <Plant x={X(3.85)} z={Z(-4.4)} cam={cam} />
+          <Plant x={X(-3.85)} z={Z(0.95)} cam={cam} />
+          <Beanbag x={X(3.6)} z={Z(0.8)} c="#f2b134" />
+          <Beanbag x={X(3.0)} z={Z(1.1)} c="#e56b6f" />
+        </>
+      );
+    case "loft":
+      return (
+        <>
+          <Side at={[0, -10]} cam={cam}>
+            <B p={[0, 1.2, -(D / 2 + 0.12)]} s={[W + 0.48, 2.4, 0.24]} c="#a8553a" r={0.85} />
+          </Side>
+          <GlassSide side="w" accent={accent} cam={cam} />
+          <Lamp x={X(-3.2)} z={Z(-4.0)} c="#f2b134" />
+          <Lamp x={X(3.4)} z={Z(-4.0)} c="#e0703a" />
+          <Beanbag x={X(3.6)} z={Z(0.8)} c="#e0703a" />
+          <Beanbag x={X(-3.5)} z={Z(1.2)} c="#2d9c8f" />
+          <Plant x={X(3.85)} z={Z(-1.6)} cam={cam} />
+        </>
+      );
+    case "parque":
+      return (
+        <>
+          <Tree x={X(-3.7)} z={Z(-4.2)} cam={cam} />
+          <Tree x={X(3.8)} z={Z(-4.0)} cam={cam} />
+          <Tree x={X(-3.85)} z={Z(0.9)} cam={cam} />
+          <Tree x={X(3.9)} z={Z(1.0)} cam={cam} />
+          <Bench x={X(3.5)} z={Z(-1.8)} />
+          <Bench x={X(-3.4)} z={Z(-1.8)} />
+        </>
+      );
     case "oficina":
       return (
         <>
@@ -841,36 +926,108 @@ function Gym() {
 
 const ZONE_ART: Record<ZoneId, () => React.JSX.Element> = { cancha: Court, juegos: Games, jardin: Garden, gym: Gym };
 
-function Zones({ plan }: { plan: FloorPlan }) {
+/** The shared plaza: one plate in front of the offices with the pool, the café and the extra areas. Everybody walks here when they have nothing to do. */
+export function Plaza({ plaza, env, cam, bare = false, night = false }: { plaza: PlazaPlan; env: Env; cam: MutableRefObject<Cam>; bare?: boolean; night?: boolean }) {
+  const t = THEME[env];
+  const { w: W, d: D } = plaza;
   return (
-    <>
-      {plan.zones.map((z) => {
-        const Art = ZONE_ART[z.id];
-        return (
-          <group key={z.id} position={[z.xc, 0, plan.stripZ]}>
-            <Art />
-          </group>
-        );
-      })}
-    </>
+    <DimsCtx.Provider value={{ W, D, zf: D / 2 }}>
+      <group position={[plaza.cx, 0, plaza.cz]}>
+        {!bare && <B p={[0, -0.15, 0]} s={[W, 0.3, D]} c={night ? "#3f6b46" : "#7fc46a"} r={0.45} />}
+        {!bare && <B p={[0, -0.6, 0]} s={[W - 0.12, 0.6, D - 0.12]} c="#9a7650" r={0.8} />}
+        <Studs x0={-W / 2 + 0.25} x1={W / 2 - 0.25} z0={-D / 2 + 0.25} z1={D / 2 - 0.25} y={bare ? 0.02 : 0.035} color={night ? "#4a7d52" : "#8fd47a"} />
+        {plaza.items.map((it) => {
+          const x = it.x - plaza.cx;
+          const z = it.z - plaza.cz;
+          return (
+            <group key={it.id} position={[x, 0, z]}>
+              {it.id === "agua" ? (
+                <Pool t={t} env={env} w={it.w - 0.4} d={it.d - 0.4} />
+              ) : it.id === "cafe" ? (
+                <group scale={it.s}>
+                  <Cafe t={t} cam={cam} at={[x, z + 0.01]} />
+                </group>
+              ) : (
+                <group scale={it.s}>{ZONE_ART[it.id]()}</group>
+              )}
+            </group>
+          );
+        })}
+      </group>
+    </DimsCtx.Provider>
   );
 }
 
-export function Floor({ env, plan, ox, oz, accent, cam }: { env: Env; plan: FloorPlan; ox: number; oz: number; accent: string; cam: MutableRefObject<Cam> }) {
+/* ---------- the app's sign: a screen at the back of its office with its logo (or its name) ---------- */
+
+function useImage(src: string) {
+  const [img, setImg] = useState<HTMLImageElement | null>(null);
+  useEffect(() => {
+    if (!src) return;
+    const i = new Image();
+    i.onload = () => setImg(i);
+    i.src = src;
+  }, [src]);
+  return src ? img : null;
+}
+
+function Sign({ logo, name }: { logo: string; name: string }) {
+  const { D } = useDims();
+  const img = useImage(logo);
+  const tex = useMemo(() => {
+    const c = document.createElement("canvas");
+    c.width = 1024;
+    c.height = 512;
+    const g = c.getContext("2d");
+    if (!g) return null;
+    g.fillStyle = "#0b1230";
+    g.fillRect(0, 0, 1024, 512);
+    if (img && img.width && img.height) {
+      const k = Math.min(820 / img.width, 360 / img.height);
+      g.drawImage(img, 512 - (img.width * k) / 2, 256 - (img.height * k) / 2, img.width * k, img.height * k);
+    } else {
+      g.fillStyle = "#ffffff";
+      g.font = "700 150px system-ui, sans-serif";
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.fillText(name.slice(0, 14), 512, 270, 900);
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
+    return t;
+  }, [img, name]);
+  useEffect(() => () => tex?.dispose(), [tex]);
+  const z = -D / 2 + 0.32;
+  return (
+    <group position={[0, 0, z]}>
+      {[-1.45, 1.45].map((x) => (
+        <B key={x} p={[x, 0.7, -0.02]} s={[0.12, 1.4, 0.12]} c="#1f2430" />
+      ))}
+      <B p={[0, 1.95, -0.06]} s={[3.5, 1.85, 0.14]} c="#1f2430" />
+      {tex && (
+        <mesh position={[0, 1.95, 0.02]}>
+          <planeGeometry args={[3.3, 1.65]} />
+          <meshBasicMaterial map={tex} toneMapped={false} />
+        </mesh>
+      )}
+    </group>
+  );
+}
+
+export function Floor({ env, plan, ox, oz, accent, cam, logo = "", name = "", bare = false, night = false }: { bare?: boolean; night?: boolean; env: Env; plan: FloorPlan; ox: number; oz: number; accent: string; cam: MutableRefObject<Cam>; logo?: string; name?: string }) {
   const t = THEME[env];
   const { w: W, d: D } = plan;
   return (
     <DimsCtx.Provider value={{ W, D, zf: plan.zf }}>
       <group position={[ox, 0, oz]}>
-        <B p={[0, -0.15, 0]} s={[W, 0.3, D]} c={t.base} r={0.45} />
-        {t.under && <B p={[0, -0.6, 0]} s={[W - 0.12, 0.6, D - 0.12]} c={t.under} r={0.8} />}
-        <Studs x0={-W / 2 + 0.25} x1={W / 2 - 0.25} z0={-D / 2 + 0.25} z1={D / 2 - 0.25} y={0.035} color={t.stud} />
+        {!bare && <B p={[0, -0.12, 0]} s={[W, 0.3, D]} c={t.base} r={0.45} />}
+        {!bare && t.under && <B p={[0, -0.6, 0]} s={[W - 0.12, 0.6, D - 0.12]} c={t.under} r={0.8} />}
+        <Studs x0={-W / 2 + 0.25} x1={W / 2 - 0.25} z0={-D / 2 + 0.25} z1={D / 2 - 0.25} y={bare ? 0.02 : 0.035} color={bare ? (night ? "#4a7d52" : "#8fd47a") : t.stud} />
         {plan.areas.length > 1 &&
           plan.areas.map((ap, i) => <B key={ap.id} p={[ap.x0 + ap.w / 2, 0.07, ap.z0 + ap.d / 2 - 0.1]} s={[ap.w + 0.5, 0.1, ap.d]} c={RUGS[i % RUGS.length]} op={0.38} cast={false} />)}
         <Decor env={env} accent={accent} cam={cam} />
-        <Pool t={t} env={env} />
-        <Cafe t={t} cam={cam} />
-        <Zones plan={plan} />
+        {(logo || name) && <Sign logo={logo} name={name} />}
       </group>
     </DimsCtx.Provider>
   );

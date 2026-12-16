@@ -5,7 +5,7 @@ import { useSession } from "@/lib/auth";
 import { createTeamUser, listUsers, resetUserPassword, setUserDisabled, type UserRow } from "@/lib/users";
 import { Field, fmtDate } from "./ui";
 
-/** User management for the Musk team: who has an account, new team accounts, passwords, on/off. */
+/** User management for the Maker team: who has an account, new team accounts, passwords, on/off. */
 export function Users() {
   const session = useSession();
   const [rows, setRows] = useState<UserRow[] | null>(null);
@@ -151,7 +151,7 @@ function UserLine({ u, mine, onDone, onError }: { u: UserRow; mine: boolean; onD
             {mine && <span className="ml-2 text-sm text-subtle">(tú)</span>}
           </p>
           <p className="text-[13px] text-muted">
-            {u.role === "super" ? "Equipo Musk" : `Empresa · ${u.companyName ?? "sin nombre"}`} · desde {fmtDate(u.createdAt)}
+            {u.role === "super" ? "Equipo Maker" : `Empresa · ${u.companyName ?? "sin nombre"}`} · desde {fmtDate(u.createdAt)}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

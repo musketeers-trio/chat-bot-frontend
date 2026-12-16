@@ -1,5 +1,5 @@
 /* ==================================================================
-   Login. A dark studio where Musk is the only light source, and a
+   Login. A dark studio where Maker is the only light source, and a
    quiet sheet of paper for the form. One accent, thin lines, big type.
    ================================================================== */
 
@@ -80,7 +80,7 @@
   display: block;
 }
 
-/* ---------- Centered column: Musk, then the form ---------- */
+/* ---------- Centered column: Maker, then the form ---------- */
 .login__side {
   position: relative;
   z-index: 2;
@@ -99,7 +99,7 @@
   align-items: center;
   margin-bottom: 8px;
 }
-/* Phones: Musk stays small so the form starts high on the screen.
+/* Phones: Maker stays small so the form starts high on the screen.
    margin = -(420 * (1 - scale) / 2) collapses the unscaled layout box. */
 .net__core {
   position: relative;
@@ -115,7 +115,7 @@
   }
 }
 
-/* Desktop: two columns. Musk on the left, the form on the right, both
+/* Desktop: two columns. Maker on the left, the form on the right, both
    centered on the same horizontal axis so nothing falls below the fold. */
 @media (min-width: 1024px) {
   .login__side {
@@ -148,7 +148,7 @@
   }
 }
 
-/* Musk's line: a thin pill with a live dot */
+/* Maker's line: a thin pill with a live dot */
 .say {
   position: relative;
   z-index: 3;
@@ -435,7 +435,7 @@
   text-decoration-color: var(--accent);
 }
 
-/* the seasonal hat sticks out above Musk: lift the line */
+/* the seasonal hat sticks out above Maker: lift the line */
 .net:has(.od-santa) .say {
   margin-bottom: 18px;
 }
@@ -576,7 +576,7 @@
   transform: scale(0.97);
 }
 
-/* What Musk says: a drop of glass, not a status pill */
+/* What Maker says: a drop of glass, not a status pill */
 .say {
   display: block;
   gap: 0;
@@ -613,7 +613,7 @@
     transform: translateY(10px) scale(0.6);
   }
 }
-/* the seasonal hat sticks out above Musk: lift the bubble clear of it.
+/* the seasonal hat sticks out above Maker: lift the bubble clear of it.
    --core-s mirrors .net__core's scale at each breakpoint (see the overrides below) */
 .net {
   --core-s: 0.3;
@@ -640,7 +640,7 @@
     filter: blur(3px);
   }
 }
-/* two droplets trail from the bubble down to Musk */
+/* two droplets trail from the bubble down to Maker */
 .say__drop {
   position: absolute;
   border-radius: 50%;
@@ -693,8 +693,8 @@
 }
 
 /* ==================================================================
-   Liquid layout. The page is a pool of Musk's liquid (LiquidBackdrop);
-   glass floats on it. The card overlaps Musk's orb so its rim bends
+   Liquid layout. The page is a pool of Maker's liquid (LiquidBackdrop);
+   glass floats on it. The card overlaps Maker's orb so its rim bends
    the orb's colors; small glass capsules carry the brand and the theme.
    ================================================================== */
 .login {
@@ -858,7 +858,7 @@
   }
 }
 
-/* Desktop: Musk and the card each get their own space */
+/* Desktop: Maker and the card each get their own space */
 @media (min-width: 1024px) {
   .login__side {
     gap: clamp(40px, 6vw, 104px);

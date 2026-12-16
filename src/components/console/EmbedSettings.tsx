@@ -39,7 +39,7 @@ export function EmbedSettings({ onSites }: { onSites?: (count: number) => void }
     return (
       <section className="glass panel" aria-labelledby="embed-where">
         <h2 id="embed-where" className="text-lg font-semibold">
-          ¿En qué páginas quieres a Musk?
+          ¿En qué páginas quieres a Maker?
         </h2>
         <p role={state === "failed" ? "alert" : "status"} className={`mt-2 text-sm ${state === "failed" ? "text-danger" : "text-muted"}`}>
           {state === "failed" ? error : "Cargando…"}
@@ -78,10 +78,10 @@ export function EmbedSettings({ onSites }: { onSites?: (count: number) => void }
   return (
     <section className="glass panel" aria-labelledby="embed-where">
       <h2 id="embed-where" className="text-lg font-semibold">
-        ¿En qué páginas quieres a Musk?
+        ¿En qué páginas quieres a Maker?
       </h2>
       <p className="mt-1 text-sm text-muted">
-        Escribe la dirección de tu sitio tal como la ves arriba en el navegador, por ejemplo <b>https://www.mitienda.com</b>, y pulsa «Añadir». Si tienes varios sitios (tienda, blog, intranet), añade cada uno. Musk solo aparecerá en los que pongas aquí: es una protección para que nadie más lo use.
+        Escribe la dirección de tu sitio tal como la ves arriba en el navegador, por ejemplo <b>https://www.mitienda.com</b>, y pulsa «Añadir». Si tienes varios sitios (tienda, blog, intranet), añade cada uno. Maker solo aparecerá en los que pongas aquí: es una protección para que nadie más lo use.
       </p>
 
       <div className="mt-4 grid gap-5">

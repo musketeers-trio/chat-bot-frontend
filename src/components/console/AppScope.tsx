@@ -3,10 +3,10 @@
 import { companyStore, str } from "@/lib/company-store";
 import { groupOf, patchGroup, useGraph, type Facts } from "@/lib/appgraph";
 
-/* Which app Reglas / Conocimiento is showing (remembered per company). "" = the list of all apps. */
+/* Which app Reglas / Contexto is showing (remembered per company). "" = the list of all apps. */
 const scope = companyStore("scope", 2, (raw) => ({ id: str((raw as { id?: unknown } | null)?.id, 48) }), { id: "" });
 
-/** Opens Reglas / Conocimiento straight on one app (used by the widgets in Integraciones). */
+/** Opens Reglas / Contexto straight on one app (used by the widgets in Integraciones). */
 export const setScopeApp = (companyId: string, appId: string) => void scope.write(companyId, { id: appId });
 
 export type ScopeApp = { id: string; label: string };
@@ -14,11 +14,11 @@ export type ScopeApp = { id: string; label: string };
 type Piece = "rules" | "know";
 const NAME: Record<Piece, { page: string; noun: string }> = {
   rules: { page: "Reglas", noun: "las reglas" },
-  know: { page: "Conocimiento", noun: "el conocimiento" },
+  know: { page: "Contexto", noun: "el contexto" },
 };
 
 /**
- * Reglas and Conocimiento are configured per app. First the person sees every app with a summary of what it uses;
+ * Reglas and Contexto are configured per app. First the person sees every app with a summary of what it uses;
  * opening one shows that app's own settings (children), under a bar with the way back and an on/off for the piece.
  */
 export function AppScope({

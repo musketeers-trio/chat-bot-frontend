@@ -17,7 +17,7 @@ const STATUS: Record<CompanyStatus, string> = {
 
 const TIP: Record<CompanyStatus, string> = {
   pending: "Pidió acceso y espera aprobación",
-  approved: "Puede usar Musk con sus keys",
+  approved: "Puede usar Maker con sus keys",
   rejected: "Se le negó el acceso",
   suspended: "Acceso pausado; se puede reactivar",
 };

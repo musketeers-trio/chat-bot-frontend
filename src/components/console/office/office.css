@@ -110,6 +110,7 @@
   inset: 0;
   overflow: hidden;
   pointer-events: none;
+  z-index: 2;
 }
 .olabel {
   position: absolute;
@@ -358,4 +359,109 @@
   .odots {
     animation: none;
   }
+}
+
+/* Building view */
+
+
+
+
+.obuilding { position: relative; width: 100%; height: 100%; min-height: 420px; }
+@media (max-width: 640px) { .bsign { font-size: 16px; } .bfloor { transform: translateX(-60%); } }
+.obuilding { background: linear-gradient(180deg, #5aaaf0 0%, #8cc9f7 55%, #d9efff 100%); border-radius: inherit; overflow: hidden; }
+.obuilding--night { background: radial-gradient(120% 90% at 20% 0%, #3a3f78 0%, #1d2147 45%, #10132e 100%); }
+.obuilding__tog { position: absolute; top: 12px; right: 12px; z-index: 2; padding: 6px 14px; border-radius: 999px; font-size: 13px; font-weight: 600; color: #fff; background: rgba(20,24,50,.55); border: 1px solid rgba(255,255,255,.35); backdrop-filter: blur(8px); }
+.obuilding__tog:hover { background: rgba(20,24,50,.75); }
+.ofloorbtn { pointer-events: auto; cursor: pointer; font-weight: 600; }
+.ofloorbtn:hover { border-color: var(--accent, #2563eb); }
+.osky { position: absolute; inset: 0; z-index: 0; pointer-events: none; background: radial-gradient(ellipse 60% 18% at 22% 14%, rgba(255,255,255,.95), transparent 70%), radial-gradient(ellipse 50% 14% at 78% 8%, rgba(255,255,255,.85), transparent 70%), linear-gradient(180deg, #5aaaf0 0%, #8cc9f7 45%, #d9efff 100%); }
+.osky--night { background: radial-gradient(ellipse 60% 40% at 50% 0%, #2a3478, transparent 70%), linear-gradient(180deg, #0f1638 0%, #1d2858 60%, #2e3a74 100%); }
+.osky ~ canvas, .osky + div { position: relative; z-index: 1; }
+
+@keyframes mside-in { from { transform: translateX(32px); opacity: 0; } to { transform: none; opacity: 1; } }
+.mside { animation: mside-in 0.22s ease-out; background: var(--mside-bg, #f6f7fb) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+[data-theme="dark"] .mside { --mside-bg: #0e1220; }
+.mside::before, .mside::after { display: none !important; }
+@media (prefers-reduced-motion: reduce) { .mside { animation: none; } }
+
+/* A chat bubble over an assistant who needs you: who, what they ask, and the way to answer */
+.obubble.olabel {
+  pointer-events: auto;
+  display: grid;
+  gap: 2px;
+  width: 188px;
+  margin-top: -58px;
+  z-index: 5;
+  padding: 8px 10px 7px;
+  text-align: left;
+  color: #fff;
+  background: #e5484d;
+  border: 0;
+  border-radius: 14px 14px 14px 4px;
+  box-shadow: 0 8px 22px rgba(229, 72, 77, 0.35);
+  cursor: pointer;
+}
+.obubble.olabel::after {
+  content: "";
+  position: absolute;
+  left: 14px;
+  bottom: -7px;
+  border: 7px solid transparent;
+  border-top-color: #e5484d;
+  border-bottom: 0;
+}
+.obubble.olabel:hover,
+.obubble.olabel:focus-visible {
+  background: #d23b40;
+}
+.obubble.olabel:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+.obubble__who {
+  font-size: 11px;
+  font-weight: 700;
+  opacity: 0.9;
+}
+.obubble__txt {
+  font-size: 12.5px;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.obubble__cta {
+  font-size: 11.5px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* Floating style picker over the scene: small, and it hides, so you can watch the office change */
+.ostyle { background: var(--ostyle-bg, rgba(255, 255, 255, 0.96)); border: 1px solid var(--glass-border); box-shadow: 0 14px 34px -16px rgba(20, 24, 60, 0.4); position: absolute; z-index: 6; top: 14px; right: 14px; width: min(260px, calc(100% - 28px)); max-height: calc(100% - 100px); display: flex; flex-direction: column; border-radius: 18px; overflow: hidden; }
+.ostyle__tog { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 8px 12px; text-align: left; font-size: 13.5px; font-weight: 600; }
+.ostyle__tog i, .ostyle__body i { width: 14px; height: 14px; flex: none; border-radius: 5px; border: 1px solid rgba(0, 0, 0, 0.12); }
+.ostyle__tog span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ostyle__tog b { font-size: 12px; font-weight: 600; color: var(--fg-muted); }
+.ostyle__body { overflow-y: auto; padding: 4px 10px 12px; display: grid; gap: 10px; border-top: 1px solid var(--glass-border); }
+.ostyle__body p { margin: 8px 2px 4px; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--fg-muted); }
+.ostyle__body > div > div { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.ostyle__body button { display: flex; align-items: center; gap: 7px; min-width: 0; min-height: 34px; padding: 6px 8px; border: 1px solid var(--glass-border); border-radius: 10px; background: var(--glass-solid); font-size: 12.5px; text-align: left; }
+.ostyle__body button:hover { background: var(--glass-strong); }
+.ostyle__body button[aria-pressed="true"] { border-color: var(--accent); font-weight: 600; box-shadow: 0 0 0 1px var(--accent); }
+.ostyle__tog:focus-visible, .ostyle__body button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+[data-theme="dark"] .ostyle { --ostyle-bg: rgba(14, 18, 32, 0.96); }
+
+/* El hover de un tooltip dentro de la oficina no debe subir el slab completo (tapaba los controles flotantes) */
+.office.glass:has([data-tip]:hover),
+.office.glass:has([data-tip]:focus-visible) { z-index: auto; }
+
+/* trash in the drawer header: quiet until you reach for it */
+.tool--danger {
+  color: var(--danger, #e5484d);
+}
+.tool--danger:hover {
+  background: color-mix(in oklab, var(--danger, #e5484d) 14%, transparent);
 }

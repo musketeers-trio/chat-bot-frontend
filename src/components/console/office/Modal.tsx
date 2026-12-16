@@ -7,7 +7,7 @@ import { IconX } from "../../icons";
 const FOCUSABLE = 'button:not(:disabled), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
 
 /** A dialog: closes with Esc or a click outside, keeps Tab inside, and gives focus back to what opened it. */
-export function Modal({ title, subtitle, onClose, children, wide = false, labelId, icon }: { icon?: ReactNode; title: string; subtitle?: string; onClose: () => void; children: ReactNode; wide?: boolean; labelId: string }) {
+export function Modal({ title, subtitle, onClose, children, wide = false, labelId, icon, side = false, action }: { action?: ReactNode; side?: boolean; icon?: ReactNode; title: string; subtitle?: string; onClose: () => void; children: ReactNode; wide?: boolean; labelId: string }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
@@ -16,7 +16,7 @@ export function Modal({ title, subtitle, onClose, children, wide = false, labelI
   }, []);
   return createPortal(
     <div
-      className="fixed inset-0 z-[60] grid place-items-center bg-black/40 p-4 backdrop-blur-sm"
+      className={side ? "fixed inset-0 z-[60] flex justify-end bg-black/25" : "fixed inset-0 z-[60] grid place-items-center bg-black/40 p-4 backdrop-blur-sm"}
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
       onKeyDown={(e) => {
         if (e.key === "Escape") return onClose();
@@ -34,7 +34,7 @@ export function Modal({ title, subtitle, onClose, children, wide = false, labelI
         }
       }}
     >
-      <div ref={box} role="dialog" aria-modal="true" aria-labelledby={labelId} className={`glass panel max-h-[92vh] w-full overflow-x-hidden overflow-y-auto ${wide ? "max-w-3xl" : "max-w-xl"}`}>
+      <div ref={box} role="dialog" aria-modal="true" aria-labelledby={labelId} className={side ? "glass panel mside h-full w-full max-w-[460px] overflow-x-hidden overflow-y-auto !rounded-r-none" : `glass panel max-h-[92vh] w-full overflow-x-hidden overflow-y-auto ${wide ? "max-w-3xl" : "max-w-xl"}`}>
         <header className="flex items-start gap-3">
           {icon}
           <div className="min-w-0 flex-1">
@@ -43,6 +43,7 @@ export function Modal({ title, subtitle, onClose, children, wide = false, labelI
             </h2>
             {subtitle && <p className="text-sm text-muted">{subtitle}</p>}
           </div>
+          {action}
           <button type="button" onClick={onClose} className="tool" aria-label="Cerrar" data-tip="Cerrar" data-tip-pos="left">
             <IconX size={18} />
           </button>

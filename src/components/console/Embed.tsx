@@ -69,10 +69,10 @@ function ValueRow({ label, value, hint, disabled = false }: { label: string; val
 }
 
 const CAN_DO = [
-  "Conversar con Musk dentro de tu página, con el aspecto de tu marca.",
+  "Conversar con Maker dentro de tu página, con el aspecto de tu marca.",
   "Retomar sus conversaciones anteriores: cada persona ve solo las suyas, nunca las de otra.",
-  "Pedirle cosas que Musk puede hacer en tu aplicación (tus habilidades).",
-  "Aprobar o rechazar, en el mismo chat, lo delicado que Musk quiera hacer en su nombre: antes ve la lista de lo que hará.",
+  "Pedirle cosas que Maker puede hacer en tu aplicación (tus habilidades).",
+  "Aprobar o rechazar, en el mismo chat, lo delicado que Maker quiera hacer en su nombre: antes ve la lista de lo que hará.",
   "Cancelar una respuesta que no quiere esperar.",
 ];
 
@@ -80,13 +80,13 @@ const CARE = [
   "La llave de tu empresa (empieza con mk_live_) es como una contraseña: solo debe vivir en tu servidor, nunca en la página ni en el navegador.",
   "Cada persona recibe un pase temporal que dura 15 minutos y se renueva solo mientras usa tu sitio. No se guarda en ninguna parte.",
   "Un pase por persona: nunca compartas el mismo entre varias.",
-  "Cuando Musk quiera hacer algo delicado (por ejemplo un cambio en tu aplicación), el chat le muestra a la persona exactamente qué hará y solo sigue si ella lo aprueba.",
+  "Cuando Maker quiera hacer algo delicado (por ejemplo un cambio en tu aplicación), el chat le muestra a la persona exactamente qué hará y solo sigue si ella lo aprueba.",
 ];
 
 const STEPS = [
   { n: 1, title: "Elige dónde aparece", body: "Dinos en qué páginas de tu sitio quieres el chat. Te toma un minuto, aquí mismo." },
   { n: 2, title: "Envía las instrucciones", body: "Copia un mensaje ya escrito y mándaselo a quien programa tu sitio web." },
-  { n: 3, title: "Listo", body: "El chat de Musk aparece en tu página y tus clientes ya pueden hablar con él." },
+  { n: 3, title: "Listo", body: "El chat de Maker aparece en tu página y tus clientes ya pueden hablar con él." },
 ];
 
 /** This app's own origin (it serves the loader and the chat page); a placeholder while rendering on the server. */
@@ -130,10 +130,10 @@ export function Embed({ companyId, hasKey = false, hasAi = false }: { companyId?
     <div className="flex flex-col gap-5">
       <section className="glass panel rise" aria-labelledby="embed-flow">
         <h2 id="embed-flow" className="text-lg font-semibold">
-          Pon a Musk en tu sitio web
+          Pon a Maker en tu sitio web
         </h2>
         <p className="mt-1 text-sm text-muted">
-          Tus clientes chatean con Musk sin salir de tu página. Tú no construyes nada: nosotros ponemos el chat, sus respuestas y su memoria. Solo eliges dónde aparece y le pasas unas instrucciones a quien programa tu sitio.
+          Tus clientes chatean con Maker sin salir de tu página. Tú no construyes nada: nosotros ponemos el chat, sus respuestas y su memoria. Solo eliges dónde aparece y le pasas unas instrucciones a quien programa tu sitio.
         </p>
         <ol className="mt-4 grid gap-3 sm:grid-cols-3">
           {STEPS.map((st) => (
@@ -162,8 +162,8 @@ export function Embed({ companyId, hasKey = false, hasAi = false }: { companyId?
             body={sites === null ? "Revisando…" : sites > 0 ? `Ya elegiste ${sites} ${sites === 1 ? "sitio" : "sitios"}.` : "Sin sitios, el chat no se muestra en ninguna página. Hazlo justo abajo."}
             action={{ label: "Elegir sitios", run: () => document.getElementById("embed-where")?.scrollIntoView({ behavior: "smooth", block: "start" }) }}
           />
-          <Check done={hasKey} title="Tener una llave de tu empresa" body={hasKey ? "Ya tienes una llave activa. Tu programador la usará en tu servidor." : "Es lo que permite a tu servidor hablar con Musk. Se crea en Integraciones."} action={{ label: "Crear llave", run: () => goToPanel({ s: "keys" }) }} />
-          <Check done={hasAi} title="Conectar tu IA" body={hasAi ? "Tu IA está conectada: Musk ya puede responder." : "Sin ella Musk no puede responder a tus clientes."} action={{ label: "Conectar IA", run: () => goToPanel({ s: "ia" }) }} />
+          <Check done={hasKey} title="Tener una llave de tu empresa" body={hasKey ? "Ya tienes una llave activa. Tu programador la usará en tu servidor." : "Es lo que permite a tu servidor hablar con Maker. Se crea en Integraciones."} action={{ label: "Crear llave", run: () => goToPanel({ s: "keys" }) }} />
+          <Check done={hasAi} title="Conectar tu IA" body={hasAi ? "Tu IA está conectada: Maker ya puede responder." : "Sin ella Maker no puede responder a tus clientes."} action={{ label: "Conectar IA", run: () => goToPanel({ s: "ia" }) }} />
         </ul>
       </section>
 

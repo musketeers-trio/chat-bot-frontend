@@ -30,7 +30,7 @@ describe("Orb state and status", () => {
     assert.equal(orbStateFor({ active: true, text: "", waitingForApproval: true }), "thinking");
     assert.equal(orbStateFor({ active: false, text: "x" }), "idle");
   });
-  it("says what Musk is doing", () => {
+  it("says what Maker is doing", () => {
     assert.equal(statusLine(null, false), "Conectando…");
     assert.equal(statusLine(null, true), "En línea");
     assert.equal(statusLine({ active: true, text: "" }, true), "Pensando…");

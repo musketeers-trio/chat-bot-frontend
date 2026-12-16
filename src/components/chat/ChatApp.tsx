@@ -67,7 +67,7 @@ export function ChatApp({ embedded = false }: { embedded?: boolean }) {
   // Brand color, character colors and header style, everywhere
   useApplyLook();
 
-  // The liquid behind the chat stirs while Musk thinks and ripples while it talks
+  // The liquid behind the chat stirs while Maker thinks and ripples while it talks
   useEffect(() => {
     setAmbientVibe(chat.botState === "thinking" ? "thinking" : chat.botState === "speaking" ? "typing" : "idle");
   }, [chat.botState]);
@@ -102,7 +102,7 @@ export function ChatApp({ embedded = false }: { embedded?: boolean }) {
   }, [chat.busy, poke, settings.tone, sound]);
   const heroState = poke?.talking ? "speaking" : "idle";
 
-  // Greeting when the app opens: a silent bubble ("¡Holaaa, Pablo! Soy Musk")
+  // Greeting when the app opens: a silent bubble ("¡Holaaa, Pablo! Soy Maker")
   // with happy eyes, once per visit. Settings are read when it fires, after
   // the saved ones have loaded.
   const helloDone = useRef(false);
@@ -132,7 +132,7 @@ export function ChatApp({ embedded = false }: { embedded?: boolean }) {
 
   const sendText = (text: string, files: OutgoingFile[] = []) => chat.send(text, { via: "text", speakAloud: sound }, files);
 
-  // "Hola Musk": only while nothing else is using the mic or the speakers
+  // "Hola Maker": only while nothing else is using the mic or the speakers
   const wakeActive = settings.wakeWord && !voiceOpen && chat.botState === "idle";
   useWakeWord(wakeActive, settings.name, () => {
     chat.detach();

@@ -8,7 +8,7 @@ import { setTheme, useTheme } from "../ThemeToggle";
 import { IconLogout, IconMoon, IconSliders, IconSun, IconVolume, IconVolumeOff } from "../icons";
 
 /**
- * One button for everything that is about "me" rather than about the chat: Musk's voice, personalizing him,
+ * One button for everything that is about "me" rather than about the chat: Maker's voice, personalizing him,
  * the theme and signing out. It replaces four loose icons in the header. The popover lives in <body>
  * (glass ancestors would trap it) and is placed under the button.
  */

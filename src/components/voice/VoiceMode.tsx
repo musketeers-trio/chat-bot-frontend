@@ -13,7 +13,7 @@ type Props = {
   send: (text: string) => Promise<string | null>;
   onClose: () => void;
   suggestions: string[];
-  /** Opened by "Hola Musk": play the wake-up entrance and greet first */
+  /** Opened by "Hola Maker": play the wake-up entrance and greet first */
   greet?: boolean;
 };
 
@@ -28,7 +28,7 @@ const STATUS: Record<BotState, string> = {
   idle: "Toca el micrófono para hablar",
   listening: "Te escucho…",
   thinking: "Pensando…",
-  speaking: "Musk está hablando",
+  speaking: "Maker está hablando",
 };
 
 /**
@@ -171,7 +171,7 @@ export function VoiceMode({ send, onClose, suggestions, greet: greetProp = false
           <Character
             className={greet ? "orb--wake" : ""}
             state={phase}
-            size={240} mood={phase === "idle" && said ? "happy" : "neutral"} onClick={toggleMic} label="Musk. Toca para hablar o interrumpir" />
+            size={240} mood={phase === "idle" && said ? "happy" : "neutral"} onClick={toggleMic} label="Maker. Toca para hablar o interrumpir" />
         </div>
 
         <div className="min-h-[7.5rem] space-y-3" aria-live="polite">

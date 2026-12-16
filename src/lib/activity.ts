@@ -3,7 +3,7 @@
 /**
  * "Seguimiento": what happens to each person who talks to an assistant (what they write, answers
  * that failed, skills that did not respond, dropped connections). Everything goes through
- * /api/backend/activity. The backend decides who sees what: the Musk team every company, a company
+ * /api/backend/activity. The backend decides who sees what: the Maker team every company, a company
  * only itself. Contract: chat-bot repo, docs/api-reference.md ("Activity log").
  *
  * The backend says to ignore fields and `kind` values it adds later, so an unknown kind is shown
@@ -35,7 +35,7 @@ export type ActivityEvent = {
 export type ActivityPage = { events: ActivityEvent[]; page: number; totalPages: number; total: number };
 
 export type ActivityQuery = {
-  /** Only the Musk team may name a company; a company always sees its own. */
+  /** Only the Maker team may name a company; a company always sees its own. */
   companyId?: string;
   endUserId?: string;
   problemsOnly?: boolean;
@@ -116,7 +116,7 @@ export function describeEvent(e: ActivityEvent): string | null {
   switch (e.kind) {
     case "run.failed": {
       const why = (e.code && RUN_FAILED[e.code]) || (e.code ? `Código ${e.code}.` : "");
-      const who = e.detail?.fault === "tenant" ? " Lo resuelve la empresa." : e.detail?.fault === "platform" ? " Lo resuelve el equipo de Musk." : "";
+      const who = e.detail?.fault === "tenant" ? " Lo resuelve la empresa." : e.detail?.fault === "platform" ? " Lo resuelve el equipo de Maker." : "";
       return `${why}${who}`.trim() || null;
     }
     case "skill.failed": {

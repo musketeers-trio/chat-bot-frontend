@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Support tickets between a company and the Musk team. Two implementations with the same API,
+ * Support tickets between a company and the Maker team. Two implementations with the same API,
  * picked at build time by NEXT_PUBLIC_API_URL (the same switch as the rest of the console):
  *  - support-remote.ts: with a backend, everything goes through /api/backend/support/*.
  *    Contract: docs/support-contract.md.

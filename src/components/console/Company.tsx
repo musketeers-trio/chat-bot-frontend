@@ -79,12 +79,12 @@ type Section =
 const COMPANY_TOUR = [
   {
     title: "Bienvenido a tu panel",
-    body: "Aquí conectas tu app con Musk y decides cómo se comporta tu asistente. Te lo muestro en 30 segundos.",
+    body: "Aquí conectas tu app con Maker y decides cómo se comporta tu asistente. Te lo muestro en 30 segundos.",
   },
   {
     target: ['[data-tour="experiences"]'],
     title: "Cuatro áreas",
-    body: "Inicio, Asistentes, Conexión y Seguimiento. Un punto rojo te avisa si a un área le falta algo.",
+    body: "Inicio, Oficina, Conexión y Seguimiento. Un punto rojo te avisa si a un área le falta algo.",
   },
   {
     target: ['[data-tour="nav"]'],
@@ -94,7 +94,7 @@ const COMPANY_TOUR = [
   {
     target: ['[data-tour="connection"]'],
     title: "Estado de la conexión",
-    body: "Tu app → Musk → tu IA. Cada punto en verde es una parte que ya funciona.",
+    body: "Tu app → Maker → tu IA. Cada punto en verde es una parte que ya funciona.",
   },
   {
     target: ['[data-tour="kpis"]'],
@@ -108,7 +108,7 @@ const COMPANY_TOUR = [
   },
   {
     target: ['[data-tour="copilot"]'],
-    title: "Musk te acompaña",
+    title: "Maker te acompaña",
     body: "Esta burbuja te dice qué te falta y te lleva directo. Cuando todo esté listo, te lleva a probar tu asistente en el área Chat.",
   },
   {
@@ -180,7 +180,7 @@ export function Company() {
                 equipo: "Equipo y permisos",
                 dots: "Dots",
                 avatares: "Avatares",
-                sitio: "Musk en tu sitio web",
+                sitio: "Maker en tu sitio web",
                 keys: "Integraciones",
                 ia: "Integraciones",
                 reglas: "Reglas y límites",
@@ -188,7 +188,7 @@ export function Company() {
                 logs: "Logs",
                 seguimiento: "Clientes",
                 soporte: "Soporte",
-                conocimiento: "Conocimiento de marca",
+                conocimiento: "Contexto de marca",
               }[section]
       }
       subtitle="Mi panel"
@@ -209,7 +209,7 @@ export function Company() {
                 label: "Chat",
                 bare: true,
                 icon: <IconSparkle size={19} />,
-                tip: "Habla con Musk",
+                tip: "Habla con Maker",
               },
               {
                 id: "resumen",
@@ -251,7 +251,7 @@ export function Company() {
                 label: "Tu sitio web",
                 group: "General",
                 icon: <IconCode size={19} />,
-                tip: "Pon el chat de Musk en tu página web",
+                tip: "Pon el chat de Maker en tu página web",
               },
               {
                 id: "keys",
@@ -262,8 +262,8 @@ export function Company() {
                   ? "!"
                   : activeKeys(keysOf(p, c.id)).length || undefined,
                 hot: missingAi,
-                badgeTip: missingAi ? "Falta conectar tu IA: sin ella Musk no puede responder a tus clientes" : undefined,
-                tip: missingAi ? "Falta conectar tu IA: sin ella Musk no puede responder a tus clientes" : "Tu app, tu IA y lo que alimenta a Musk, conectados",
+                badgeTip: missingAi ? "Falta conectar tu IA: sin ella Maker no puede responder a tus clientes" : undefined,
+                tip: missingAi ? "Falta conectar tu IA: sin ella Maker no puede responder a tus clientes" : "Tu app, tu IA y lo que alimenta a Maker, conectados",
               },
               {
                 id: "reglas",
@@ -295,7 +295,7 @@ export function Company() {
                 icon: <IconMail size={19} />,
                 badge: needsAttention(support.tickets, "company") || undefined,
                 hot: needsAttention(support.tickets, "company") > 0,
-                tip: "Escribe al equipo de Musk si necesitas ayuda",
+                tip: "Escribe al equipo de Maker si necesitas ayuda",
               },
               {
                 id: "perfil",
@@ -306,12 +306,12 @@ export function Company() {
               },
               {
                 id: "conocimiento",
-                label: "Conocimiento",
+                label: "Contexto",
                 bare: true,
                 icon: <IconSparkle size={19} />,
                 badge: "Beta",
                 tip: kn.enabled
-                  ? "Enséñale a Musk tu marca: sitio, CRM y documentos"
+                  ? "Enséñale a Maker tu marca: sitio, CRM y documentos"
                   : "Beta: conoce qué es y pide acceso",
               },
             ]
@@ -358,7 +358,7 @@ const IconFlow = ({ size = 19 }: { size?: number }) => (
 
 /**
  * The panel by job, not by feature: four areas instead of ten sections side by side.
- * Order = home first, then talk to Musk → build the assistant → connect it → follow it.
+ * Order = home first, then talk to Maker → build the assistant → connect it → follow it.
  */
 const EXPERIENCES: Experience<Section>[] = [
   {
@@ -373,11 +373,11 @@ const EXPERIENCES: Experience<Section>[] = [
     label: "Chat",
     icon: <IconSparkle size={20} />,
     sections: ["chat"],
-    tip: "Habla con Musk sin salir de tu panel",
+    tip: "Habla con Maker sin salir de tu panel",
   },
   {
     id: "asistentes",
-    label: "Asistentes",
+    label: "Oficina",
     icon: <IconTeam size={20} />,
     sections: ["oficina"],
     tip: "Contrata asistentes y dile a cada uno qué hace",
@@ -404,7 +404,7 @@ function NotApproved({ c }: { c: CompanyT }) {
   const copy = {
     pending: {
       title: "Estamos revisando tu empresa",
-      body: "Cuando el equipo de Musk la apruebe podrás crear tus keys, conectar tu proveedor de IA y abrir el chat. Esta pantalla se actualiza sola.",
+      body: "Cuando el equipo de Maker la apruebe podrás crear tus keys, conectar tu proveedor de IA y abrir el chat. Esta pantalla se actualiza sola.",
     },
     rejected: {
       title: "No pudimos aprobar tu solicitud",
@@ -412,7 +412,7 @@ function NotApproved({ c }: { c: CompanyT }) {
     },
     suspended: {
       title: "Tu cuenta está suspendida",
-      body: "Tus keys dejaron de funcionar mientras dure la suspensión. Escríbele al equipo de Musk para resolverlo.",
+      body: "Tus keys dejaron de funcionar mientras dure la suspensión. Escríbele al equipo de Maker para resolverlo.",
     },
     approved: { title: "", body: "" },
   }[c.status];
@@ -446,7 +446,7 @@ function NotApproved({ c }: { c: CompanyT }) {
             </li>
             <li data-s="active">
               <i />
-              <span>Revisión de Musk</span>
+              <span>Revisión de Maker</span>
               <small>En curso</small>
             </li>
             <li>
@@ -469,7 +469,7 @@ function NotApproved({ c }: { c: CompanyT }) {
   );
 }
 
-/* ---------- Musk's floating guide: what is missing, and a way into the chat ---------- */
+/* ---------- Maker's floating guide: what is missing, and a way into the chat ---------- */
 
 function CompanyMusk({
   c,
@@ -481,7 +481,7 @@ function CompanyMusk({
   go: (s: Section) => void;
 }) {
   const [open, setOpen] = useState(false);
-  // "Pregúntale a Musk" (sidebar, ⌘K) opens this guide
+  // "Pregúntale a Maker" (sidebar, ⌘K) opens this guide
   useEffect(() => onCopilotOpen(() => setOpen(true)), []);
   const hasKey = activeKeys(keysOf(p, c.id)).length > 0;
   const hasAi = !!c.byok;
@@ -490,13 +490,13 @@ function CompanyMusk({
     todo.push({
       id: "keys",
       title: "Crea tu primera key",
-      sub: "Es lo que conecta tu app con Musk",
+      sub: "Es lo que conecta tu app con Maker",
     });
   if (!hasAi)
     todo.push({
       id: "ia",
       title: "Conecta tu proveedor de IA",
-      sub: "Musk usa tu propia key, sin intermediarios",
+      sub: "Maker usa tu propia key, sin intermediarios",
     });
   const ready = todo.length === 0;
 
@@ -522,8 +522,8 @@ function CompanyMusk({
         nudgeKey={`empresa.${c.id}.${todo.length}`}
         tip={
           ready
-            ? "Musk · ir al chat"
-            : `Musk · te faltan ${todo.length} ${todo.length === 1 ? "paso" : "pasos"}`
+            ? "Maker · ir al chat"
+            : `Maker · te faltan ${todo.length} ${todo.length === 1 ? "paso" : "pasos"}`
         }
         mood={ready ? "happy" : "neutral"}
         onOpen={() => setOpen(true)}
@@ -534,7 +534,7 @@ function CompanyMusk({
     <section
       className="cpwin cpwin--guide glass"
       role="dialog"
-      aria-label="Musk te guía"
+      aria-label="Maker te guía"
     >
       <header className="cpwin__head">
         <div className="cpwin__orb" aria-hidden>
@@ -546,7 +546,7 @@ function CompanyMusk({
           />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-xs text-subtle">Musk · tu guía</p>
+          <p className="text-xs text-subtle">Maker · tu guía</p>
           <p className="cpwin__title">
             {ready
               ? "Todo listo. Tu asistente está en vivo."
@@ -593,7 +593,7 @@ function CompanyMusk({
           goToPanel({ s: "chat" });
         }}
       >
-        Hablar con Musk
+        Hablar con Maker
       </button>
     </section>,
     document.body,
@@ -646,7 +646,7 @@ function Approved({
     steps.push({
       id: "k",
       title: "Crea tu primera key",
-      sub: "Es lo que conecta tu app con Musk",
+      sub: "Es lo que conecta tu app con Maker",
       tag: "Paso 1",
       color: "#6366f1",
       to: "keys",
@@ -655,7 +655,7 @@ function Approved({
     steps.push({
       id: "i",
       title: "Conecta tu proveedor de IA",
-      sub: "Musk usa tu propia key, sin intermediarios",
+      sub: "Maker usa tu propia key, sin intermediarios",
       tag: hasKey ? "Paso 2" : "Pendiente",
       color: "#f59e0b",
       to: "ia",
@@ -673,7 +673,7 @@ function Approved({
     steps.push({
       id: "t",
       title: "Prueba la conexión",
-      sub: "Confirma que tu servidor llega a Musk",
+      sub: "Confirma que tu servidor llega a Maker",
       tag: "Listo",
       color: "#10b981",
       to: "keys",
@@ -698,7 +698,7 @@ function Approved({
             facts={scopeFacts}
             flat
             onCreate={() => go("keys")}
-            summary={(id) => (kn.sources.length ? `Usa ${sourcesOf(id).length} de ${kn.sources.length} ${kn.sources.length === 1 ? "fuente" : "fuentes"}` : "Aún no hay fuentes de conocimiento")}
+            summary={(id) => (kn.sources.length ? `Usa ${sourcesOf(id).length} de ${kn.sources.length} ${kn.sources.length === 1 ? "fuente" : "fuentes"}` : "Aún no hay fuentes de contexto")}
             extra={(id) =>
               kn.sources.length > 0 && (
                 <div className="appscope__srcs" role="group" aria-label="Fuentes que usa esta app">
@@ -734,7 +734,7 @@ function Approved({
       )}
 
       {section === "oficina" && (
-        <Office companyId={c.id} companyName={c.name} actor={c.adminEmail} />
+        <Office companyId={c.id} companyName={c.name} actor={c.adminEmail} apps={[...apps].reverse().map((a) => ({ id: a.id, name: a.label }))} />
       )}
       {section === "equipo" && <Team company={c} canOpenOffice />}
       {section === "dots" && <Dots company={c} canOpenAvatars />}
@@ -895,7 +895,7 @@ function ProfileTab({ c }: { c: CompanyT }) {
         <h2 className="text-lg font-semibold">Acceso</h2>
         <p className="mt-1 text-sm text-muted">
           Con este correo inicias sesión, por eso no se edita aquí. Si necesitas
-          cambiarlo, escríbele al equipo de Musk.
+          cambiarlo, escríbele al equipo de Maker.
         </p>
         <div className="mt-4 grid gap-3">
           <div className="rounded-2xl border border-line px-4 py-3">

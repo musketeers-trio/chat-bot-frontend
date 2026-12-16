@@ -2,21 +2,23 @@
 
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ENVS, ENV_GROUPS, MAX_FLOORS, ZONES, areaInfo, freeSeats, seatLabel, totalDesks, useOffice, type Env, type HireDraft } from "@/lib/assistants";
+import { ENVS, ENV_GROUPS, MAX_FLOORS, ZONES, areaInfo, envOf, freeSeats, seatLabel, totalDesks, useOffice, type Env, type HireDraft } from "@/lib/assistants";
 import { useMyLook, saveMyLook } from "@/lib/office-me";
 import { answerNotice, raiseNotice, sampleNotice, useInbox } from "@/lib/office-inbox";
 import { pendingByAssistant, setOrderStatus, useTrace } from "@/lib/office-trace";
 import { useSettings } from "@/lib/settings";
+import { appLogoId, useLogos } from "@/lib/company-logo";
+import { playChime, setSoundOn, useSoundOn, warmOfficeVoices } from "@/lib/office-sound";
 import { useTheme } from "../../ThemeToggle";
-import { Tabs } from "../ui";
+import { IconTrash } from "../../icons";
+import { DangerBtn, Tabs } from "../ui";
 import { useMinWidth } from "../useWide";
-import { IconX } from "../../icons";
 import { AssistantList } from "./AssistantList";
 import { AssistantPanel } from "./AssistantPanel";
 import { Avatar } from "./Avatar";
 import { FloorNav } from "./FloorNav";
 import { Hire } from "./Hire";
-import { Activity, Dock, InboxPanel, NoticeDialog } from "./Inbox";
+import { Dock, InboxPanel, NoticeDialog } from "./Inbox";
 import { Modal } from "./Modal";
 import { areaSpot, buildLayout, hireSpot, placements, zoneSpot, type View } from "./layout";
 import { MyLook } from "./MyLook";
@@ -28,18 +30,39 @@ import "./office.css";
 
 // three.js stays out of the first load: it is only fetched when someone opens this section.
 const AvatarFactory = dynamic(() => import("./AvatarFactory"), { ssr: false });
+const BuildingScene = dynamic(() => import("./BuildingScene"), { ssr: false, loading: () => <div className="office__loading" role="status">Levantando el edificio…</div> });
 const OfficeScene = dynamic(() => import("./OfficeScene"), { ssr: false, loading: () => <div className="office__loading" role="status">Preparando la oficina…</div> });
 
-type Tab = "oficina" | "lista" | "historial";
+type Tab = "oficina" | "edificio" | "lista" | "historial";
 
-export function Office({ companyId, companyName, actor }: { companyId: string; companyName: string; actor: string }) {
-  const { list, config, capacity, full, hire, update, moveTo, remove, order, setEnv, addFloor, renameFloor, setZones, addArea, updateArea, removeArea, removeFloor } = useOffice(companyId, actor);
+export function Office({ companyId, companyName, actor, apps }: { companyId: string; companyName: string; actor: string; /** The company's apps: each one gets its own floor */ apps?: { id: string; name: string }[] }) {
+  const { list, config, capacity, full, hire, update, moveTo, remove, order, setFloorEnv, syncApps, addFloor, renameFloor, setCommons, addArea, updateArea, removeArea, removeFloor } = useOffice(companyId, actor);
   const events = useTrace(companyId);
   const notices = useInbox(companyId);
   const pending = useMemo(() => pendingByAssistant(events), [events]);
   // Whoever has an open order is at work; everyone else has nothing to do and goes to the common areas by themselves.
   const busyIds = useMemo(() => new Set(list.filter((a) => a.active && pending.has(a.id)).map((a) => a.id)), [list, pending]);
   const open = useMemo(() => notices.filter((n) => n.status === "abierto" && list.some((a) => a.id === n.assistantId)), [notices, list]);
+  // A new notice: a short chime (the hand goes up in the scene). The ones already there on load stay quiet.
+  const heard = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    const ids = new Set(open.map((n) => n.id));
+    const fresh = heard.current ? open.find((n) => !heard.current!.has(n.id)) : undefined;
+    if (fresh) playChime(list.find((a) => a.id === fresh.assistantId));
+    heard.current = ids;
+  }, [open, list]);
+  // An assistant that was working and now has nothing left to do says so, and goes to the common areas.
+  const wasBusy = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    const prev = wasBusy.current;
+    wasBusy.current = new Set(busyIds);
+    if (!prev) return;
+    const done = list.find((a) => a.active && prev.has(a.id) && !busyIds.has(a.id));
+    if (done) playChime(done, "done");
+  }, [busyIds, list]);
+  useEffect(() => {
+    warmOfficeVoices(list);
+  }, [list]);
   const waitingIds = useMemo(() => new Set(open.map((n) => n.assistantId)), [open]);
   const wide = useMinWidth(1280);
   const [settings] = useSettings();
@@ -47,16 +70,20 @@ export function Office({ companyId, companyName, actor }: { companyId: string; c
   const reduced = useReducedMotion();
   const [gl] = useState(() => canWebGL());
   const [tab, setTab] = useState<Tab>(() => (gl && !window.matchMedia("(max-width: 767px)").matches ? "oficina" : "lista"));
-  const [mode, setMode] = useState<View["mode"]>("solo");
+  const [mode, setMode] = useState<View["mode"]>(apps && apps.length > 1 ? "all" : "solo");
   const [focus, setFocus] = useState(0);
   const [cmd, setCmd] = useState<SceneCmd>({ n: 0, kind: "fit" });
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [freshId, setFreshId] = useState<string | null>(null);
   const [hiring, setHiring] = useState(false);
+  const [removing, setRemoving] = useState<string | null>(null);
   const [organizing, setOrganizing] = useState(false);
   const [editingMe, setEditingMe] = useState(false);
   const myLook = useMyLook(companyId, settings.accent);
   const [inboxOpen, setInboxOpen] = useState(false);
+  const soundOn = useSoundOn();
+  const [styleOpen, setStyleOpen] = useState(true);
+  const [leftTab, setLeftTab] = useState<"asistentes" | "avisos">("asistentes");
   const [noticeId, setNoticeId] = useState<string | null>(null);
   const [near, setNear] = useState<string | null>(null);
   const [filterId, setFilterId] = useState("");
@@ -66,6 +93,13 @@ export function Office({ companyId, companyName, actor }: { companyId: string; c
   const floors = config.floors.length;
   const view: View = useMemo(() => ({ mode, focus: Math.min(focus, floors - 1) }), [mode, focus, floors]);
   const lay = useMemo(() => buildLayout(config, view), [config, view]);
+  // Each floor has its own scenery; seen from outside (all floors) the office's own applies.
+  const viewEnv: Env = mode === "solo" ? envOf(config, view.focus) : config.env;
+  const appsKey = apps ? JSON.stringify(apps) : "";
+  useEffect(() => {
+    if (apps) syncApps(apps);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- appsKey stands for apps
+  }, [appsKey, syncApps]);
   const places = useMemo(() => placements(list, config, lay), [list, config, lay]);
   const floorOf = useCallback((areaId: string) => areaInfo(config, areaId)?.floor ?? 0, [config]);
   const visible = list.filter((a) => lay.shown.includes(floorOf(a.areaId)));
@@ -73,16 +107,17 @@ export function Office({ companyId, companyName, actor }: { companyId: string; c
   const waitingByFloor = useMemo(() => config.floors.map((_, f) => open.filter((n) => floorOf(list.find((a) => a.id === n.assistantId)?.areaId ?? "") === f).length), [config, open, list, floorOf]);
 
   // "+ Contratar" hangs over the desk the next hire gets, but only when that desk is in view.
-  const free = useMemo(() => freeSeats(config, list)[0] ?? null, [config, list]);
+  const free = useMemo(() => {
+    const all = freeSeats(config, list);
+    return (mode === "solo" ? all.find((s) => s.floor === lay.focus) : null) ?? all[0] ?? null;
+  }, [config, list, mode, lay.focus]);
   const hireAt = free ? hireSpot(config, lay, free) : null;
   const anchors = useMemo(() => {
     const out: { id: string; pos: [number, number, number] }[] = [];
     if (hireAt) out.push({ id: "hire", pos: hireAt });
+    for (const it of lay.plaza.items) out.push({ id: `zone:${it.id}`, pos: zoneSpot(it.id, lay) });
     for (const f of lay.shown) {
       if (mode === "solo") {
-        out.push({ id: `zone:cafe:${f}`, pos: zoneSpot("cafe", f, lay) });
-        out.push({ id: `zone:agua:${f}`, pos: zoneSpot("agua", f, lay) });
-        for (const z of lay.plans[f].zones) out.push({ id: `zone:${z.id}:${f}`, pos: zoneSpot(z.id, f, lay) });
         if (lay.plans[f].areas.length > 1) for (const ap of lay.plans[f].areas) out.push({ id: `area:${ap.id}`, pos: areaSpot(f, ap, lay) });
       } else {
         const o = lay.origin(f);
@@ -98,6 +133,8 @@ export function Office({ companyId, companyName, actor }: { companyId: string; c
   const tabNow: Tab = wide && gl && tab === "lista" ? "oficina" : tab;
   const showScene = gl && tabNow === "oficina";
   const [q, setQ] = useState("");
+  const [bnight, setBnight] = useState(true);
+  const logos = useLogos(config.floors.map((f) => (f.appId ? appLogoId(companyId, f.appId) : "")));
   const stateOf = (a: { id: string; active: boolean }) => (!a.active ? "en pausa" : busyIds.has(a.id) ? "trabajando" : "descansando");
   const send = (kind: SceneCmd["kind"], id?: string) => setCmd((c) => ({ n: c.n + 1, kind, id }));
 
@@ -170,38 +207,41 @@ export function Office({ companyId, companyName, actor }: { companyId: string; c
   
 
   const sceneEl = showScene ? (
-              <div className="office glass" data-env={config.env} onPointerDown={(e) => (e.target as HTMLElement).tagName === "CANVAS" && (document.activeElement as HTMLElement | null)?.blur?.()} role="group" aria-label="Tu oficina en 3D. Para usarla con teclado, cambia a la vista Lista.">
-                <OfficeScene list={list} busyIds={busyIds} waitingIds={waitingIds} layout={lay} env={config.env} cfg={config} places={places} selectedId={selectedId} freshId={freshId} onSelect={select} layer={layer} anchors={anchors} cmd={cmd} keysOn={keysOn} onNear={setNear} me={myLook} initial={initial} accent={settings.accent} dark={dark} reduced={reduced} />
+              <div className="office glass" data-env={viewEnv} onPointerDown={(e) => (e.target as HTMLElement).tagName === "CANVAS" && (document.activeElement as HTMLElement | null)?.blur?.()} role="group" aria-label="Tu oficina en 3D. Para usarla con teclado, cambia a la vista Lista.">
+                {(mode === "all" || viewEnv === "oficina") && <div className={`osky ${dark ? "osky--night" : ""}`} aria-hidden />}
+                <OfficeScene logos={logos} list={list} busyIds={busyIds} waitingIds={waitingIds} layout={lay} env={viewEnv} cfg={config} places={places} selectedId={selectedId} freshId={freshId} onSelect={select} layer={layer} anchors={anchors} cmd={cmd} keysOn={keysOn} onNear={setNear} me={myLook} initial={initial} accent={settings.accent} dark={dark} reduced={reduced} />
                 <div className="office__labels" ref={setLayer}>
                   {visible.map((a) => (
                     <span key={a.id} data-anchor={a.id} className="otag olabel" data-on={a.active} data-sel={a.id === selectedId} aria-hidden>
                       <i />
                       {a.name}
-                      {a.active && busyIds.has(a.id) ? <Activity a={a} reduced={reduced} /> : <em>{stateOf(a)}</em>}
                     </span>
                   ))}
                   {visible
                     .filter((a) => waitingIds.has(a.id))
-                    .map((a) => (
-                      <button key={`w${a.id}`} type="button" data-anchor={`${a.id}:alert`} className="oalert olabel" aria-label={`${a.name} tiene algo que decirte`} onClick={() => setNoticeId(open.find((n) => n.assistantId === a.id)?.id ?? null)}>
-                        !
-                      </button>
-                    ))}
+                    .map((a) => {
+                      const n = open.find((x) => x.assistantId === a.id);
+                      return mode === "solo" && n ? (
+                        <button key={`w${a.id}`} type="button" data-anchor={`${a.id}:alert`} className="obubble olabel" aria-label={`${a.name} te escribe: ${n.text}`} onClick={() => setNoticeId(n.id)}>
+                          <span className="obubble__who">{a.name}{open.filter((x) => x.assistantId === a.id).length > 1 ? ` · ${open.filter((x) => x.assistantId === a.id).length}` : ""}</span>
+                          <span className="obubble__txt">{n.text}</span>
+                          <span className="obubble__cta">Responder →</span>
+                        </button>
+                      ) : (
+                        <button key={`w${a.id}`} type="button" data-anchor={`${a.id}:alert`} className="oalert olabel" aria-label={`${a.name} tiene algo que decirte`} onClick={() => setNoticeId(n?.id ?? null)}>
+                          !
+                        </button>
+                      );
+                    })}
                   <span data-anchor="me" className="ome olabel" aria-hidden>
                     Tú
                   </span>
+                  {lay.plaza.items.map((it) => (
+                    <span key={`z${it.id}`} data-anchor={`zone:${it.id}`} className="olabel ozone" aria-hidden>
+                      {it.id === "cafe" || it.id === "agua" ? ENVS[viewEnv][it.id] : ZONES[it.id].label}
+                    </span>
+                  ))}
                   {mode === "solo" && lay.shown.flatMap((f) => [
-                    <span key={`c${f}`} data-anchor={`zone:cafe:${f}`} className="olabel ozone" aria-hidden>
-                      {ENVS[config.env].cafe}
-                    </span>,
-                    <span key={`a${f}`} data-anchor={`zone:agua:${f}`} className="olabel ozone" aria-hidden>
-                      {ENVS[config.env].agua}
-                    </span>,
-                    ...lay.plans[f].zones.map((z) => (
-                      <span key={`z${z.id}${f}`} data-anchor={`zone:${z.id}:${f}`} className="olabel ozone" aria-hidden>
-                        {ZONES[z.id].label}
-                      </span>
-                    )),
                     ...(lay.plans[f].areas.length > 1 ? lay.plans[f].areas.map((ap) => (
                       <span key={ap.id} data-anchor={`area:${ap.id}`} className="olabel oarea" aria-hidden>
                         {config.floors[f].areas.find((x) => x.id === ap.id)?.name}
@@ -209,9 +249,13 @@ export function Office({ companyId, companyName, actor }: { companyId: string; c
                     )) : []),
                   ])}
                   {mode === "all" && lay.shown.map((f) => (
-                    <span key={`f${f}`} data-anchor={`floor:${f}`} className="olabel oarea" aria-hidden>
-                      {config.floors[f].name}
-                    </span>
+                    <button type="button" key={`f${f}`} data-anchor={`floor:${f}`} className="olabel oarea ofloorbtn" onClick={() => (setMode("solo"), setFocus(f))} aria-label={`Entrar a la oficina ${config.floors[f].name}`}>
+                      {logos[f] && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={logos[f]} alt="" width={16} height={16} style={{ objectFit: "contain", marginRight: 6, verticalAlign: "-3px", display: "inline-block" }} />
+                      )}
+                      {config.floors[f].name} →
+                    </button>
                   ))}
                   {hireAt && !full && list.length > 0 && (
                     <button type="button" data-anchor="hire" className="ohire olabel" onClick={() => setHiring(true)}>
@@ -219,6 +263,32 @@ export function Office({ companyId, companyName, actor }: { companyId: string; c
                     </button>
                   )}
                 </div>
+                {mode === "solo" && tabNow === "oficina" && (
+                  <div className="ostyle">
+                    <button type="button" className="ostyle__tog" aria-expanded={styleOpen} aria-controls="ostyle-body" onClick={() => setStyleOpen((v) => !v)}>
+                      <i aria-hidden style={{ background: ENVS[viewEnv].dot }} />
+                      <span>Estilo · {ENVS[viewEnv].label}</span>
+                      <b aria-hidden>{styleOpen ? "Ocultar" : "Cambiar"}</b>
+                    </button>
+                    {styleOpen && (
+                      <div id="ostyle-body" className="ostyle__body">
+                        {ENV_GROUPS.map((g) => (
+                          <div key={g.label} role="group" aria-label={g.label}>
+                            <p>{g.label}</p>
+                            <div>
+                              {g.ids.map((e) => (
+                                <button key={e} type="button" aria-pressed={viewEnv === e} data-tip={ENVS[e].hint} data-tip-pos="left" onClick={() => setFloorEnv(view.focus, e)}>
+                                  <i aria-hidden style={{ background: ENVS[e].dot }} />
+                                  {ENVS[e].label}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
                 <p className="ohint glass" aria-live="polite">
                   {nearA ? (
                     <>
@@ -226,7 +296,7 @@ export function Office({ companyId, companyName, actor }: { companyId: string; c
                     </>
                   ) : (
                     <>
-                      <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> caminar · doble clic para ir · arrastra para mover · rueda para acercar
+                      <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> caminar · doble clic para ir · arrastra para girar 360° · Shift o clic derecho para mover · rueda o pellizco para acercar
                     </>
                   )}
                 </p>
@@ -243,28 +313,6 @@ export function Office({ companyId, companyName, actor }: { companyId: string; c
               </div>
   ) : null;
 
-  const panelEl = selected ? (
-    <AssistantPanel
-      key={selected.id}
-      a={selected}
-      cfg={config}
-      list={list}
-      notice={open.find((n) => n.assistantId === selected.id) ?? null}
-      onOpenNotice={() => setNoticeId(open.find((n) => n.assistantId === selected.id)?.id ?? null)}
-      onSimulate={() => simulate([selected.id])}
-      onMove={(s) => moveTo(selected.id, s)}
-      onFind={() => (setSelectedId(null), goTo(selected.id))}
-      env={config.env}
-      initial={initial}
-      events={events}
-      pending={pending.get(selected.id) ?? 0}
-      onCloseOrder={(id) => setOrderStatus(companyId, id, "hecha", actor)}
-      onChange={(p) => update(selected.id, p)}
-      onOrder={(t) => order(selected.id, t)}
-      onRemove={() => (remove(selected.id), setSelectedId(null))}
-      onHistory={() => (setFilterId(selected.id), setSelectedId(null), setTab("historial"))}
-    />
-  ) : null;
 
   const matches = (a: { name: string; role?: string }) => !q.trim() || `${a.name} ${a.role ?? ""}`.toLowerCase().includes(q.trim().toLowerCase());
   const rows = list.filter(matches);
@@ -273,6 +321,46 @@ export function Office({ companyId, companyName, actor }: { companyId: string; c
     if (tabNow === "oficina") goTo(id);
   };
   const sub = (a: (typeof list)[number]) => [a.role, seatLabel(config, a)].filter(Boolean).join(" · ");
+
+  const selEl = (
+      selected && !inboxOpen && (
+        <Modal side title={selected.name} subtitle={[selected.role, seatLabel(config, selected)].filter(Boolean).join(" · ")} icon={<Avatar look={selected.look} initial={initial} size={56} label={selected.name} />} onClose={() => setSelectedId(null)} labelId="card-title" action={<button type="button" className="tool tool--danger" aria-label={`Quitar a ${selected.name}`} data-tip={`Quitar a ${selected.name}|Libera su puesto y borra su configuración`} data-tip-pos="bottom" onClick={() => setRemoving(selected.id)}><IconTrash size={18} /></button>}>
+          <AssistantPanel
+            key={selected.id}
+            a={selected}
+            cfg={config}
+            list={list}
+            notice={open.find((n) => n.assistantId === selected.id) ?? null}
+            onOpenNotice={() => setNoticeId(open.find((n) => n.assistantId === selected.id)?.id ?? null)}
+            onSimulate={() => simulate([selected.id])}
+            onMove={(s) => moveTo(selected.id, s)}
+            onFind={() => (setSelectedId(null), goTo(selected.id))}
+            env={viewEnv}
+            initial={initial}
+            events={events}
+            pending={pending.get(selected.id) ?? 0}
+            onCloseOrder={(id) => setOrderStatus(companyId, id, "hecha", actor)}
+            onChange={(p) => update(selected.id, p)}
+            onOrder={(t) => order(selected.id, t)}
+            onRemove={() => setRemoving(selected.id)}
+            onHistory={() => (setFilterId(selected.id), setSelectedId(null), setTab("historial"))}
+          />
+        </Modal>
+      )
+  );
+
+  const toRemove = removing ? list.find((x) => x.id === removing) : null;
+  const removeEl = toRemove ? (
+    <Modal title={`¿Quitar a ${toRemove.name}?`} subtitle="Esta acción no se puede deshacer" icon={<Avatar look={toRemove.look} initial={initial} size={56} label={toRemove.name} />} onClose={() => setRemoving(null)} labelId="remove-title">
+      <p className="text-sm text-muted">Se borra su configuración y su historial de avisos, y su puesto queda libre para otro asistente.</p>
+      <div className="mt-5 flex justify-end gap-2">
+        <button type="button" className="cbtn" autoFocus onClick={() => setRemoving(null)}>
+          Cancelar
+        </button>
+        <DangerBtn onClick={() => (remove(toRemove.id), setRemoving(null), setSelectedId(null))}>Sí, quitar a {toRemove.name}</DangerBtn>
+      </div>
+    </Modal>
+  ) : null;
 
   const wideEl = wide ? (
       <div className="owork">
@@ -285,10 +373,30 @@ export function Office({ companyId, companyName, actor }: { companyId: string; c
                 {list.length} de {capacity} puestos
               </p>
             </div>
-            <button type="button" className="cbtn cbtn--primary" disabled={full} onClick={() => setHiring(true)} data-tip={full ? "Todos los puestos están ocupados: agrega puestos o un piso en «Organizar»" : undefined} data-tip-pos="bottom" data-tip-align="end">
+            <button type="button" className="cbtn cbtn--primary" disabled={full} onClick={() => setHiring(true)} data-tip={full ? "Todos los puestos están ocupados: agrega puestos en «Editar oficina»" : undefined} data-tip-pos="bottom" data-tip-align="end">
               + Contratar
             </button>
           </div>
+          <div className="olist__tabs" role="tablist" aria-label="Asistentes o avisos">
+            <button type="button" role="tab" aria-selected={leftTab === "asistentes"} onClick={() => setLeftTab("asistentes")}>
+              Asistentes
+            </button>
+            <button type="button" role="tab" aria-selected={leftTab === "avisos"} onClick={() => setLeftTab("avisos")}>
+              Te toca
+              {open.length > 0 && <span className="olist__count">{open.length}</span>}
+            </button>
+          </div>
+          {leftTab === "avisos" ? (
+            <>
+              <div className="olist__scroll">
+                <InboxPanel notices={notices} list={list} cfg={config} onOpen={setNoticeId} onGo={(id) => (select(id), goTo(id))} />
+              </div>
+              <button type="button" className="cbtn" onClick={simulateSome} disabled={list.length === 0} data-tip="Simula que algunos asistentes quieren decirte algo. Los avisos reales llegan cuando el servidor esté conectado." data-tip-pos="top">
+                Simular avisos
+              </button>
+            </>
+          ) : (
+            <>
           <label className="olist__search">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
               <circle cx="11" cy="11" r="7" />
@@ -321,30 +429,22 @@ export function Office({ companyId, companyName, actor }: { companyId: string; c
               ))}
             </ul>
           )}
+            </>
+          )}
         </aside>
 
         <section className="omain" aria-label="Tu oficina">
           <div className="otool">
-            <Tabs<Tab> label="Cómo ver tu oficina" value={tabNow} onChange={setTab} tabs={[gl ? { id: "oficina" as const, label: "Oficina" } : { id: "lista" as const, label: "Lista" }, { id: "historial", label: "Historial" }]} />
+            <Tabs<Tab> label="Cómo ver tu oficina" value={tabNow} onChange={setTab} tabs={[...(gl ? [{ id: "oficina" as const, label: "Oficinas" }, ...(apps ? [{ id: "edificio" as const, label: "Edificio" }] : [])] : [{ id: "lista" as const, label: "Lista" }]), { id: "historial", label: "Historial" }]} />
             <div className="otool__right">
               {tabNow !== "historial" && (
                 <>
-                  <label className="otool__env">
-                    <span id="env-label">Escenario</span>
-                    <select id="env-select" aria-labelledby="env-label" className="input" value={config.env} onChange={(e) => setEnv(e.target.value as Env)}>
-                      {ENV_GROUPS.map((g) => (
-                        <optgroup key={g.label} label={g.label}>
-                          {g.ids.map((e) => (
-                            <option key={e} value={e}>
-                              {ENVS[e].label}
-                            </option>
-                          ))}
-                        </optgroup>
-                      ))}
-                    </select>
-                  </label>
-                  <button type="button" className="cbtn" onClick={() => setOrganizing(true)} data-tip={`${floors} ${floors === 1 ? "piso" : "pisos"} · ${totalDesks(config)} puestos${floors >= MAX_FLOORS ? " (máximo)" : ""}`} data-tip-pos="bottom" data-tip-align="end">
-                    Organizar
+                  
+                  <button type="button" className="cbtn" aria-pressed={soundOn} onClick={() => (setSoundOn(!soundOn), !soundOn && playChime())} data-tip={soundOn ? "Silenciar los avisos" : "Activar el sonido de los avisos"} data-tip-pos="bottom">
+                    {soundOn ? "Sonido: sí" : "Sonido: no"}
+                  </button>
+                  <button type="button" className="cbtn" onClick={() => setOrganizing(true)} data-tip="Puestos, áreas y zonas de esta oficina" data-tip-pos="bottom" data-tip-align="end">
+                    {apps ? "Editar oficina" : "Organizar"}
                   </button>
                 </>
               )}
@@ -355,11 +455,24 @@ export function Office({ companyId, companyName, actor }: { companyId: string; c
               <div className="omain__scroll">
                 <TraceView events={events} onClose={(id) => setOrderStatus(companyId, id, "hecha", actor)} assistants={list.map((a) => ({ id: a.id, name: a.name }))} filterId={filterId} onFilter={setFilterId} />
               </div>
+            ) : gl && tabNow === "edificio" ? (
+              <div className={`obuilding ${bnight ? "obuilding--night" : ""}`} role="group" aria-label="Tu edificio en 3D: un piso por app. Arrastra para girarlo y toca un piso para entrar.">
+                <button type="button" className="obuilding__tog" aria-pressed={bnight} onClick={() => setBnight((v) => !v)}>{bnight ? "Noche" : "Día"}</button>
+                <BuildingScene logos={logos} night={bnight} cfg={config} list={list} companyName={companyName} focus={view.focus} dark={dark} onPick={(f) => (setMode("solo"), setFocus(f), setTab("oficina"))} />
+              </div>
             ) : showScene ? (
               <>
                 {sceneEl}
                 <div className="ofloat ofloat--tl">
-                  <FloorNav cfg={config} counts={counts} waiting={waitingByFloor} view={view} onPick={(v) => (setMode(v.mode), setFocus(v.focus))} />
+                  {apps ? (
+                    mode === "solo" && floors > 1 && (
+                      <button type="button" className="cbtn glass-pill" onClick={() => setMode("all")}>
+                        ← Toda la empresa
+                      </button>
+                    )
+                  ) : (
+                    <FloorNav cfg={config} counts={counts} waiting={waitingByFloor} view={view} onPick={(v) => (setMode(v.mode), setFocus(v.focus))} />
+                  )}
                 </div>
                 <div className="ofloat ofloat--br glass" role="group" aria-label="Mover la cámara">
                   <button type="button" className="otbtn" onClick={() => send("out")} aria-label="Alejar" data-tip="Alejar" data-tip-pos="top">
@@ -402,44 +515,12 @@ export function Office({ companyId, companyName, actor }: { companyId: string; c
           </div>
         </section>
 
-        <aside className="odockr" aria-label={selected ? `Ficha de ${selected.name}` : "Te toca"}>
-          {selected ? (
-            <>
-              <header className="odockr__head">
-                <Avatar look={selected.look} initial={initial} size={44} label={selected.name} />
-                <div className="min-w-0 flex-1">
-                  <h2>{selected.name}</h2>
-                  <p>{sub(selected)}</p>
-                </div>
-                <button type="button" className="tool" onClick={() => setSelectedId(null)} aria-label="Cerrar ficha" data-tip="Cerrar" data-tip-pos="left">
-                  <IconX size={18} />
-                </button>
-              </header>
-              <div className="odockr__body">{panelEl}</div>
-            </>
-          ) : (
-            <>
-              <header className="odockr__head">
-                <div className="min-w-0 flex-1">
-                  <h2>Te toca</h2>
-                  <p>{open.length === 0 ? "Nadie espera nada de ti." : `${open.length} ${open.length === 1 ? "aviso" : "avisos"} de tus asistentes`}</p>
-                </div>
-              </header>
-              <div className="odockr__body">
-                <InboxPanel notices={notices} list={list} cfg={config} onOpen={setNoticeId} onGo={(id) => (select(id), goTo(id))} />
-              </div>
-              <footer className="odockr__foot">
-                <button type="button" className="cbtn" onClick={simulateSome} disabled={list.length === 0} data-tip="Simula que algunos asistentes quieren decirte algo. Los avisos reales llegan cuando el servidor lo permita." data-tip-pos="top">
-                  Simular avisos
-                </button>
-              </footer>
-            </>
-          )}
-        </aside>
 
-        {hiring && <Hire list={list} cfg={config} preferred={free} initial={initial} onCancel={() => setHiring(false)} onHire={onHire} />}
+        {selEl}
+        {removeEl}
+      {hiring && <Hire list={list} cfg={config} preferred={free} initial={initial} onCancel={() => setHiring(false)} onHire={onHire} />}
         {editingMe && <MyLook look={myLook} initial={initial} onSave={(l) => (saveMyLook(companyId, l), setEditingMe(false))} onClose={() => setEditingMe(false)} />}
-        {organizing && <OrganizeDialog cfg={config} list={list} ops={{ addFloor, renameFloor, setZones, addArea, updateArea, removeArea, removeFloor }} onClose={() => setOrganizing(false)} />}
+        {organizing && <OrganizeDialog companyId={companyId} byApp={!!apps} only={apps && mode === "solo" ? view.focus : undefined} cfg={config} list={list} ops={{ addFloor, renameFloor, setCommons, setFloorEnv, addArea, updateArea, removeArea, removeFloor }} onClose={() => setOrganizing(false)} />}
         {noticeOpen && <NoticeDialog notice={noticeOpen} a={list.find((a) => a.id === noticeOpen.assistantId)} initial={initial} onAnswer={answer} onClose={() => setNoticeId(null)} onGo={() => (setNoticeId(null), select(noticeOpen.assistantId), goTo(noticeOpen.assistantId))} />}
       </div>
   ) : null;
@@ -456,7 +537,7 @@ export function Office({ companyId, companyName, actor }: { companyId: string; c
             value={tab}
             onChange={setTab}
             tabs={[
-              ...(gl ? [{ id: "oficina" as const, label: "Oficina" }] : []),
+              ...(gl ? [{ id: "oficina" as const, label: "Oficinas" }, ...(apps ? [{ id: "edificio" as const, label: "Edificio" }] : [])] : []),
               { id: "lista", label: "Lista", badge: list.length || undefined },
               { id: "historial", label: "Historial" },
             ]}
@@ -469,7 +550,7 @@ export function Office({ companyId, companyName, actor }: { companyId: string; c
           <button type="button" className="cbtn" onClick={() => setInboxOpen((o) => !o)} aria-pressed={inboxOpen}>
             Te toca{open.length > 0 && <b className="ml-1.5 rounded-full bg-[#ef4444] px-1.5 text-[12px] text-white">{open.length}</b>}
           </button>
-          <button type="button" className="cbtn cbtn--primary glass-pill" disabled={full} onClick={() => setHiring(true)} data-tip={full ? "Todos los puestos están ocupados: agrega puestos o un piso en «Organizar»" : undefined} data-tip-pos="bottom" data-tip-align="end">
+          <button type="button" className="cbtn cbtn--primary glass-pill" disabled={full} onClick={() => setHiring(true)} data-tip={full ? "Todos los puestos están ocupados: agrega puestos en «Editar oficina»" : undefined} data-tip-pos="bottom" data-tip-align="end">
             Contratar
           </button>
         </div>
@@ -479,25 +560,11 @@ export function Office({ companyId, companyName, actor }: { companyId: string; c
         <div className="grid gap-2.5" role="group" aria-label="Cómo es tu oficina">
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm text-muted" id="env-label">
-                Escenario
-              </span>
-              <select id="env-select" aria-labelledby="env-label" className="input !h-9 !w-auto !py-1.5 !pr-12" value={config.env} onChange={(e) => setEnv(e.target.value as Env)}>
-                {ENV_GROUPS.map((g) => (
-                  <optgroup key={g.label} label={g.label}>
-                    {g.ids.map((e) => (
-                      <option key={e} value={e}>
-                        {ENVS[e].label}
-                      </option>
-                    ))}
-                  </optgroup>
-                ))}
-              </select>
-              <span className="hidden text-[13px] text-subtle sm:inline">{ENVS[config.env].hint}</span>
+              
             </div>
             <div className="flex items-center gap-2">
               <button type="button" className="cbtn" onClick={() => setOrganizing(true)}>
-                Organizar pisos y áreas
+                {apps ? "Editar oficina" : "Organizar pisos y áreas"}
               </button>
               <span className="text-[13px] text-subtle">
                 {floors} {floors === 1 ? "piso" : "pisos"} · {totalDesks(config)} puestos
@@ -508,7 +575,15 @@ export function Office({ companyId, companyName, actor }: { companyId: string; c
 
           {showScene && (
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <FloorNav cfg={config} counts={counts} waiting={waitingByFloor} view={view} onPick={(v) => (setMode(v.mode), setFocus(v.focus))} />
+              {apps ? (
+                mode === "solo" && floors > 1 && (
+                  <button type="button" className="cbtn" onClick={() => setMode("all")}>
+                    ← Toda la empresa
+                  </button>
+                )
+              ) : (
+                <FloorNav cfg={config} counts={counts} waiting={waitingByFloor} view={view} onPick={(v) => (setMode(v.mode), setFocus(v.focus))} />
+              )}
               <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Mover la cámara">
                 <button type="button" className={tool} onClick={() => send("out")} aria-label="Alejar" data-tip="Alejar" data-tip-pos="bottom">
                   −
@@ -545,7 +620,12 @@ export function Office({ companyId, companyName, actor }: { companyId: string; c
       ) : (
         <div className="grid gap-4">
           <div className="min-w-0">
-            {showScene ? (
+            {gl && tabNow === "edificio" ? (
+              <div className={`obuilding ${bnight ? "obuilding--night" : ""}`} role="group" aria-label="Tu edificio en 3D: un piso por app. Arrastra para girarlo y toca un piso para entrar.">
+                <button type="button" className="obuilding__tog" aria-pressed={bnight} onClick={() => setBnight((v) => !v)}>{bnight ? "Noche" : "Día"}</button>
+                <BuildingScene logos={logos} night={bnight} cfg={config} list={list} companyName={companyName} focus={view.focus} dark={dark} onPick={(f) => (setMode("solo"), setFocus(f), setTab("oficina"))} />
+              </div>
+            ) : showScene ? (
               sceneEl
             ) : list.length === 0 ? (
               <section className="glass panel text-center" aria-label="Oficina vacía">
@@ -569,33 +649,11 @@ export function Office({ companyId, companyName, actor }: { companyId: string; c
           <InboxPanel notices={notices} list={list} cfg={config} onOpen={setNoticeId} onGo={(id) => (setInboxOpen(false), select(id), goTo(id))} />
         </Modal>
       )}
-      {selected && !inboxOpen && (
-        <Modal title={selected.name} subtitle={[selected.role, seatLabel(config, selected)].filter(Boolean).join(" · ")} icon={<Avatar look={selected.look} initial={initial} size={56} label={selected.name} />} onClose={() => setSelectedId(null)} labelId="card-title">
-          <AssistantPanel
-            key={selected.id}
-            a={selected}
-            cfg={config}
-            list={list}
-            notice={open.find((n) => n.assistantId === selected.id) ?? null}
-            onOpenNotice={() => setNoticeId(open.find((n) => n.assistantId === selected.id)?.id ?? null)}
-            onSimulate={() => simulate([selected.id])}
-            onMove={(s) => moveTo(selected.id, s)}
-            onFind={() => (setSelectedId(null), goTo(selected.id))}
-            env={config.env}
-            initial={initial}
-            events={events}
-            pending={pending.get(selected.id) ?? 0}
-            onCloseOrder={(id) => setOrderStatus(companyId, id, "hecha", actor)}
-            onChange={(p) => update(selected.id, p)}
-            onOrder={(t) => order(selected.id, t)}
-            onRemove={() => (remove(selected.id), setSelectedId(null))}
-            onHistory={() => (setFilterId(selected.id), setSelectedId(null), setTab("historial"))}
-          />
-        </Modal>
-      )}
+      {selEl}
+      {removeEl}
       {hiring && <Hire list={list} cfg={config} preferred={free} initial={initial} onCancel={() => setHiring(false)} onHire={onHire} />}
       {editingMe && <MyLook look={myLook} initial={initial} onSave={(l) => (saveMyLook(companyId, l), setEditingMe(false))} onClose={() => setEditingMe(false)} />}
-      {organizing && <OrganizeDialog cfg={config} list={list} ops={{ addFloor, renameFloor, setZones, addArea, updateArea, removeArea, removeFloor }} onClose={() => setOrganizing(false)} />}
+      {organizing && <OrganizeDialog companyId={companyId} byApp={!!apps} only={apps && mode === "solo" ? view.focus : undefined} cfg={config} list={list} ops={{ addFloor, renameFloor, setCommons, setFloorEnv, addArea, updateArea, removeArea, removeFloor }} onClose={() => setOrganizing(false)} />}
       {noticeOpen && <NoticeDialog notice={noticeOpen} a={list.find((a) => a.id === noticeOpen.assistantId)} initial={initial} onAnswer={answer} onClose={() => setNoticeId(null)} onGo={() => (setNoticeId(null), select(noticeOpen.assistantId), goTo(noticeOpen.assistantId))} />}
     </div>
   );

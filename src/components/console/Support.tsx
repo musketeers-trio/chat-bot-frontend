@@ -37,7 +37,7 @@ function Row({ t, role, active, onOpen }: { t: Ticket; role: Role; active: boole
           {role === "super" ? `${t.companyName} · ` : ""}
           {CATEGORIES[t.category].label} · {fmtAgo(t.updatedAt)}
         </small>
-        {last && <small className="tk__last">{last.from === "team" ? "Equipo de Musk: " : role === "super" ? "" : "Tú: "}{last.text}</small>}
+        {last && <small className="tk__last">{last.from === "team" ? "Equipo de Maker: " : role === "super" ? "" : "Tú: "}{last.text}</small>}
       </span>
       <StatusTag s={t.status} />
       <IconChevron size={16} />
@@ -110,7 +110,7 @@ function Thread({ t, role, onBack }: { t: Ticket; role: Role; onBack: () => void
               {m.text}
             </p>
             <small className="text-subtle">
-              {m.from === "team" ? "Equipo de Musk" : role === "super" ? t.companyName : "Tú"} · {fmtAgo(m.at)}
+              {m.from === "team" ? "Equipo de Maker" : role === "super" ? t.companyName : "Tú"} · {fmtAgo(m.at)}
             </small>
           </div>
         ))}
@@ -153,7 +153,7 @@ function Unavailable() {
   return (
     <section className="glass panel" aria-label="Soporte">
       <h2 className="text-lg font-semibold">Soporte aún no está disponible</h2>
-      <p className="mt-1 text-sm text-muted">Estamos terminando de conectarlo. Mientras tanto, escríbele directamente al equipo de Musk.</p>
+      <p className="mt-1 text-sm text-muted">Estamos terminando de conectarlo. Mientras tanto, escríbele directamente al equipo de Maker.</p>
     </section>
   );
 }
@@ -266,7 +266,7 @@ export function CompanySupport({ initialId }: { initialId?: string }) {
   );
 }
 
-/* ---------- the Musk team: inbox ---------- */
+/* ---------- the Maker team: inbox ---------- */
 
 type Filter = "pendientes" | "respondidos" | "resueltos" | "todos";
 

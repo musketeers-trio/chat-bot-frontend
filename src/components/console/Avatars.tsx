@@ -664,7 +664,7 @@ function Editor({
       {asking && (
           <ConfirmDialog
             title={`¿Borrar el avatar «${saved.name}»?`}
-            effects={["Los Dots que lo usan se quedan sin avatar y muestran el personaje de Musk.", "Se borran sus imágenes y las caras de cada emoción."]}
+            effects={["Los Dots que lo usan se quedan sin avatar y muestran el personaje de Maker.", "Se borran sus imágenes y las caras de cada emoción."]}
             reversible="No se puede deshacer. Para recuperarlo tendrías que subir o elegir el avatar otra vez."
             confirmLabel="Borrar avatar"
             onCancel={() => setAsking(false)}

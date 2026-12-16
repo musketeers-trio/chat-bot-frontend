@@ -1,5 +1,5 @@
 /*!
- * Musk chat loader. Dependency-free, no build step.
+ * Maker chat loader. Dependency-free, no build step.
  *
  *   <script src="https://<chat domain>/embed.js" async></script>
  *   <script>
@@ -15,7 +15,7 @@
  * exact origin, and is never stored here. Protocol: see src/lib/embed-protocol.ts (a test keeps the
  * message names below identical to that module).
  *
- * The floating launcher is Musk himself: a tiny page of the chat (`/embed/launcher`) shown in its own
+ * The floating launcher is Maker himself: a tiny page of the chat (`/embed/launcher`) shown in its own
  * small iframe, because this file cannot render React. If it does not load in a few seconds, a plain
  * accessible button is shown instead so the chat can always be opened.
  */
@@ -80,7 +80,7 @@
     var inline = options.container instanceof HTMLElement;
     var iframe = null;
     var panel = null;
-    var launcher = null; // the iframe with Musk, or the plain fallback button
+    var launcher = null; // the iframe with Maker, or the plain fallback button
     var launcherFrame = null;
     var launcherReady = false;
     var fallbackTimer = null;
@@ -141,7 +141,7 @@
       if (launcherFrame && launcherFrame.contentWindow) launcherFrame.contentWindow.postMessage(message, CHAT_ORIGIN);
     }
 
-    // Musk's eyes follow the pointer even outside his small iframe: forward where it is (no content, just coordinates).
+    // Maker's eyes follow the pointer even outside his small iframe: forward where it is (no content, just coordinates).
     function onPointerMove(event) {
       lastPointer = event;
       if (pointerFrame || !launcherReady) return;
@@ -227,7 +227,7 @@
     }
 
     function plainLauncher() {
-      // Fallback only: used when Musk's launcher page cannot load.
+      // Fallback only: used when Maker's launcher page cannot load.
       if (launcherFrame && launcherFrame.parentNode) launcherFrame.parentNode.removeChild(launcherFrame);
       launcherFrame = null;
       launcher = document.createElement("button");
@@ -261,7 +261,7 @@
     } else {
       launcherFrame = document.createElement("iframe");
       launcherFrame.src = CHAT_ORIGIN + "/embed/launcher?company=" + encodeURIComponent(options.company);
-      launcherFrame.title = "Musk: abrir el chat";
+      launcherFrame.title = "Maker: abrir el chat";
       launcherFrame.setAttribute("allow", "");
       launcherFrame.setAttribute("referrerpolicy", "no-referrer");
       style(launcherFrame, {

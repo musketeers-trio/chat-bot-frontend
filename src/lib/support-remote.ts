@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Support tickets between a company and the Musk team. Everything goes through /api/backend/support/*;
+ * Support tickets between a company and the Maker team. Everything goes through /api/backend/support/*;
  * the backend decides who sees what (a company only its own tickets, the team all of them) and what is
  * "unread" for the person asking. Contract: docs/support-contract.md.
  *

@@ -13,7 +13,7 @@ export type Surface = "flat" | "glass" | "liquid";
 export type AmbientStyle = "aurora" | "off";
 
 export type Settings = {
-  /** Assistant name: fixed, it's the product ("Musk") */
+  /** Assistant name: fixed, it's the product ("Maker") */
   name: string;
   /** How the assistant calls you ("Pablo"); "" = no name */
   userName: string;
@@ -48,7 +48,7 @@ export type Settings = {
 };
 
 export const DEFAULTS: Settings = {
-  name: "Musk",
+  name: "Maker",
   userName: "",
   subtitle: "Escríbeme o háblame con el botón de voz. Guardo cada conversación para que la retomes cuando quieras.",
   starters: ["¿Qué puedes hacer?", "Dame una idea creativa", "Ayúdame a escribir un correo", "Resume un texto por mí"],

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CHANNELS, areaInfo, restLabel, seatLabel, type Assistant, type Channel, type Env, type Look, type OfficeConfig, type Rest, type Seat } from "@/lib/assistants";
+import { CHANNELS, restLabel, seatLabel, type Assistant, type Channel, type Env, type Look, type OfficeConfig, type Rest, type Seat } from "@/lib/assistants";
 import type { Notice } from "@/lib/office-inbox";
 import type { TraceEvent } from "@/lib/office-trace";
 import { TONES, type Tone } from "@/lib/settings";
@@ -24,7 +24,6 @@ const Block = ({ title, children }: { title: string; children: React.ReactNode }
 export function AssistantPanel({ a, cfg, list, notice, onOpenNotice, onSimulate, onMove, onFind, env, initial, events, pending, onCloseOrder, onChange, onOrder, onRemove, onHistory }: { a: Assistant; cfg: OfficeConfig; list: Assistant[]; notice: Notice | null; onOpenNotice: () => void; onSimulate: () => void; onMove: (s: Seat) => void; onFind: () => void; env: Env; initial: string; events: TraceEvent[]; pending: number; onCloseOrder: (id: string) => void; onChange: (p: Patch) => void; onOrder: (text: string) => void; onRemove: () => void; onHistory: () => void }) {
   const [name, setName] = useState(a.name);
   const [voiceOpen, setVoiceOpen] = useState(false);
-  const [confirm, setConfirm] = useState(false);
   const [order, setOrder] = useState("");
   const [moving, setMoving] = useState(false);
   const [view, setView] = useState<"actividad" | "ajustes">("actividad");
@@ -32,6 +31,29 @@ export function AssistantPanel({ a, cfg, list, notice, onOpenNotice, onSimulate,
   const mine = events.filter((e) => e.assistantId === a.id);
   const shown = mine.filter((e) => (filter === "todo" ? true : filter === "ordenes" ? e.kind === "order" : e.kind !== "order"));
   const look = (p: Partial<Look>) => onChange({ look: { ...a.look, ...p } });
+
+  const avisos = (
+      <Block title={`Avisos de ${a.name}`}>
+        {notice ? (
+          <div className="grid gap-2 rounded-2xl border border-[#ef4444] bg-[color-mix(in_oklab,#ef4444_8%,transparent)] p-3">
+            <p className="text-sm">{notice.text}</p>
+            <button type="button" className="cbtn cbtn--primary glass-pill self-start" onClick={onOpenNotice}>
+              Responder
+            </button>
+          </div>
+        ) : (
+          <p className="text-sm text-muted">No tiene nada que decirte ahora. Cuando necesite algo, aparece una marca roja sobre su cabeza y en «Te toca».</p>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="cbtn" onClick={onFind}>
+            Ir hacia {a.name}
+          </button>
+          <button type="button" className="cbtn" onClick={onSimulate} data-tip="Los avisos son una simulación hasta que el servidor los envíe" data-tip-pos="top">
+            Simular un aviso
+          </button>
+        </div>
+      </Block>
+  );
 
   return (
     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-5" aria-label={`Ficha de ${a.name}`}>
@@ -50,6 +72,7 @@ export function AssistantPanel({ a, cfg, list, notice, onOpenNotice, onSimulate,
       </div>
       {view === "actividad" ? (
         <>
+      {notice && avisos}
       <Block title={`Historial de ${a.name}`}>
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtrar el historial">
           {([["todo", "Todo"], ["ordenes", "Órdenes"], ["cambios", "Cambios"]] as const).map(([id, label]) => (
@@ -93,26 +116,7 @@ export function AssistantPanel({ a, cfg, list, notice, onOpenNotice, onSimulate,
         </form>
       </Block>
 
-      <Block title={`Avisos de ${a.name}`}>
-        {notice ? (
-          <div className="grid gap-2 rounded-2xl border border-[#ef4444] p-3">
-            <p className="text-sm">{notice.text}</p>
-            <button type="button" className="cbtn cbtn--primary glass-pill self-start" onClick={onOpenNotice}>
-              Responder
-            </button>
-          </div>
-        ) : (
-          <p className="text-sm text-muted">No tiene nada que decirte ahora. Cuando necesite algo, aparece una marca roja sobre su cabeza y en «Te toca».</p>
-        )}
-        <div className="flex flex-wrap gap-2">
-          <button type="button" className="cbtn" onClick={onFind}>
-            Ir hacia {a.name}
-          </button>
-          <button type="button" className="cbtn" onClick={onSimulate} data-tip="Los avisos son una simulación hasta que el servidor los envíe" data-tip-pos="top">
-            Simular un aviso
-          </button>
-        </div>
-      </Block>
+      {!notice && avisos}
 
         </>
       ) : (
@@ -135,7 +139,7 @@ export function AssistantPanel({ a, cfg, list, notice, onOpenNotice, onSimulate,
 
       <Block title="Cuando no tiene nada que hacer">
         <p className="-mt-1 text-sm text-muted">{pending > 0 ? `Tiene ${pending === 1 ? "1 orden abierta" : `${pending} órdenes abiertas`}: se queda en su puesto hasta que las marques como hechas.` : "No tiene órdenes abiertas: sale solo a las zonas comunes y pasea entre ellas."} Este es el lugar que más le gusta.</p>
-        <Chips<Rest> label="Lugar favorito" value={a.rest} onPick={(v) => onChange({ rest: v })} options={(["cafe", "agua", ...(cfg.floors[areaInfo(cfg, a.areaId)?.floor ?? 0]?.zones ?? [])] as Rest[]).map((r) => ({ id: r, label: restLabel(env, r) }))} />
+        <Chips<Rest> label="Lugar favorito" value={a.rest} onPick={(v) => onChange({ rest: v })} options={(["cafe", "agua", ...cfg.commons] as Rest[]).map((r) => ({ id: r, label: restLabel(env, r) }))} />
       </Block>
 
       <Block title="Qué hace">
@@ -177,6 +181,7 @@ export function AssistantPanel({ a, cfg, list, notice, onOpenNotice, onSimulate,
 
       <Block title="Cómo habla">
         <Chips<Tone> label="Forma de hablar" value={a.tone} onPick={(v) => onChange({ tone: v })} options={(Object.keys(TONES) as Tone[]).map((t) => ({ id: t, label: TONES[t].label, hint: TONES[t].hint }))} />
+        <Chips<string> label="Su voz en la oficina" value={a.voiceId.startsWith("gender:") ? a.voiceId : ""} onPick={(v) => onChange({ voiceId: v })} options={[{ id: "", label: "Automática" }, { id: "gender:f", label: "Mujer" }, { id: "gender:m", label: "Hombre" }]} />
         <div>
           <button type="button" className="cbtn" aria-expanded={voiceOpen} onClick={() => setVoiceOpen((o) => !o)}>
             {voiceOpen ? "Ocultar voces" : "Elegir su voz"}
@@ -201,25 +206,9 @@ export function AssistantPanel({ a, cfg, list, notice, onOpenNotice, onSimulate,
       </Block>
 
       <Block title="Quitar de la oficina">
-        {!confirm ? (
-          <DangerBtn className="self-start" onClick={() => setConfirm(true)}>
-            Quitar a {a.name}
-          </DangerBtn>
-        ) : (
-          <div className="rounded-2xl border border-[var(--danger,#e5484d)] p-3.5" role="alert">
-            <p className="text-sm">
-              Se borra su configuración y su puesto queda libre. <b>No se puede deshacer.</b>
-            </p>
-            <div className="mt-3 flex gap-2">
-              <button type="button" className="cbtn" onClick={() => setConfirm(false)}>
-                Cancelar
-              </button>
-              <button type="button" className="cbtn !bg-[var(--danger,#e5484d)] !text-white" onClick={onRemove}>
-                Sí, quitar a {a.name}
-              </button>
-            </div>
-          </div>
-        )}
+        <DangerBtn className="self-start" onClick={onRemove}>
+          Quitar a {a.name}
+        </DangerBtn>
       </Block>
         </>
       )}

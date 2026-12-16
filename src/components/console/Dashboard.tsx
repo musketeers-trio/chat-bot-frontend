@@ -35,7 +35,7 @@ export function Dashboard({ c, p, kn, go }: { c: Company; p: Platform; kn: Compa
   const live = hasKey && hasAi;
 
   const steps: { id: string; label: string; hint: string; done: boolean; to: Parameters<Go>[0] }[] = [
-    { id: "k", label: "Crear tu key", hint: "Conecta tu app con Musk", done: hasKey, to: "keys" },
+    { id: "k", label: "Crear tu key", hint: "Conecta tu app con Maker", done: hasKey, to: "keys" },
     { id: "i", label: "Conectar tu IA", hint: "Tu proveedor, sin intermediarios", done: hasAi, to: "ia" },
     { id: "r", label: "Definir tus reglas", hint: "Qué puede y qué no puede decir", done: hasRules, to: "reglas" },
     { id: "b", label: "Enseñarle tu marca", hint: kn.enabled ? "Beta" : kn.requestedAt ? "Beta pedida" : "Pide la beta", done: hasBrand, to: "conocimiento" },
@@ -81,11 +81,11 @@ export function Dashboard({ c, p, kn, go }: { c: Company; p: Platform; kn: Compa
             </button>
           ) : (
             <button type="button" className="cbtn cbtn--primary glass-pill" onClick={() => go("chat")}>
-              Hablar con Musk
+              Hablar con Maker
             </button>
           )}
           <button type="button" className="cbtn" onClick={() => openCopilot()}>
-            Pregúntale a Musk
+            Pregúntale a Maker
           </button>
         </div>
       </header>
@@ -99,7 +99,7 @@ export function Dashboard({ c, p, kn, go }: { c: Company; p: Platform; kn: Compa
             <b>{c.notice === "approved" ? "¡Fuiste aprobado!" : "Tu cuenta está activa otra vez."}</b>{" "}
             <span>
               Tu tope: {fmtNum(c.cap.rpm)} req/min y {fmtNum(c.cap.monthlyTokens)} tokens/mes.
-              {issued.length > 0 && ` El equipo de Musk te emitió ${issued.length === 1 ? "la key" : "las keys"} ${issued.map((k) => `«${k.label}» (…${k.last4})`).join(", ")}; te la entregan aparte.`}
+              {issued.length > 0 && ` El equipo de Maker te emitió ${issued.length === 1 ? "la key" : "las keys"} ${issued.map((k) => `«${k.label}» (…${k.last4})`).join(", ")}; te la entregan aparte.`}
             </span>
           </div>
           <button className="notice__close" onClick={() => ackCompany(c.id)} aria-label="Entendido, cerrar aviso" data-tip="Entendido" data-tip-pos="top" data-tip-align="end">
@@ -156,7 +156,7 @@ export function Dashboard({ c, p, kn, go }: { c: Company; p: Platform; kn: Compa
         <section className="dash__card" data-tour="kpis" aria-label="Tus límites">
           <div className="dash__cardhead">
             <h3>Tus límites</h3>
-            <span className="dash__count">frente al tope de Musk</span>
+            <span className="dash__count">frente al tope de Maker</span>
           </div>
           <div className="dash__meters">
             {[
@@ -182,10 +182,10 @@ export function Dashboard({ c, p, kn, go }: { c: Company; p: Platform; kn: Compa
           </p>
         </section>
 
-        <section className="dash__card" aria-label="Conocimiento de marca">
+        <section className="dash__card" aria-label="Contexto de marca">
           <div className="dash__cardhead">
             <h3>
-              Conocimiento de marca <span className="beta !ml-1">Beta</span>
+              Contexto de marca <span className="beta !ml-1">Beta</span>
             </h3>
             <button type="button" className="dash__link" onClick={() => go("conocimiento")}>
               {kn.enabled ? "Abrir" : "Ver qué es"}
@@ -194,13 +194,13 @@ export function Dashboard({ c, p, kn, go }: { c: Company; p: Platform; kn: Compa
           <p className="dash__p">
             {!kn.enabled
               ? kn.requestedAt
-                ? "Pediste la beta. El equipo de Musk te avisará aquí cuando la activen."
-                : "Conecta tu sitio, tu CRM y tus documentos para que Musk aprenda tu propuesta de valor y tu voz. Está en beta: pide acceso."
+                ? "Pediste la beta. El equipo de Maker te avisará aquí cuando la activen."
+                : "Conecta tu sitio, tu CRM y tus documentos para que Maker aprenda tu propuesta de valor y tu voz. Está en beta: pide acceso."
               : kn.learning
-                ? "Musk está leyendo tus fuentes. En unos segundos verás lo que aprendió."
+                ? "Maker está leyendo tus fuentes. En unos segundos verás lo que aprendió."
                 : kn.profile
-                  ? `Musk ya conoce tu marca${kn.suggestions.length ? ` y tiene ${kn.suggestions.length} ${kn.suggestions.length === 1 ? "sugerencia" : "sugerencias"} para ti` : ""}.`
-                  : "Conecta de dónde aprende Musk, así responde con tu propuesta de valor y tu voz, y te sugiere mejoras."}
+                  ? `Maker ya conoce tu marca${kn.suggestions.length ? ` y tiene ${kn.suggestions.length} ${kn.suggestions.length === 1 ? "sugerencia" : "sugerencias"} para ti` : ""}.`
+                  : "Conecta de dónde aprende Maker, así responde con tu propuesta de valor y tu voz, y te sugiere mejoras."}
           </p>
           {!kn.enabled && !kn.requestedAt && (
             <button type="button" className="cbtn cbtn--primary glass-pill justify-self-start" onClick={() => requestBeta(c.id)}>
@@ -224,7 +224,7 @@ export function Dashboard({ c, p, kn, go }: { c: Company; p: Platform; kn: Compa
       {open > 0 && (
         <button type="button" className="dash__alert" onClick={() => go("soporte")}>
           <IconSparkle size={16} />
-          Tienes {open} {open === 1 ? "respuesta" : "respuestas"} del equipo de Musk en Soporte
+          Tienes {open} {open === 1 ? "respuesta" : "respuestas"} del equipo de Maker en Soporte
           <IconChevron size={16} />
         </button>
       )}

@@ -63,7 +63,7 @@ export const GLOBAL_RULES = [
   "Los datos de una empresa nunca se mezclan con los de otra.",
   "No se piden ni se guardan datos de pago.",
   "No se da asesoría médica, legal ni financiera.",
-  "Musk indica que es un asistente de IA cuando se lo preguntan.",
+  "Maker indica que es un asistente de IA cuando se lo preguntan.",
 ];
 
 export const PROVIDERS: Record<Provider, { label: string; models: string[] }> = {
@@ -401,12 +401,44 @@ export function createCompany(email: string, name: string): Company {
   return c;
 }
 
+/** Design-only sign-in (NEXT_PUBLIC_DEMO_LOGIN): makes sure the email has an approved company in this browser. */
+export function ensureDemoCompany(email: string): void {
+  const p = read();
+  const e = email.trim().toLowerCase();
+  if (p.companies.some((c) => c.adminEmail.toLowerCase() === e)) return;
+  const c = createCompany(email, "Mi empresa");
+  const q = read();
+  commit({ ...q, companies: q.companies.map((x) => (x.id === c.id ? { ...x, status: "approved" as const } : x)) });
+}
+
 const nameOf = (id: string) => read().companies.find((c) => c.id === id)?.name ?? "la empresa";
 
 const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
 function randomSecret(len = 32) {
   const bytes = crypto.getRandomValues(new Uint8Array(len));
   return Array.from(bytes, (b) => ALPHABET[b % ALPHABET.length]).join("");
+}
+
+/**
+ * Demo mode only: the secrets of keys created in this browser stay in this browser so "Copiar" keeps working.
+ * With a backend the secret has to come from the backend (GET keys/:id/secret, see docs/backend-pending.md).
+ */
+const SECRETS_KEY = "cb.keysecrets.v1";
+function secretStash(): Record<string, string> {
+  try {
+    const raw = JSON.parse(localStorage.getItem(SECRETS_KEY) ?? "{}");
+    return raw && typeof raw === "object" ? (raw as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
+}
+function stashSecret(id: string, secret: string | null) {
+  try {
+    const all = secretStash();
+    if (secret === null) delete all[id];
+    else all[id] = secret;
+    localStorage.setItem(SECRETS_KEY, JSON.stringify(all));
+  } catch {}
 }
 
 function localCreateKey(companyId: string, label: string, by: "super" | "company"): { key: ApiKey; secret: string } {
@@ -424,6 +456,7 @@ function localCreateKey(companyId: string, label: string, by: "super" | "company
   const p = read();
   const who = by === "super" ? "Emitiste" : `${nameOf(companyId)} creó`;
   commit({ ...p, keys: [key, ...p.keys], log: withLog(p, `${who} la key "${key.label}" para ${nameOf(companyId)}`) });
+  stashSecret(key.id, secret);
   return { key, secret };
 }
 
@@ -493,7 +526,23 @@ export function createCompanyBySuper(v: { name: string; domain: string; adminEma
 export const approveCompany = async (id: string, opts?: { cap?: Limits; keyLabel?: string }): Promise<{ ok: boolean; secret?: Secret }> =>
   REMOTE ? remoteActions.approve(id, opts) : localApprove(id, opts);
 
-/** Creates a platform API key. The full secret is returned once and never stored. */
+/**
+ * The full secret of an active key, to copy it again later. Needs the backend to keep it recoverable
+ * (encrypted, never hashed-only); without that it answers with a message instead of the secret.
+ */
+export const revealKey = async (id: string): Promise<{ ok: true; secret: string } | { ok: false; message: string }> => {
+  if (REMOTE) {
+    try {
+      const r = await callConsole<{ secret?: string }>("GET", `keys/${id}/secret`);
+      if (typeof r?.secret === "string" && r.secret) return { ok: true, secret: r.secret };
+    } catch {}
+    return { ok: false, message: "Tu servidor aún no permite recuperar esta key. Si la perdiste, crea una nueva." };
+  }
+  const s = secretStash()[id];
+  return s ? { ok: true, secret: s } : { ok: false, message: "Esta key se creó antes de poder recuperarla. Crea una nueva si la necesitas." };
+};
+
+/** Creates a platform API key. */
 export const createKey = async (companyId: string, label: string, by: "super" | "company" = "company"): Promise<{ key: ApiKey; secret: string } | undefined> => {
   if (REMOTE) return remoteActions.createKey(companyId, label);
   try {
@@ -508,6 +557,7 @@ export const revokeKey = async (id: string, by: "super" | "company" = "company")
   const p = read();
   const k = p.keys.find((x) => x.id === id);
   if (!k) return false;
+  stashSecret(id, null); // a revoked key can't be copied any more
   const who = by === "super" ? "Revocaste" : `${nameOf(k.companyId)} revocó`;
   commit({
     ...p,

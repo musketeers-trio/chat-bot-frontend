@@ -4,11 +4,11 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { OrthographicCamera } from "@react-three/drei";
 import { useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 import * as THREE from "three";
-import { areaInfo, seatKey, type Assistant, type Env } from "@/lib/assistants";
-import { B, Cam, Studs, To, type Live } from "./bricks";
+import { areaInfo, envOf, seatKey, type Assistant, type Env } from "@/lib/assistants";
+import { B, Ba, Cam, Cy, Studs, To, type Live } from "./bricks";
 import { PERSON, SEAT, SINK, blocked, deskAt, findPath, obstacles, slide, type FloorPlan, type Layout, type Place, type Rect, type Spot } from "./layout";
-import { ArmsSit, ArmsStand, Cup, Face, LegsSit, LegsStand, Scarf, Torso, turnTo, useBadge } from "./Minifig";
-import { Floor, Tower } from "./Scenery";
+import { ArmsSit, ArmsStand, Cup, Face, LegsSit, LegsStand, Scarf, Torso, sleeveOf, turnTo, useBadge } from "./Minifig";
+import { Floor, Plaza, Tower } from "./Scenery";
 import { THEME, type Theme } from "./themes";
 import type { Look } from "@/lib/assistants";
 
@@ -136,7 +136,7 @@ function Rig({ lay, cam, reduced, cmd, live, px }: { lay: Layout; cam: MutableRe
     invalidate();
   }, [lay, cam, invalidate]);
 
-  // Mouse and touch: drag moves the scene, right-drag or Shift-drag turns it, the wheel and a pinch zoom.
+  // Mouse and touch: drag turns the scene all the way round (360°), right-drag or Shift-drag moves it, the wheel and a pinch zoom.
   useEffect(() => {
     const el = gl.domElement;
     const c = cam.current;
@@ -181,7 +181,7 @@ function Rig({ lay, cam, reduced, cmd, live, px }: { lay: Layout; cam: MutableRe
         const dy = e.clientY - p.y;
         if (mode === "turn") {
           c.spin(-dx * 0.008);
-          c.polar = Math.min(1.12, Math.max(0.62, c.polar + dy * 0.004));
+          c.polar = Math.min(1.25, Math.max(0.5, c.polar - dy * 0.004));
         } else panBy(dx, dy);
         invalidate();
       }
@@ -201,7 +201,7 @@ function Rig({ lay, cam, reduced, cmd, live, px }: { lay: Layout; cam: MutableRe
         c.moved = false;
         sx = e.clientX;
         sy = e.clientY;
-        mode = e.button === 2 || e.button === 1 || e.shiftKey ? "turn" : "pan";
+        mode = e.button === 2 || e.button === 1 || e.shiftKey || e.altKey ? "pan" : "turn";
         window.addEventListener("pointermove", move);
         window.addEventListener("pointerup", up);
         window.addEventListener("pointercancel", up);
@@ -215,7 +215,13 @@ function Rig({ lay, cam, reduced, cmd, live, px }: { lay: Layout; cam: MutableRe
     };
     const wheel = (e: WheelEvent) => {
       e.preventDefault();
-      c.zoomBy(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0016)));
+      // Pinch on a trackpad (or Ctrl + wheel) zooms; two fingers sliding on a trackpad move the scene; a mouse wheel zooms.
+      const trackpad = !e.ctrlKey && (e.deltaX !== 0 || !Number.isInteger(e.deltaY));
+      if (trackpad) {
+        panBy(-e.deltaX, -e.deltaY);
+      } else {
+        c.zoomBy(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0016)));
+      }
       invalidate();
     };
     const menu = (e: Event) => e.preventDefault();
@@ -287,21 +293,16 @@ const hash = (s: string) => {
   return h;
 };
 
-/** The way out of a desk to a spot in the lounge, and back. Areas that are not on the last row go round by the corridor. */
-const isExtra = (zone: string) => zone !== "cafe" && zone !== "agua";
-/** Points between the desk and a common area. The extra areas (court, games…) are reached down the left corridor, round the pool and the café. */
-const outPoints = (pl: Place, zone: string): Spot[] => {
-  const viaCorr = !pl.direct || isExtra(zone);
-  return [{ x: pl.gapX, z: pl.seat.z }, { x: pl.gapX, z: pl.laneZ }, ...(viaCorr ? [{ x: pl.corrX, z: pl.laneZ }, { x: pl.corrX, z: pl.loungeLane }] : []), ...(isExtra(zone) ? [{ x: pl.corrX, z: pl.stripZ }] : [])];
-};
-const wayOut = (pl: Place, zone: string, to: Spot): Spot[] => [...outPoints(pl, zone), to];
-const wayBack = (pl: Place, from: string): Spot[] => [...outPoints(pl, from).reverse(), pl.seat];
-/** From one common area to another: the lounge ones are side by side; to or from an extra one you go along the front strip. */
-const wayBetween = (pl: Place, from: string, to: string, spot: Spot, here: Spot): Spot[] => {
-  if (!isExtra(from) && !isExtra(to)) return [spot];
-  if (isExtra(from) && isExtra(to)) return [{ x: spot.x, z: here.z }, spot];
-  return [{ x: here.x, z: pl.stripZ }, { x: spot.x, z: pl.stripZ }, spot];
-};
+/** The way from a desk to a common area: out of the office, along the street, to the plaza. Areas that are not on the last row go round by the corridor. */
+const outPoints = (pl: Place, to: Spot): Spot[] => [
+  { x: pl.gapX, z: pl.seat.z },
+  { x: pl.gapX, z: pl.laneZ },
+  ...(pl.direct ? [] : [{ x: pl.corrX, z: pl.laneZ }, { x: pl.corrX, z: pl.loungeLane }]),
+  ...pl.exit,
+  { x: to.x, z: pl.plazaTop + 0.3 },
+];
+const wayOut = (pl: Place, to: Spot): Spot[] => [...outPoints(pl, to), to];
+const wayBack = (pl: Place, from: Spot): Spot[] => [...outPoints(pl, from).reverse(), pl.seat];
 
 function Person({ a, place, busy, waiting, initial, selected, fresh, reduced, accent, cam, live, onSelect }: { a: Assistant; place: Place; busy: boolean; waiting: boolean; initial: string; selected: boolean; fresh: boolean; reduced: boolean; accent: string; cam: MutableRefObject<Cam>; live: MutableRefObject<Live>; onSelect: (id: string) => void }) {
   const root = useRef<THREE.Group>(null);
@@ -310,7 +311,10 @@ function Person({ a, place, busy, waiting, initial, selected, fresh, reduced, ac
   const legsStand = useRef<THREE.Group>(null);
   const armsSit = useRef<THREE.Group>(null);
   const armsStand = useRef<THREE.Group>(null);
+  const wave = useRef<THREE.Group>(null);
   const cup = useRef<THREE.Group>(null);
+  const pivot = useRef<THREE.Group>(null);
+  const ball = useRef<THREE.Group>(null);
   const float = useRef<THREE.Group>(null);
   const ring = useRef<THREE.Mesh>(null);
   const mark = useRef<THREE.Group>(null);
@@ -373,7 +377,7 @@ function Person({ a, place, busy, waiting, initial, selected, fresh, reduced, ac
       m.key = key;
       m.sig = place.sig;
     } else if (m.key !== key) {
-      route.current = m.key === "work" ? wayOut(place, m.zone, spot) : working ? wayBack(place, m.key) : wayBetween(place, m.key, m.zone, spot, { x: p.x, z: p.z });
+      route.current = m.key === "work" ? wayOut(place, spot) : working ? wayBack(place, place.spots[m.key] ?? spot) : [spot];
       m.key = key;
     }
 
@@ -405,20 +409,65 @@ function Person({ a, place, busy, waiting, initial, selected, fresh, reduced, ac
 
     if (legsSit.current) legsSit.current.visible = sitting;
     if (armsSit.current) {
-      armsSit.current.visible = sitting;
+      armsSit.current.visible = sitting && !waiting;
       // Typing: the hands go up and down a little, out of step with each other.
       armsSit.current.rotation.x = sitting && !reduced ? Math.sin(t * 13 + p.x) * 0.06 : 0;
     }
     if (legsStand.current) legsStand.current.visible = !sitting && !swim;
-    if (armsStand.current) armsStand.current.visible = !sitting;
+    if (armsStand.current) armsStand.current.visible = !sitting && !waiting;
+    if (wave.current) {
+      wave.current.visible = waiting;
+      // Hand up, waving side to side.
+      wave.current.rotation.z = reduced ? 0 : Math.sin(t * 7) * 0.28;
+    }
     if (cup.current) cup.current.visible = !working && m.zone === "cafe";
     if (float.current) float.current.visible = swim;
     if (ring.current) ring.current.position.y = swim ? 0.62 : 0.03;
 
     const bob = reduced ? 0 : moving ? Math.abs(Math.sin(t * 12)) * 0.05 : swim ? Math.sin(t * 1.8 + p.x) * 0.04 : 0;
+    // In a common area it does what the place is for: swims, plays ball, lifts, plays table games, strolls the garden, sips coffee.
+    const act = !working && !moving && !reduced && !sitting && m.key === m.zone ? m.zone : "";
+    const ph = (hash(a.id) % 100) / 10;
+    let ox = 0;
+    let oz = 0;
+    let hop = 0;
+    let face = p.rot;
+    let lean = 0;
+    let arms = 0;
+    if (act === "agua") {
+      ox = Math.sin(t * 0.5 + ph) * 0.6;
+      oz = Math.cos(t * 0.4 + ph) * 0.35;
+      face = Math.atan2(Math.cos(t * 0.5 + ph) * 0.3, -Math.sin(t * 0.4 + ph) * 0.14);
+      arms = -1.35 + Math.sin(t * 5 + ph) * 0.6;
+    } else if (act === "cancha") {
+      ox = Math.sin(t * 0.9 + ph) * 1.0;
+      oz = Math.cos(t * 0.7 + ph) * 0.7;
+      face = Math.atan2(Math.cos(t * 0.9 + ph) * 0.9, -Math.sin(t * 0.7 + ph) * 0.49);
+      hop = Math.abs(Math.sin(t * 4 + ph)) * 0.2;
+      arms = -0.9 + Math.sin(t * 8 + ph) * 0.5;
+    } else if (act === "gym") {
+      hop = -Math.abs(Math.sin(t * 3 + ph)) * 0.08;
+      arms = -2.7 + Math.sin(t * 3 + ph) * 0.45;
+    } else if (act === "juegos") {
+      lean = Math.sin(t * 2.2 + ph) * 0.12;
+      arms = -0.9 + Math.sin(t * 6 + ph) * 0.25;
+    } else if (act === "jardin") {
+      ox = Math.sin(t * 0.35 + ph) * 0.9;
+      oz = Math.cos(t * 0.35 + ph) * 0.9;
+      face = Math.atan2(Math.cos(t * 0.35 + ph), -Math.sin(t * 0.35 + ph));
+      hop = Math.abs(Math.sin(t * 5 + ph)) * 0.04;
+    } else if (act === "cafe") {
+      arms = -0.5 - Math.max(0, Math.sin(t * 0.9 + ph)) * 0.9;
+    }
+    if (pivot.current) pivot.current.rotation.x += (arms - pivot.current.rotation.x) * Math.min(1, step * 10);
+    if (ball.current) {
+      ball.current.visible = act === "cancha";
+      ball.current.position.y = 0.15 + Math.abs(Math.sin(t * 8 + ph)) * 0.5;
+    }
+
     g.visible = true;
-    g.position.set(p.x, p.y + bob, p.z);
-    g.rotation.set(0, p.rot, !sitting && !moving && !reduced ? Math.sin(t * 1.4 + p.x) * 0.03 : 0);
+    g.position.set(p.x + ox, p.y + bob + hop, p.z + oz);
+    g.rotation.set(0, act ? face : p.rot, act ? lean : !sitting && !moving && !reduced ? Math.sin(t * 1.4 + p.x) * 0.03 : 0);
     if (mark.current) mark.current.position.y = 1.72 + (reduced ? 0 : Math.abs(Math.sin(t * 3)) * 0.12);
 
     let k = 1;
@@ -483,11 +532,26 @@ function Person({ a, place, busy, waiting, initial, selected, fresh, reduced, ac
       <group ref={armsSit}>
         <ArmsSit L={L} />
       </group>
-      <group ref={armsStand} visible={false}>
-        <ArmsStand L={L} />
-        <group ref={cup} visible={false}>
-          <Cup />
+      <group ref={pivot} position={[0, 0.95, 0]}>
+        <group ref={armsStand} position={[0, -0.95, 0]} visible={false}>
+          <ArmsStand L={L} />
+          <group ref={cup} visible={false}>
+            <Cup />
+          </group>
         </group>
+      </group>
+      <group ref={ball} position={[0.3, 0.2, 0.4]} visible={false}>
+        <Ba p={[0, 0, 0]} r={0.13} c="#e8731a" />
+      </group>
+
+      {/* "I need you": one arm goes up and waves; the other rests */}
+      <group visible={waiting}>
+        <B p={[-0.265, 0.78, 0]} s={[0.11, 0.38, 0.11]} c={sleeveOf(L)} />
+        <Cy p={[-0.265, 0.55, 0.01]} r={0.05} h={0.1} c={L.skin} seg={12} rough={0.5} />
+      </group>
+      <group ref={wave} position={[0.265, 0.95, 0]} visible={false}>
+        <B p={[0.03, 0.2, 0]} s={[0.11, 0.42, 0.11]} c={sleeveOf(L)} />
+        <Cy p={[0.03, 0.47, 0]} r={0.065} h={0.12} c={L.skin} seg={12} rough={0.5} />
       </group>
 
       {L.scarf && <Scarf />}
@@ -507,7 +571,7 @@ function Player({ lay, look, cam, live, keysOn, nav, onNear, noticeIds, reduced 
   const plan = lay.plans[floor];
   const rects = useMemo(() => obstacles(plan), [plan]);
   const badge = useBadge("T", look.shirt);
-  const spawn = useMemo<Spot>(() => ({ x: 0.9, z: plan.zf - 0.8 }), [plan]);
+  const spawn = useMemo<Spot>(() => ({ x: 0.9, z: plan.zf - 0.7 }), [plan]);
 
   useEffect(() => {
     const keys = nav.keys;
@@ -577,7 +641,7 @@ function Player({ lay, look, cam, live, keysOn, nav, onNear, noticeIds, reduced 
     }
     const at = w.at(floor, plan, rects, spawn);
 
-    const pl = { x0: o.x - 3.7, x1: o.x - 0.1, z0: o.z + plan.zf - 2.9, z1: o.z + plan.zf - 0.5 };
+    const pl = plan.ext?.pool ?? { x0: 0, x1: 0, z0: 0, z1: 0 };
     const wx = o.x + at.x;
     const wz = o.z + at.z;
     const swim = wx > pl.x0 && wx < pl.x1 && wz > pl.z0 && wz < pl.z1;
@@ -642,6 +706,8 @@ function Labels({ anchors, layer, live }: { anchors: { id: string; pos: [number,
 }
 
 export type OfficeSceneProps = {
+  /** Each floor's logo (a picture), or "" */
+  logos?: string[];
   list: Assistant[];
   /** Assistants with an open order: they sit at their desk. The rest go to the common areas. */
   busyIds: Set<string>;
@@ -670,7 +736,89 @@ export type OfficeSceneProps = {
   reduced: boolean;
 };
 
-export default function OfficeScene({ list, busyIds, waitingIds, layout: lay, env, places, cfg, selectedId, freshId, onSelect, layer, anchors, cmd, keysOn, onNear, me, initial, accent, dark, reduced }: OfficeSceneProps) {
+/** The land the offices stand on, so they don't float on an empty background: grass with a soil edge, a stone path around each office, and trees. */
+function Ground({ lay, night }: { lay: Layout; night: boolean }) {
+  const M = 0;
+  const b = lay.bounds;
+  const w = b.w + M * 2;
+  const d = b.d + M * 2;
+  const grass = night ? "#3f6b46" : "#7fc46a";
+  const grass2 = night ? "#37603e" : "#72b85d";
+  const soil = night ? "#5a4636" : "#9a7650";
+  const trees = useMemo(() => {
+    const out: { x: number; z: number; s: number; k: number }[] = [];
+    const nx = Math.max(3, Math.round(w / 4.2));
+    const nz = Math.max(3, Math.round(d / 4.2));
+    for (let i = 0; i <= nx; i++) {
+      const x = b.cx - w / 2 + 1.1 + ((w - 2.2) * i) / nx;
+      out.push({ x, z: b.cz - d / 2 + 1.1, s: 0.8 + ((i * 7) % 3) * 0.18, k: i }, { x, z: b.cz + d / 2 - 1.1, s: 0.8 + ((i * 5) % 3) * 0.18, k: i + 40 });
+    }
+    for (let i = 1; i < nz; i++) {
+      const z = b.cz - d / 2 + 1.1 + ((d - 2.2) * i) / nz;
+      out.push({ x: b.cx - w / 2 + 1.1, z, s: 0.8 + ((i * 3) % 3) * 0.18, k: i + 80 }, { x: b.cx + w / 2 - 1.1, z, s: 0.8 + ((i * 11) % 3) * 0.18, k: i + 120 });
+    }
+    return out;
+  }, [b.cx, b.cz, w, d]);
+  return (
+    <group>
+      <mesh position={[b.cx, -0.62, b.cz]} receiveShadow>
+        <boxGeometry args={[w + 0.5, 1, d + 0.5]} />
+        <meshStandardMaterial color={soil} roughness={1} />
+      </mesh>
+      <mesh position={[b.cx, -0.1, b.cz]} receiveShadow>
+        <boxGeometry args={[w, 0.2, d]} />
+        <meshStandardMaterial color={grass} roughness={1} />
+      </mesh>
+      {/* lighter mowing stripes */}
+      {Array.from({ length: Math.floor(w / 2.4) }, (_, i) => (
+        <mesh key={i} position={[b.cx - w / 2 + 1.2 + i * 2.4, 0.005, b.cz]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[1.2, d]} />
+          <meshStandardMaterial color={grass2} roughness={1} />
+        </mesh>
+      ))}
+      {lay.view.mode === "all" && (() => {
+        const { cw, ch, cols, rows } = lay.grid;
+        const lane = night ? "#8a8470" : "#d8cfb2";
+        const gw = cols * cw - (cw - 0) + (cw - 3.2); // width of the block of offices
+        const top = -(rows * ch - 3.2) / 2;
+        const bottom = lay.plaza.top;
+        const out: React.JSX.Element[] = [];
+        for (let r = 0; r < rows; r++) {
+          const z = (r - (rows - 1) / 2) * ch + ch / 2;
+          const zz = r === rows - 1 ? (top + (rows * ch - 3.2) + bottom) / 2 - 0 : z;
+          out.push(<mesh key={`h${r}`} position={[0, 0.02, r === rows - 1 ? (bottom - (bottom - (rows * ch - 3.2) / 2) / 2) : zz]} receiveShadow><boxGeometry args={[cols * cw - 1.2, 0.03, 1.5]} /><meshStandardMaterial color={lane} roughness={0.9} /></mesh>);
+        }
+        for (let c = 0; c < cols; c++) {
+          const x = ((c % cols) - (cols - 1) / 2) * cw + cw / 2;
+          out.push(<mesh key={`v${c}`} position={[x, 0.02, (top + bottom) / 2]} receiveShadow><boxGeometry args={[1.5, 0.03, bottom - top - 1.2]} /><meshStandardMaterial color={lane} roughness={0.9} /></mesh>);
+        }
+        void gw;
+        return out;
+      })()}
+      {trees.map((tr) => (
+        <group key={tr.k} position={[tr.x, 0, tr.z]} scale={tr.s}>
+          <mesh position={[0, 0.45, 0]} castShadow>
+            <cylinderGeometry args={[0.13, 0.17, 0.9, 6]} />
+            <meshStandardMaterial color="#7a5233" roughness={1} />
+          </mesh>
+          <mesh position={[0, 1.3, 0]} castShadow>
+            <icosahedronGeometry args={[0.72, 0]} />
+            <meshStandardMaterial color={night ? "#2f8a4d" : "#3f9d4f"} roughness={0.9} flatShading />
+          </mesh>
+          <mesh position={[0.25, 1.85, 0.05]} castShadow>
+            <icosahedronGeometry args={[0.45, 0]} />
+            <meshStandardMaterial color={night ? "#37a05a" : "#52b45f"} roughness={0.9} flatShading />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+}
+
+/** Styles that are a plain office or park: on the campus grass they have no slab of their own. The themed ones (sea, snow, desert…) keep their floor. */
+const GROUNDED = new Set<string>(["coworking", "loft", "oficina", "parque"]);
+
+export default function OfficeScene({ logos, list, busyIds, waitingIds, layout: lay, env, places, cfg, selectedId, freshId, onSelect, layer, anchors, cmd, keysOn, onNear, me, initial, accent, dark, reduced }: OfficeSceneProps) {
   const cam = useRef<Cam>(new Cam());
   const live = useRef<Live>(new Map());
   const px = useRef(new Scale());
@@ -678,6 +826,7 @@ export default function OfficeScene({ list, busyIds, waitingIds, layout: lay, en
   const t = THEME[env];
   const bySeat = useMemo(() => new Map(list.map((a) => [seatKey(a), a])), [list]);
   const night = dark || env === "espacio" || env === "neon";
+  const grounded = lay.view.mode === "all" || (lay.view.mode === "solo" && lay.focus === 0 && env === "oficina");
   const below = useMemo(() => (lay.view.mode === "solo" ? lay.plans.slice(0, lay.focus).reverse() : []), [lay]);
 
   // "Ir a …": the person walks to where that assistant is now.
@@ -705,23 +854,37 @@ export default function OfficeScene({ list, busyIds, waitingIds, layout: lay, en
       <Labels anchors={anchors} layer={layer} live={live} />
       <ambientLight intensity={night ? 0.85 : 1.1} />
       <directionalLight position={[8, 18, 6]} intensity={night ? 1.2 : 1.6} castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-26} shadow-camera-right={26} shadow-camera-top={26} shadow-camera-bottom={-26} shadow-bias={-0.0004} />
+      {grounded && <Ground lay={lay} night={night} />}
       {lay.view.mode === "solo" && below.length > 0 && <Tower below={below} t={t} />}
+      <Plaza plaza={lay.plaza} env={cfg.env} cam={cam} bare={grounded} night={night} />
+      {lay.view.mode === "solo" && (
+        <mesh position={[0, 0.02, lay.plaza.top - 1.3]} receiveShadow>
+          <boxGeometry args={[3.2, 0.08, 2.9]} />
+          <meshStandardMaterial color={t.base} roughness={0.8} />
+        </mesh>
+      )}
       {lay.shown.map((f) => {
         const plan = lay.plans[f];
         const o = lay.origin(f);
         return (
           <group key={f}>
-            <Floor env={env} plan={plan} ox={o.x} oz={o.z} accent={accent} cam={cam} />
+            <Floor env={envOf(cfg, f)} plan={plan} ox={o.x} oz={o.z} accent={accent} cam={cam} bare={grounded && GROUNDED.has(envOf(cfg, f))} night={night} logo={logos?.[f] ?? ""} name={cfg.floors[f]?.appId ? cfg.floors[f].name : ""} />
             {/* Double-click anywhere on the floor to walk there. */}
             <mesh position={[o.x, 0.12, o.z]} rotation={[-Math.PI / 2, 0, 0]} onDoubleClick={(e) => (e.stopPropagation(), nav.go(f, e.point.x - o.x, e.point.z - o.z))}>
               <planeGeometry args={[plan.w, plan.d]} />
               <meshBasicMaterial transparent opacity={0} depthWrite={false} />
             </mesh>
+            {lay.view.mode === "solo" && plan.ext && (
+              <mesh position={[lay.plaza.cx, 0.12, lay.plaza.cz]} rotation={[-Math.PI / 2, 0, 0]} onDoubleClick={(e) => (e.stopPropagation(), nav.go(f, e.point.x - o.x, e.point.z - o.z))}>
+                <planeGeometry args={[lay.plaza.w, lay.plaza.d]} />
+                <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+              </mesh>
+            )}
             {plan.areas.flatMap((ap) =>
               Array.from({ length: ap.desks }, (_, slot) => {
                 const d = deskAt(ap, slot);
                 const a = bySeat.get(seatKey({ areaId: ap.id, slot }));
-                return <Desk key={`${ap.id}:${slot}`} x={o.x + d.x} z={o.z + d.z} tint={a && busyIds.has(a.id) && a.active ? a.look.shirt : null} t={t} />;
+                return <Desk key={`${ap.id}:${slot}`} x={o.x + d.x} z={o.z + d.z} tint={a && busyIds.has(a.id) && a.active ? a.look.shirt : null} t={THEME[envOf(cfg, f)]} />;
               }),
             )}
           </group>

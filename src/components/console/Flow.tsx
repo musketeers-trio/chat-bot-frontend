@@ -20,17 +20,21 @@ export type FlowNode = {
   icon: React.ReactNode;
   /** Tint of the card and its icon (any CSS color) */
   tone: string;
-  /** The hub (Musk): a dark card */
+  /** The hub (Maker): a dark card */
   dark?: boolean;
   /** Not set up yet: dashed and see-through, reads as "add this" */
   ghost?: boolean;
   /** Small dot by the title: live (green), warn (amber), busy (animated) */
   state?: "live" | "warn" | "busy";
+  /** Nodes with the same group move together when one of them is dragged */
+  group?: string;
   /** 0..1, a thin bar under the card while something runs */
   progress?: number;
   badge?: string;
   /** Shows a connect handle: drag from it onto the piece it should connect to */
   port?: boolean;
+  /** Which side the connect handle sits on (where its line leaves). Default: left. */
+  portSide?: "left" | "right" | "top" | "bottom";
   onClick?: () => void;
   label?: string;
 };
@@ -146,8 +150,16 @@ export function FlowCanvas({
   onConnect,
   canConnect,
   onDropAt,
+  anim,
+  origin,
+  onOrigin,
 }: {
   layout: (narrow: boolean) => FlowLayout;
+  /** Zoom transition between views (the caller swaps the layout in between) */
+  anim?: "out" | "in" | "back-out" | "back-in" | null;
+  origin?: { x: number; y: number };
+  /** Where (in % of the canvas) the last piece was pressed: the zoom grows out of that point */
+  onOrigin?: (x: number, y: number) => void;
   /** Pieces can be dragged around (saved through onMove) */
   /** A control pinned to the top-left of the canvas (for example, an app picker) */
   corner?: React.ReactNode;
@@ -261,8 +273,14 @@ export function FlowCanvas({
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
   }, []);
+  const mvNode = moving ? L.nodes.find((n) => n.id === moving.id) : undefined;
+  const mvDx = moving && mvNode ? moving.x - mvNode.x : 0;
+  const mvDy = moving && mvNode ? moving.y - mvNode.y : 0;
   const byId = new Map(
-    L.nodes.map((n) => [n.id, { ...n, ...(moving?.id === n.id ? { x: moving.x, y: moving.y } : {}), w: n.w ?? NODE_W, h: n.h ?? NODE_H }]),
+    L.nodes.map((n) => {
+      const follows = !!mvNode && (n.id === mvNode.id || (!!mvNode.group && n.group === mvNode.group));
+      return [n.id, { ...n, ...(follows ? { x: Math.max(0, n.x + mvDx), y: Math.max(0, n.y + mvDy) } : {}), w: n.w ?? NODE_W, h: n.h ?? NODE_H }];
+    }),
   );
   const canMove = !!movable && !narrow;
   useEffect(() => {
@@ -329,6 +347,16 @@ export function FlowCanvas({
   return (
     <div
       className="flow"
+      data-anim={anim || undefined}
+      style={origin ? ({ "--zx": `${origin.x}%`, "--zy": `${origin.y}%` } as React.CSSProperties) : undefined}
+      onClickCapture={(e) => {
+        const n = (e.target as HTMLElement).closest(".fnode");
+        const r = e.currentTarget.getBoundingClientRect();
+        if (n && onOrigin && r.width && r.height) {
+          const b = n.getBoundingClientRect();
+          onOrigin(Math.round(((b.left + b.width / 2 - r.left) / r.width) * 100), Math.round(((b.top + b.height / 2 - r.top) / r.height) * 100));
+        }
+      }}
       data-drop={over ? "true" : undefined}
       aria-label={label}
       role="group"
@@ -364,7 +392,7 @@ export function FlowCanvas({
         ref={box}
         className="flow__viewport"
         data-grab={grab ? "true" : undefined}
-        style={{ minHeight: planeH + 32 }}
+        style={{ height: Math.min(Math.min(planeH, L.height * fit) + 32, hWin ? Math.max(380, hWin - 270) : 9999) }}
         onPointerDown={(e) => {
           if (e.button !== 0 || (e.target as HTMLElement).closest("button, a, input, [role=button], .fnode")) return;
           drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
@@ -470,10 +498,13 @@ export function FlowCanvas({
               })}
               {link && byId.get(link.from) && (() => {
                 const a = byId.get(link.from)!;
-                const x1 = a.x + a.w;
-                const y1 = a.y + a.h / 2;
+                const side = a.portSide ?? "left";
+                const x1 = side === "left" ? a.x : side === "right" ? a.x + a.w : a.x + a.w / 2;
+                const y1 = side === "top" ? a.y : side === "bottom" ? a.y + a.h : a.y + a.h / 2;
+                const cx = side === "left" ? -60 : side === "right" ? 60 : 0;
+                const cy = side === "top" ? -60 : side === "bottom" ? 60 : 0;
                 const ok = link.hit ? (canConnect ? canConnect(link.from, link.hit) : true) : null;
-                return <path d={`M${x1} ${y1} C${x1 + 60} ${y1} ${link.x - 60} ${link.y} ${link.x} ${link.y}`} fill="none" stroke={ok === false ? "#e5484d" : "var(--accent)"} strokeWidth="2.2" strokeDasharray="6 5" strokeLinecap="round" />;
+                return <path d={`M${x1} ${y1} C${x1 + cx} ${y1 + cy} ${link.x - cx} ${link.y - cy} ${link.x} ${link.y}`} fill="none" stroke={ok === false ? "#e5484d" : "var(--accent)"} strokeWidth="2.2" strokeDasharray="6 5" strokeLinecap="round" />;
               })()}
             </svg>
             {L.edges.map((e, i) => {
@@ -545,6 +576,7 @@ export function FlowCanvas({
                   {n.port && !narrow && (
                     <span
                       className="fport"
+                      data-side={n.portSide && n.portSide !== "left" ? n.portSide : undefined}
                       role="presentation"
                       data-tip="Arrastra hasta la pieza a la que quieres conectarla"
                       data-tip-pos="top"
@@ -916,7 +948,7 @@ export function FlowPanel({
   );
 }
 
-/* Big starter cards, with Musk peeking over the last one */
+/* Big starter cards, with Maker peeking over the last one */
 export type StartCard = {
   id: string;
   icon: React.ReactNode;
@@ -942,7 +974,7 @@ export function StartCards({
       >
         {cards.map((c, i) => (
           <div key={c.id} className="starts__cell">
-            {/* Musk peeks over the last card; when the cards slide in one row (tablet, phone) over the first, the one in view */}
+            {/* Maker peeks over the last card; when the cards slide in one row (tablet, phone) over the first, the one in view */}
             {i === cards.length - 1 && (
               <span className="starts__musk">{musk}</span>
             )}
@@ -1088,7 +1120,7 @@ export function DockFrame({
   );
 }
 
-/** What the inspector shows when nothing is selected: the steps to get Musk live, and the two actions under them */
+/** What the inspector shows when nothing is selected: the steps to get Maker live, and the two actions under them */
 export function DockSteps({
   cards,
   allDone,
@@ -1110,7 +1142,7 @@ export function DockSteps({
           M
         </span>
         <div className="min-w-0">
-          <h2 className="fdock__h">Musk</h2>
+          <h2 className="fdock__h">Maker</h2>
           <p className="fdock__p">
             {allDone
               ? "Todo conectado. Prueba que llega."

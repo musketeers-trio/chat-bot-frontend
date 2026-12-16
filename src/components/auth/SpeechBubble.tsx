@@ -12,8 +12,8 @@ function fit(b: HTMLElement, m: HTMLElement) {
 }
 
 /**
- * What Musk says: a drop of Liquid Glass that eases to the width of each new line
- * (the text cross-fades) and trails two droplets down to Musk.
+ * What Maker says: a drop of Liquid Glass that eases to the width of each new line
+ * (the text cross-fades) and trails two droplets down to Maker.
  */
 export function SpeechBubble({ text }: { text: string }) {
   const box = useRef<HTMLParagraphElement>(null);

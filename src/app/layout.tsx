@@ -23,7 +23,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Musk · Asistente",
+  title: "Maker · Asistente",
   description: "Prototipo de asistente conversacional por texto y voz.",
 };
 

@@ -224,7 +224,7 @@ function Highlight({ text, needle }: { text: string; needle: string }) {
   );
 }
 
-/* ---------- 2. API usage: every call an app made to Musk ---------- */
+/* ---------- 2. API usage: every call an app made to Maker ---------- */
 
 function ApiLogs({ p, role }: { p: Platform; role: Role }) {
   const [filters, setFilters] = useState<Filters>({ period: "24h", status: "all", companyId: "", q: "" });

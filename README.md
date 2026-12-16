@@ -1,6 +1,6 @@
 # chat-bot-frontend
 
-Frontend prototype of the chatbot: an animated assistant character ("Musk") you can talk to by text or voice. Next.js 16 (App Router), React 19, Tailwind 4. No UI libraries: the character and effects are CSS + a single animation loop.
+Frontend prototype of the chatbot: an animated assistant character ("Maker") you can talk to by text or voice. Next.js 16 (App Router), React 19, Tailwind 4. No UI libraries: the character and effects are CSS + a single animation loop.
 
 The backend lives in [`musketeers-trio/chat-bot`](https://github.com/musketeers-trio/chat-bot). Until it is connected, replies come from a local mock.
 
@@ -36,7 +36,7 @@ Without any voice key the browser's voice is used.
 - `/login`, `/registro`: Auth.js sign-in (email + password, optional Google). Roles: `super` and `company`.
 - `/empresa/...` company console: profile, assistants and the 3D **office** (`console/office`), **team and roles**, **Dots** (embeddable helpers with allowed sites), **avatars** (catalog or uploaded prototypes, with emotions), brand knowledge (beta), integrations, flows, skills, API logs, activity, support, change password.
 - `/admin/...` super-admin console: companies (create one already approved), per-company **Oficina** and **Gestión** (team, Dots, avatars), activity, knowledge beta per company.
-- `/personalizar` studio: name, texts, suggested questions, accent color, header style, character shape/color/accessory, speaking style, voice, "Hola Musk" wake word.
+- `/personalizar` studio: name, texts, suggested questions, accent color, header style, character shape/color/accessory, speaking style, voice, "Hola Maker" wake word.
 - `src/components/character` the character (eyes follow the pointer, mouth follows the real audio level, moods).
 - `src/lib/api.ts` backend client following the team API standard (`/api/v1`, `{ data, meta }` / `{ error, meta }`). **TODO:** confirm the chat endpoint path with the backend team.
 - `src/app/api/tts` prototype voice proxy (keeps provider keys on the server). Production voice should move to the backend.

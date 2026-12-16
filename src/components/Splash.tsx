@@ -8,7 +8,7 @@ import type { Costume } from "@/lib/costumes";
 
 /**
  * Loading screen, in two acts.
- *  1. Fill (WebGL): a glass drop fills with Musk's liquid while the app loads.
+ *  1. Fill (WebGL): a glass drop fills with Maker's liquid while the app loads.
  *  2. Exit (Liquid Glass): the same drop swells across the screen and turns into a
  *     real lens (SVG displacement on backdrop-filter) as it grows: its liquid thins
  *     to clear glass, the page appears bent under its rim, then the glass melts away.
@@ -29,7 +29,7 @@ const FRAG = /* glsl */ `
   uniform float uLevel;   // 0..1  how full the drop is
   uniform float uExit;    // 0..1  exit progress
   uniform float uGrow;    // extra radius of the drop while it swells (same units as p)
-  uniform float uFace;    // 0..1 Musk's face appearing in the drop
+  uniform float uFace;    // 0..1 Maker's face appearing in the drop
   uniform vec3 uBg;
   uniform float uDark;
   // the chosen character: its liquid (deep, main, light, tint, accent), visor and eyes
@@ -95,7 +95,7 @@ const FRAG = /* glsl */ `
     return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
   }
 
-  // Musk's palette, flowing: deep blue, blue, violet, cyan and a warm edge
+  // Maker's palette, flowing: deep blue, blue, violet, cyan and a warm edge
   vec3 liquid(vec2 p, float t) {
     vec2 q = p * 1.6;
     // fbm hugs 0.5, so stretch it: that is what lets every color of the palette show up
@@ -110,7 +110,7 @@ const FRAG = /* glsl */ `
     c = mix(c, violet, smoothstep(0.45, 0.85, n1) * 0.8);
     c = mix(c, cyan, smoothstep(0.55, 0.95, n2 + p.y * 0.3) * 0.9);
     c = mix(c, warm, smoothstep(0.62, 0.9, n1 * n2 * 2.0 - p.x * 0.3) * 0.35);
-    // like Musk's orb: violet on the left, cyan at the bottom, a warm glow on the right
+    // like Maker's orb: violet on the left, cyan at the bottom, a warm glow on the right
     c = mix(c, violet, smoothstep(0.05, -0.24, p.x + n1 * 0.08) * 0.6);
     c = mix(c, cyan, smoothstep(-0.06, -0.26, p.y + n2 * 0.06) * 0.6);
     c = mix(c, warm, smoothstep(0.1, 0.27, p.x) * smoothstep(-0.12, 0.12, p.y) * 0.5);
@@ -166,7 +166,7 @@ const FRAG = /* glsl */ `
     float dropA = mix(1.0, clamp(fres * 0.9 + spec, 0.0, 1.0), clear);
     float dm = (1.0 - smoothstep(-aa, aa, d)) * (1.0 - smoothstep(0.6, 0.9, ex));
 
-    // Musk's face floats in the drop: the dark visor, two eyes that look around and
+    // Maker's face floats in the drop: the dark visor, two eyes that look around and
     // blink, and a small smile. It pops in at the start and fades as the lens opens.
     float face = clamp(uFace, 0.0, 1.0) * (1.0 - smoothstep(0.0, 0.18, ex));
     if (face > 0.001) {
@@ -452,7 +452,7 @@ export function Splash() {
   // keep one color channel of a displaced copy (the three copies are split slightly: chromatic aberration)
   const isolate = (ch: number) => ["1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0", "0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0", "0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0"][ch];
   return (
-    <div ref={root} className="splash" role="status" aria-live="polite" aria-label="Cargando Musk">
+    <div ref={root} className="splash" role="status" aria-live="polite" aria-label="Cargando Maker">
       <div ref={host} className="splash__gl" aria-hidden />
       <div ref={lens} className="splash__lens" aria-hidden />
       <svg className="splash__defs" aria-hidden width="0" height="0">
@@ -469,7 +469,7 @@ export function Splash() {
         </filter>
       </svg>
       <p className="splash__word" aria-hidden>
-        Musk
+        Maker
       </p>
     </div>
   );

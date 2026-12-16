@@ -23,7 +23,7 @@ type Props = {
   gaze?: [number, number] | null;
 };
 
-/** The assistant (Musk), wearing the costume chosen in settings. */
+/** The assistant (Maker), wearing the costume chosen in settings. */
 export function Character({ costume, ...props }: Props) {
   const [settings] = useSettings();
   return <Orb {...props} costume={costume ?? settings.costume} />;
