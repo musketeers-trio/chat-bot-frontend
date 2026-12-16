@@ -39,7 +39,7 @@ import { Office } from "./office/Office";
 import { Team } from "./Team";
 import { Dots } from "./Dots";
 import { Avatars } from "./Avatars";
-import { Shell } from "./Shell";
+import { Shell, type Experience } from "./Shell";
 import { DangerBtn, Field, fmtAgo, fmtDate, fmtNum, fmtShort, SecretBanner, Sheet, StatusPill, Switch, Tabs } from "./ui";
 
 type Section = "resumen" | "empresas" | "oficina" | "gestion" | "keys" | "usuarios" | "logs" | "seguimiento" | "soporte" | "conocimiento";
@@ -59,6 +59,17 @@ const ADMIN_TOUR = [
 
 const FREE_MAIL = /^(gmail|hotmail|outlook|yahoo|icloud|live|proton|protonmail)\./i;
 const hue = (s: string) => `${(Array.from(s).reduce((a, c) => a + c.charCodeAt(0), 0) * 37) % 360}deg`;
+
+/**
+ * The same four areas as the company panel (top switcher): home, the companies, the connection and the follow-up.
+ * Each one gathers the sections that answer one job of the Maker team.
+ */
+const ADMIN_EXPERIENCES: Experience<Section>[] = [
+  { id: "hoy", label: "Hoy", icon: <IconGrid size={20} />, sections: ["resumen", "soporte"], tip: "Lo que necesita tu atención y cómo va la plataforma" },
+  { id: "empresas", label: "Empresas", icon: <IconBuilding size={20} />, sections: ["empresas", "oficina", "gestion"], tip: "Aprueba y suspende empresas, mira su oficina y su equipo" },
+  { id: "conexion", label: "Conexión", icon: <IconKey size={20} />, sections: ["keys", "usuarios", "conocimiento"], tip: "Las keys de las apps, las cuentas del equipo y la marca de cada empresa" },
+  { id: "seguimiento", label: "Seguimiento", icon: <IconPulse size={20} />, sections: ["seguimiento", "logs"], tip: "Qué pasó en la plataforma y qué le pasa a cada cliente" },
+];
 
 export function Admin() {
   const p = usePlatform();
@@ -93,11 +104,12 @@ export function Admin() {
       subtitle="Administración"
       tour={session ? { id: `admin.${session.email}`, steps: ADMIN_TOUR } : undefined}
       active={section}
+      experiences={ADMIN_EXPERIENCES}
       onNav={(id) => go(id as Section)}
       nav={[
         { id: "resumen", label: "Hoy", icon: <IconGrid size={19} />, tip: "Lo que necesita tu atención y cómo va la plataforma" },
         { id: "empresas", label: "Empresas", icon: <IconBuilding size={19} />, badge: pending.length || undefined, hot: pending.length > 0, tip: "Aprueba, suspende y revisa cada empresa" },
-        { id: "oficina", label: "Oficina", icon: <IconTeam size={19} />, tip: "Mira y administra la oficina de asistentes de cualquier empresa" },
+        { id: "oficina", label: "Oficina", bare: true, icon: <IconTeam size={19} />, tip: "Mira y administra la oficina de asistentes de cualquier empresa" },
         { id: "gestion", label: "Gestión", icon: <IconShield size={19} />, tip: "Equipo, Dots y avatares de cualquier empresa" },
         { id: "keys", label: "Keys", icon: <IconKey size={19} />, tip: "Emite y revoca las keys que conectan apps con Maker" },
         ...(REMOTE ? [
@@ -171,7 +183,7 @@ function AdminOffice({ p, actor }: { p: Platform; actor: string }) {
   if (!current) return <p className="text-sm opacity-70">Todavía no hay empresas activas con oficina.</p>;
   return (
     <>
-      {picker}
+      <div className="px-6 pt-2 [&>div]:mb-0">{picker}</div>
       <Office key={current.id} companyId={current.id} companyName={current.name} actor={actor} />
     </>
   );

@@ -176,7 +176,7 @@ export function Shell<T extends string>({
   }, [active, folded, railNav?.length, current?.id]);
 
   const brand = (
-    <Link href={exps ? "/empresa" : "/"} className="brand flex min-w-0 items-center gap-3" aria-label={exps ? "Maker, ir al inicio" : "Maker, volver al chat"} data-tip={exps ? undefined : "Volver al chat"} data-tip-pos="bottom">
+    <Link href={session?.role === "super" ? "/admin" : exps ? "/empresa" : "/"} className="brand flex min-w-0 items-center gap-3" aria-label={exps ? "Maker, ir al inicio" : "Maker, volver al chat"} data-tip={exps ? undefined : "Volver al chat"} data-tip-pos="bottom">
       <BotAvatar size={36} />
       <div className="brand__text min-w-0 leading-tight">
         <p className="truncate text-[15px] font-semibold tracking-tight">Maker</p>
