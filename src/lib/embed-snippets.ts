@@ -57,19 +57,35 @@ export const RESPONSE_EXAMPLE = `{
   "meta": { "request_id": "..." }
 }`;
 
-/**
- * The widget loader and the /embed page are a later phase and do NOT exist yet. This single constant is
- * the text to update when they ship; the UI shows it as "Próximamente" with the copy button disabled
- * until `WIDGET_AVAILABLE` is true.
- */
-export const WIDGET_AVAILABLE = false;
-export const WIDGET_SNIPPET = `<script src="https://widget.example.com/loader.js" async></script>
+/** The loader (public/embed.js) and the /embed page ship with this app. */
+export const WIDGET_AVAILABLE = true;
+
+/** Never a real company id or host: the console fills in its own id and this app's origin. */
+export const COMPANY_ID_PLACEHOLDER = "<TU_COMPANY_ID>";
+export const CHAT_ORIGIN_PLACEHOLDER = "https://<DOMINIO-DEL-CHAT>";
+
+/** `origin` is where this app is served (it serves /embed.js and /embed); `companyId` is not a secret. */
+export function widgetSnippet(origin: string = CHAT_ORIGIN_PLACEHOLDER, companyId: string = COMPANY_ID_PLACEHOLDER): string {
+  return `<script src="${origin.replace(/\/$/, "")}/embed.js" defer></script>
 <script>
-  // Hand the token from step 1 to the widget with postMessage, never in the URL.
-  window.addEventListener("musk:ready", (e) => {
-    e.detail.postMessage({ type: "musk:token", token: TOKEN_FROM_YOUR_BACKEND });
+  document.addEventListener("DOMContentLoaded", () => {
+    MuskChat.init({
+      company: "${companyId}",
+      // Ask YOUR backend (step 1) for this person's token. It must return
+      // "eu_..." or { token, expires_at }. Never put your mk_live_ key here.
+      getToken: async () => {
+        const res = await fetch("/your-backend/musk-token", { credentials: "same-origin" });
+        if (!res.ok) throw new Error("token request failed");
+        return res.json();
+      },
+      // container: document.getElementById("chat"), // optional: inline instead of the floating button
+    });
   });
 </script>`;
+}
+
+/** Snippet with placeholders only: what the tests pin and what shows before the page knows its origin. */
+export const WIDGET_SNIPPET = widgetSnippet();
 
 export type Clipboard = { writeText(text: string): Promise<void> };
 

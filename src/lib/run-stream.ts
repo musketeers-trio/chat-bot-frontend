@@ -31,6 +31,12 @@ export type StreamOptions = {
   /** How many times a dropped connection is resumed before giving up. */
   maxReconnects?: number;
   retryDelayMs?: number;
+  /** Events URL. Defaults to this app's BFF; the embedded chat points it at the backend. */
+  url?: string;
+  /** Extra request headers, read on every (re)connection so a refreshed token is picked up. */
+  headers?: () => Record<string, string>;
+  /** Defaults to the global `fetch`; injectable for tests. */
+  fetch?: typeof fetch;
 };
 
 /**
@@ -45,8 +51,8 @@ export async function* streamRun(runId: string, opts: StreamOptions = {}): Async
   for (;;) {
     let res: Response;
     try {
-      res = await fetch(`/api/chat/runs/${encodeURIComponent(runId)}/events`, {
-        headers: { Accept: "text/event-stream", ...(last ? { "Last-Event-ID": String(last) } : {}) },
+      res = await (opts.fetch ?? fetch)(opts.url ?? `/api/chat/runs/${encodeURIComponent(runId)}/events`, {
+        headers: { Accept: "text/event-stream", ...(opts.headers?.() ?? {}), ...(last ? { "Last-Event-ID": String(last) } : {}) },
         cache: "no-store",
         ...(signal ? { signal } : {}),
       });

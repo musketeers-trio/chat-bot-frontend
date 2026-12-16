@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Geist, Geist_Mono } from "next/font/google";
-import { Providers } from "@/components/Providers";
 import { themeScript } from "@/components/ThemeToggle";
 import "./globals.css";
 import "./orb.css";
@@ -47,7 +46,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body className="min-h-full">
-        <Providers>{children}</Providers>
+        {/* Providers live in (app)/layout.tsx so a host's /embed iframe gets no session provider. */}
+        {children}
       </body>
     </html>
   );

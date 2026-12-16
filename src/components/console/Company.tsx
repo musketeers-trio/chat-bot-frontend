@@ -385,7 +385,7 @@ function Approved({ c, p, section, go, ticket }: { c: CompanyT; p: Platform; sec
 
       {section === "oficina" && <Office companyId={c.id} companyName={c.name} actor={c.adminEmail} />}
       {section === "keys" && <KeysTab c={c} p={p} onSecret={setSecret} />}
-      {section === "integracion" && <Embed />}
+      {section === "integracion" && <Embed companyId={c.id} />}
       {section === "skills" && <SkillsTab />}
       {section === "ia" && <ProviderTab c={c} />}
       {section === "reglas" && <RulesTab c={c} />}

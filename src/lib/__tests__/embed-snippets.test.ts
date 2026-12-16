@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { backendSnippet, copyText, KEY_PLACEHOLDER, mintEndpoint, WIDGET_AVAILABLE, WIDGET_SNIPPET } from "../embed-snippets.ts";
+import { backendSnippet, copyText, KEY_PLACEHOLDER, mintEndpoint, WIDGET_AVAILABLE, WIDGET_SNIPPET, widgetSnippet } from "../embed-snippets.ts";
 
 const BASE = "https://api.example.test/api/v1";
 
@@ -36,9 +36,22 @@ describe("copyText", () => {
 });
 
 describe("widget snippet", () => {
-  it("is still marked as not available, and never puts the token in a URL", () => {
-    assert.equal(WIDGET_AVAILABLE, false);
-    assert.match(WIDGET_SNIPPET, /postMessage/);
+  it("is available now", () => {
+    assert.equal(WIDGET_AVAILABLE, true);
+  });
+  it("loads embed.js from the chat origin and calls MuskChat.init with a getToken", () => {
+    const s = widgetSnippet("https://chat.example.test/", "co-123");
+    assert.ok(s.startsWith('<script src="https://chat.example.test/embed.js" defer></script>'));
+    assert.ok(s.includes('company: "co-123"'));
+    assert.match(s, /MuskChat\.init\(\{/);
+    assert.match(s, /getToken: async \(\) => \{/);
+  });
+  it("uses only placeholders by default, never a real key, host or token in a URL", () => {
+    assert.equal(WIDGET_SNIPPET, widgetSnippet());
+    assert.ok(WIDGET_SNIPPET.includes("https://<DOMINIO-DEL-CHAT>/embed.js"));
+    assert.ok(WIDGET_SNIPPET.includes('company: "<TU_COMPANY_ID>"'));
+    assert.doesNotMatch(WIDGET_SNIPPET, /mk_live_[A-Za-z0-9]/);
     assert.doesNotMatch(WIDGET_SNIPPET, /[?&]token=/);
+    assert.doesNotMatch(WIDGET_SNIPPET, /postMessage\(.*"\*"/);
   });
 });

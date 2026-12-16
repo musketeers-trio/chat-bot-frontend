@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { apiBaseUrl, apiIsLive } from "@/lib/api";
-import { backendSnippet, copyText, mintEndpoint, RESPONSE_EXAMPLE, WIDGET_AVAILABLE, WIDGET_SNIPPET, type BackendSnippetKind } from "@/lib/embed-snippets";
+import { backendSnippet, copyText, mintEndpoint, CHAT_ORIGIN_PLACEHOLDER, RESPONSE_EXAMPLE, widgetSnippet, type BackendSnippetKind } from "@/lib/embed-snippets";
 import { goToPanel } from "@/lib/panel-nav";
 import { Tabs } from "./ui";
 
@@ -37,6 +37,36 @@ function CodeBlock({ code, label, disabled = false }: { code: string; label: str
   );
 }
 
+/** One read-only value with its own copy button (for settings a host admin pastes into their platform). */
+function ValueRow({ label, value, hint, disabled = false }: { label: string; value: string; hint: string; disabled?: boolean }) {
+  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const copy = async () => {
+    const ok = await copyText(value, typeof navigator === "undefined" ? undefined : navigator.clipboard);
+    setState(ok ? "copied" : "failed");
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setState("idle"), 2000);
+  };
+  return (
+    <div className="mt-3">
+      <p className="text-[13px] font-medium">{label}</p>
+      <div className="mt-1 flex items-center gap-2">
+        <code tabIndex={0} aria-label={label} className="min-w-0 flex-1 overflow-x-auto rounded-xl border border-line bg-[var(--glass-solid)] px-3 py-2 text-[12.5px] whitespace-nowrap">
+          {value}
+        </code>
+        <button type="button" className="cbtn !h-8 shrink-0" onClick={copy} disabled={disabled} aria-label={`Copiar: ${label}`}>
+          {state === "copied" ? "Copiado" : state === "failed" ? "No se pudo copiar" : "Copiar"}
+        </button>
+      </div>
+      <p className="mt-1 text-[12.5px] text-subtle">{hint}</p>
+      <p role="status" className="sr-only">
+        {state === "copied" ? "Copiado al portapapeles" : state === "failed" ? "No se pudo copiar" : ""}
+      </p>
+    </div>
+  );
+}
+
 const CAN_DO = [
   "Crear conversaciones y listar las suyas",
   "Enviar mensajes y leer las respuestas",
@@ -51,7 +81,15 @@ const CHECKLIST = [
   "Un token por persona: usa tu propio id (`external_id`) y no compartas tokens entre personas.",
 ];
 
-export function Embed() {
+/** This app's own origin (it serves the loader and the chat page); a placeholder while rendering on the server. */
+const originNow = () => window.location.origin;
+
+export function Embed({ companyId }: { companyId?: string }) {
+  const origin = useSyncExternalStore(
+    () => () => undefined,
+    originNow,
+    () => undefined,
+  );
   const [kind, setKind] = useState<BackendSnippetKind>("curl");
   const base = apiBaseUrl();
 
@@ -67,6 +105,16 @@ export function Embed() {
           <li>Tu página le entrega ese token al widget del chat.</li>
           <li>El bot, sus skills, la memoria y quién está hablando viven de nuestro lado. No tienes que construir nada más.</li>
         </ol>
+      </section>
+
+      <section className="glass panel" aria-labelledby="embed-values">
+        <h2 id="embed-values" className="text-lg font-semibold">
+          Datos de conexión
+        </h2>
+        <p className="mt-1 text-sm text-muted">Los valores que pegas en tu plataforma. Ninguno es secreto; la key de tu empresa se muestra una sola vez al crearla en Keys.</p>
+        <ValueRow label="URL base de la API" value={base} disabled={!apiIsLive()} hint={apiIsLive() ? "Tu servidor la usa para pedir el token (paso 1)." : "Todavía es una URL de ejemplo: falta configurar la del backend."} />
+        <ValueRow label="URL del chat" value={origin ?? CHAT_ORIGIN_PLACEHOLDER} disabled={!origin} hint="De aquí se carga embed.js y el chat (paso 2)." />
+        <ValueRow label="ID de la empresa" value={companyId ?? ""} disabled={!companyId} hint="Es el valor de company en MuskChat.init. No es un secreto." />
       </section>
 
       <section className="glass panel" aria-labelledby="embed-step1">
@@ -131,23 +179,28 @@ export function Embed() {
       </section>
 
       <section className="glass panel" aria-labelledby="embed-step2">
-        <div className="flex flex-wrap items-center gap-3">
-          <h2 id="embed-step2" className="text-lg font-semibold">
-            Paso 2 · En tu página: carga el widget
-          </h2>
-          {!WIDGET_AVAILABLE && (
-            <span className="pill" data-s="pending">
-              Próximamente
-            </span>
-          )}
-        </div>
+        <h2 id="embed-step2" className="text-lg font-semibold">
+          Paso 2 · En tu página: carga el widget
+        </h2>
         <p className="mt-1 text-sm text-muted">
-          {WIDGET_AVAILABLE
-            ? "Pega este código en tu página."
-            : "El widget aún no está disponible: este código es solo una vista previa y no funciona todavía."}{" "}
-          El token del paso 1 se le entrega al widget con <code>postMessage</code>, nunca en la URL. También tendrás que registrar los orígenes permitidos de tu sitio (esa configuración llegará con el widget).
+          Pega este código en tu página. El widget pide el token a tu servidor con <code>getToken</code> (el del paso 1) y se lo entrega al chat con <code>postMessage</code>, nunca en la URL: el token vive solo en memoria.
         </p>
-        <CodeBlock code={WIDGET_SNIPPET} label={WIDGET_AVAILABLE ? "Código del widget" : "Código del widget (próximamente)"} disabled={!WIDGET_AVAILABLE} />
+        <CodeBlock code={widgetSnippet(origin, companyId)} label="Código del widget" />
+        <h3 className="mt-5 text-[15px] font-semibold">Cómo funciona</h3>
+        <ul className="mt-1.5 list-disc space-y-1 pl-5 text-sm text-muted">
+          <li>
+            <code>company</code>: el id de tu empresa (no es un secreto).
+          </li>
+          <li>
+            <code>getToken</code>: devuelve <code>&quot;eu_…&quot;</code> o <code>{`{ token, expires_at }`}</code>. Se llama al abrir el chat y otra vez antes de que venza (cada 15 minutos).
+          </li>
+          <li>
+            <code>container</code> (opcional): un elemento de tu página para mostrar el chat integrado en lugar del botón flotante.
+          </li>
+          <li>
+            Solo los <b>orígenes permitidos</b> de tu empresa (<code>https://tu-sitio.com</code>) pueden mostrar el chat dentro de un iframe y entregarle el token. Se guardan por empresa con <code>PUT /company/embed</code>; sin ellos el chat no se muestra.
+          </li>
+        </ul>
       </section>
 
       <section className="glass panel" aria-labelledby="embed-can">
