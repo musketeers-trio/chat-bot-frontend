@@ -1,5 +1,5 @@
 /**
- * How the embedded Musk looks and feels: theme, which paths are embed pages, and what the Orb does
+ * How the embedded Maker looks and feels: theme, which paths are embed pages, and what the Orb does
  * while the chat works. Pure (no React, no `window`), so it runs under `node --test`.
  */
 
@@ -29,7 +29,7 @@ export function orbStateFor(run: { active: boolean; text: string; waitingForComp
   return run.text ? "speaking" : "thinking";
 }
 
-/** The short line under "Musk" in the panel header. */
+/** The short line under "Maker" in the panel header. */
 export function statusLine(run: { active: boolean; text: string; waitingForCompany?: boolean } | null, connected: boolean, failed = false): string {
   if (failed) return "Sin conexión";
   if (!connected) return "Conectando…";
@@ -38,8 +38,8 @@ export function statusLine(run: { active: boolean; text: string; waitingForCompa
   return run.text ? "Escribiendo…" : "Pensando…";
 }
 
-/** The first line Musk says when the conversation is empty: the company's greeting, else its profile subtitle, else ours. */
-export const defaultGreeting = "Hola, soy Musk. ¿En qué te puedo ayudar?";
+/** The first line Maker says when the conversation is empty: the company's greeting, else its profile subtitle, else ours. */
+export const defaultGreeting = "Hola, soy Maker. ¿En qué te puedo ayudar?";
 export function greetingOf(greeting: string | null | undefined, subtitle?: string | null): string {
   for (const t of [greeting, subtitle]) if (t && t.trim()) return t.trim();
   return defaultGreeting;

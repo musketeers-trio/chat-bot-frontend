@@ -34,7 +34,7 @@ function lensMap(size: number) {
 }
 
 /**
- * "Hola Musk" entrance: a liquid-glass lens rises from the bottom, refracting
+ * "Hola Maker" entrance: a liquid-glass lens rises from the bottom, refracting
  * what is behind it (with a chromatic rim), and shrinks into the character. Purely decorative.
  */
 export function WakeLens() {

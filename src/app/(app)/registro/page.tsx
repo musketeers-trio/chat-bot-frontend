@@ -4,7 +4,7 @@ import { googleEnabled } from "@/auth";
 import { Suspense } from "react";
 import { googleNotice } from "@/lib/google-notice";
 
-export const metadata: Metadata = { title: "Solicitar acceso · Musk" };
+export const metadata: Metadata = { title: "Solicitar acceso · Maker" };
 
 async function WithNotice({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   return <Login mode="register" google={googleEnabled} notice={googleNotice((await searchParams).error)} />;

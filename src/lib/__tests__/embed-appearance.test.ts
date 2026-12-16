@@ -8,8 +8,8 @@ import { COSTUMES } from "../costumes.ts";
 
 describe("parseAppearance", () => {
   it("keeps a valid saved look (the backend's real example)", () => {
-    const a = parseAppearance({ name: "Musk", accent: "#1951FC", header: "gradient", costume: "mago", season: "off", tone: "calmado", subtitle: "Hola", starters: ["¿Qué puedes hacer?", "Otra"] });
-    assert.deepEqual(a, { name: "Musk", accent: "#1951fc", header: "gradient", costume: "mago", season: "off", tone: "calmado", subtitle: "Hola", starters: ["¿Qué puedes hacer?", "Otra"] });
+    const a = parseAppearance({ name: "Maker", accent: "#1951FC", header: "gradient", costume: "mago", season: "off", tone: "calmado", subtitle: "Hola", starters: ["¿Qué puedes hacer?", "Otra"] });
+    assert.deepEqual(a, { name: "Maker", accent: "#1951fc", header: "gradient", costume: "mago", season: "off", tone: "calmado", subtitle: "Hola", starters: ["¿Qué puedes hacer?", "Otra"] });
   });
   it("falls back to the defaults for {}, null and junk", () => {
     for (const raw of [{}, null, undefined, "x", [], 5]) assert.deepEqual(parseAppearance(raw), APPEARANCE_DEFAULTS);

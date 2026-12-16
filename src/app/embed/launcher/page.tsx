@@ -5,12 +5,12 @@ import { backendBase } from "@/lib/backend";
 import { parseAppearance } from "@/lib/embed-appearance";
 import { loadEmbedConfig } from "@/lib/embed-config";
 
-export const metadata: Metadata = { title: "Musk", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Maker", robots: { index: false, follow: false } };
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 /**
- * The floating Musk of the host page: a tiny framed page (the loader cannot render React). It is a
+ * The floating Maker of the host page: a tiny framed page (the loader cannot render React). It is a
  * framed route like /embed, so src/proxy.ts gives it the same per-company `frame-ancestors`.
  */
 export default function LauncherPage({ searchParams }: { searchParams: SearchParams }) {

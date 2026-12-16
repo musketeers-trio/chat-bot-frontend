@@ -42,7 +42,7 @@ const res = await fetch("${url}", {
   },
   body: JSON.stringify(${BODY.replace(/\n/g, "\n  ")}),
 });
-if (!res.ok) throw new Error(\`Musk \${res.status}\`); // do not log the response body
+if (!res.ok) throw new Error(\`Maker \${res.status}\`); // do not log the response body
 const { data } = await res.json();
 // data.token lives 15 minutes: send it only to this person's browser.`;
 }
@@ -92,9 +92,9 @@ export const WIDGET_SNIPPET = widgetSnippet();
  * what to do on the server, what to paste in the page, and the values to use. Plain text, ready to copy.
  */
 export function handoffMessage({ apiBase, chatOrigin, companyId }: { apiBase: string; chatOrigin: string; companyId: string }): string {
-  return `Hola, necesito poner el chat de Musk en nuestro sitio web. Son dos cosas pequeñas:
+  return `Hola, necesito poner el chat de Maker en nuestro sitio web. Son dos cosas pequeñas:
 
-1) En nuestro SERVIDOR (nunca en el navegador), cuando una persona entre a nuestro sitio, hay que pedirle a Musk un "token" para ella. Dura 15 minutos y se vuelve a pedir cuando venza. La llave (${KEY_PLACEHOLDER}) la entrega quien administra la cuenta de Musk y debe vivir solo en el servidor, nunca en el navegador ni en el código de la página:
+1) En nuestro SERVIDOR (nunca en el navegador), cuando una persona entre a nuestro sitio, hay que pedirle a Maker un "token" para ella. Dura 15 minutos y se vuelve a pedir cuando venza. La llave (${KEY_PLACEHOLDER}) la entrega quien administra la cuenta de Maker y debe vivir solo en el servidor, nunca en el navegador ni en el código de la página:
 
 ${backendSnippet("curl", apiBase)}
 
@@ -103,11 +103,11 @@ ${backendSnippet("curl", apiBase)}
 ${widgetSnippet(chatOrigin, companyId)}
 
 Datos que se usan:
-- Dirección de Musk para pedir el token: ${mintEndpoint(apiBase)}
+- Dirección de Maker para pedir el token: ${mintEndpoint(apiBase)}
 - Dirección del chat: ${chatOrigin}
 - ID de nuestra empresa: ${companyId}
 
-El chat solo aparece en los sitios que nuestra empresa autorizó en el panel de Musk (sección «Tu sitio web»). Si algo falla, avísame con el mensaje de error que veas.`;
+El chat solo aparece en los sitios que nuestra empresa autorizó en el panel de Maker (sección «Tu sitio web»). Si algo falla, avísame con el mensaje de error que veas.`;
 }
 
 export type Clipboard = { writeText(text: string): Promise<void> };

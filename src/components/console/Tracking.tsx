@@ -17,7 +17,7 @@ type View = "todo" | "problemas";
 
 /**
  * What happens to each client: what they write, answers that failed, skills that did not respond and
- * dropped connections. One screen for two audiences: the Musk team passes `companies` and sees every
+ * dropped connections. One screen for two audiences: the Maker team passes `companies` and sees every
  * company; a company passes nothing and sees only itself (the backend enforces it, not this screen).
  */
 export function Tracking({ companies }: { companies?: Company[] }) {
@@ -37,7 +37,7 @@ export function Tracking({ companies }: { companies?: Company[] }) {
 
   const names = new Map((companies ?? []).map((c) => [c.id, c.name]));
 
-  // The console's own chat identifies the person by their account id: the Musk team sees who it is.
+  // The console's own chat identifies the person by their account id: the Maker team sees who it is.
   const [people, setPeople] = useState<Map<string, string>>(new Map());
   useEffect(() => {
     if (!team) return;

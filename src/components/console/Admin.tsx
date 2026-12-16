@@ -49,10 +49,10 @@ type Secret = { secret: string; label: string };
 const ADMIN_TOUR = [
   { title: "Bienvenido a Administración", body: "Te muestro en 30 segundos cómo funciona el panel. Puedes saltarlo cuando quieras." },
   { target: ['[data-tour="nav"]'], title: "Secciones", body: "Hoy, Empresas, Oficina, Keys, Soporte y Logs. El número te avisa cuando algo espera por ti." },
-  { target: ['[data-tour="copilot"]'], title: "Musk, tu copiloto", body: "Escríbele con tus palabras: “¿qué hay pendiente?” o “aprueba a Nubex”. Antes de actuar te pide confirmación." },
+  { target: ['[data-tour="copilot"]'], title: "Maker, tu copiloto", body: "Escríbele con tus palabras: “¿qué hay pendiente?” o “aprueba a Nubex”. Antes de actuar te pide confirmación." },
   { target: ['[data-tour="kpis"]'], title: "Los números clave", body: "Empresas por aprobar, activas y keys vigentes. El punto naranja significa que algo te espera." },
   { target: ['[data-tour="todo"]'], title: "Para revisar", body: "Accesos y soporte en una sola cola. Toca uno y lo resuelves ahí mismo, sin salir de la página." },
-  { target: ['[data-tour="tools"]'], title: "Volver al chat", body: "Este botón azul te lleva siempre de vuelta al chat con Musk. También sirve tocar el logo." },
+  { target: ['[data-tour="tools"]'], title: "Volver al chat", body: "Este botón azul te lleva siempre de vuelta al chat con Maker. También sirve tocar el logo." },
   { target: ['[data-tour="help"]'], title: "¿Te perdiste?", body: "Toca aquí y te repito este recorrido cuando quieras." },
 ];
 
@@ -99,7 +99,7 @@ export function Admin() {
         { id: "empresas", label: "Empresas", icon: <IconBuilding size={19} />, badge: pending.length || undefined, hot: pending.length > 0, tip: "Aprueba, suspende y revisa cada empresa" },
         { id: "oficina", label: "Oficina", icon: <IconTeam size={19} />, tip: "Mira y administra la oficina de asistentes de cualquier empresa" },
         { id: "gestion", label: "Gestión", icon: <IconShield size={19} />, tip: "Equipo, Dots y avatares de cualquier empresa" },
-        { id: "keys", label: "Keys", icon: <IconKey size={19} />, tip: "Emite y revoca las keys que conectan apps con Musk" },
+        { id: "keys", label: "Keys", icon: <IconKey size={19} />, tip: "Emite y revoca las keys que conectan apps con Maker" },
         ...(REMOTE ? [
           { id: "usuarios", label: "Usuarios", icon: <IconShield size={19} />, tip: "Cuentas de la plataforma: crea usuarios del equipo, cambia contraseñas y desactiva accesos" },
         ] : []),
@@ -108,7 +108,7 @@ export function Admin() {
           { id: "seguimiento", label: "Seguimiento", icon: <IconChat size={19} />, tip: "Qué le pasa a cada cliente de cada empresa: lo que escribe y sus problemas de conexión" },
         ] : []),
         { id: "logs", label: "Logs", icon: <IconPulse size={19} />, tip: "Qué pasó en la plataforma y cada llamada que hacen las apps de las empresas" },
-        { id: "conocimiento", label: "Contexto", icon: <IconSparkle size={19} />, badge: askedBeta || "Beta", hot: askedBeta > 0, tip: "Beta: las empresas enseñan a Musk su marca. Actívala por empresa" },
+        { id: "conocimiento", label: "Contexto", icon: <IconSparkle size={19} />, badge: askedBeta || "Beta", hot: askedBeta > 0, tip: "Beta: las empresas enseñan a Maker su marca. Actívala por empresa" },
       ]}
     >
       {secret && <SecretBanner secret={secret.secret} label={secret.label} onDone={() => setSecret(null)} />}
@@ -296,11 +296,11 @@ function FilterChips({ p, value, onChange }: { p: Platform; value: Filter; onCha
   );
 }
 
-/* ---------- Musk as the admin's copilot ---------- */
+/* ---------- Maker as the admin's copilot ---------- */
 
 type Msg = { id: number; who: "me" | "musk"; text: string; confirm?: Reply["confirm"] };
 
-/* ---------- Hoy: Musk says what matters, you clear the queue ---------- */
+/* ---------- Hoy: Maker says what matters, you clear the queue ---------- */
 
 const firstName = (email?: string) => {
   const w = (email ?? "").split("@")[0].split(/[._-]/)[0] ?? "";
@@ -380,7 +380,7 @@ function Today({ p, go, onSecret }: { p: Platform; go: (s: Section, f?: Filter) 
   const shown = tab === "todo" ? items : items.filter((i) => i.kind === tab);
   const n = (k: QKind) => items.filter((i) => i.kind === k).length;
 
-  // Musk's briefing: only facts from the platform, in one or two sentences
+  // Maker's briefing: only facts from the platform, in one or two sentences
   const parts: React.ReactNode[] = [];
   if (oldest) {
     parts.push(
@@ -396,7 +396,7 @@ function Today({ p, go, onSecret }: { p: Platform; go: (s: Section, f?: Filter) 
     );
   }
   if (tickets.length) parts.push(<span key="t"> {tickets.length === 1 ? "Hay 1 solicitud de soporte" : `Hay ${tickets.length} solicitudes de soporte`} esperando respuesta.</span>);
-  if (!parts.length) parts.push(<span key="ok">Todo al día: nadie espera por ti. Buen momento para revisar cómo usan Musk las empresas.</span>);
+  if (!parts.length) parts.push(<span key="ok">Todo al día: nadie espera por ti. Buen momento para revisar cómo usan Maker las empresas.</span>);
 
   const count = (s: CompanyStatus) => p.companies.filter((c) => c.status === s).length;
   const approved = p.companies.filter((c) => c.status === "approved");
@@ -435,7 +435,7 @@ function Today({ p, go, onSecret }: { p: Platform; go: (s: Section, f?: Filter) 
                   </button>
                 )}
                 <button className="cbtn" onClick={() => onCopilotAsk()}>
-                  Pregúntale a Musk
+                  Pregúntale a Maker
                 </button>
               </div>
             </div>
@@ -450,7 +450,7 @@ function Today({ p, go, onSecret }: { p: Platform; go: (s: Section, f?: Filter) 
           <p className="tile__n">{fmtNum(pending.length)}</p>
           <p className="tile__hint">{oldest ? `la más antigua, ${fmtAgo(oldest.createdAt)}` : "Todo al día"}</p>
         </div>
-        <div className="kpi" data-tip="Empresas aprobadas que ya pueden usar Musk" data-tip-pos="bottom">
+        <div className="kpi" data-tip="Empresas aprobadas que ya pueden usar Maker" data-tip-pos="bottom">
           <p className="tile__label">Empresas activas</p>
           <p className="tile__n">{fmtNum(count("approved"))}</p>
           <p className="tile__hint">de {p.companies.length} registradas</p>
@@ -558,7 +558,7 @@ function Today({ p, go, onSecret }: { p: Platform; go: (s: Section, f?: Filter) 
 
 const onCopilotAsk = () => openCopilotNow();
 
-/** The detail of a request, in the side sheet: Musk's read first, then the decision. */
+/** The detail of a request, in the side sheet: Maker's read first, then the decision. */
 function ReviewSheetBody({ c, onClose, onSecret }: { c: Company; onClose: () => void; onSecret: (s: Secret) => void }) {
   const [mode, setMode] = useState<"approve" | "reject">("approve");
   const [reason, setReason] = useState("");
@@ -685,7 +685,7 @@ function Copilot({ p, pending, onSecret }: { p: Platform; pending: number; onSec
     setText("");
     setBusy(true);
     setMood("neutral");
-    // a short beat so it feels like Musk is reading, not a form
+    // a short beat so it feels like Maker is reading, not a form
     timer.current = setTimeout(() => {
       const r = ask(t, p);
       say({ who: "musk", text: r.text, confirm: r.confirm });
@@ -723,20 +723,20 @@ function Copilot({ p, pending, onSecret }: { p: Platform; pending: number; onSec
           badge={pending}
           nudge={pending > 0 ? `${pending === 1 ? "Hay 1 empresa esperando" : `Hay ${pending} empresas esperando`} tu visto bueno. ¿Te ayudo?` : undefined}
           nudgeKey={`admin.pending.${pending}`}
-          tip={pending > 0 ? `Pregúntale a Musk · ${pending} por aprobar` : "Pregúntale a Musk"}
+          tip={pending > 0 ? `Pregúntale a Maker · ${pending} por aprobar` : "Pregúntale a Maker"}
           state={state}
           mood={pending === 0 && msgs.length === 0 ? "happy" : mood}
           onOpen={() => setOpen(true)}
         />
       )}
       {open && (
-        <section className="cpwin glass" role="dialog" aria-label="Chat con Musk">
+        <section className="cpwin glass" role="dialog" aria-label="Chat con Maker">
           <header className="cpwin__head">
             <div className="cpwin__orb" aria-hidden>
               <Character state={state} mood={pending === 0 && msgs.length === 0 ? "happy" : mood} size={44} interactive={false} />
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-xs text-subtle">Musk · tu copiloto</p>
+              <p className="text-xs text-subtle">Maker · tu copiloto</p>
               <p className="cpwin__title">{headline}</p>
             </div>
             <button type="button" className="cpwin__x" aria-label="Cerrar el chat" data-tip="Cerrar" data-tip-pos="bottom" data-tip-align="end" onClick={() => setOpen(false)}>
@@ -768,7 +768,7 @@ function Copilot({ p, pending, onSecret }: { p: Platform; pending: number; onSec
                 <span className="typing-dot" />
                 <span className="typing-dot" />
                 <span className="typing-dot" />
-                <span className="sr-only">Musk está pensando</span>
+                <span className="sr-only">Maker está pensando</span>
               </p>
             )}
             <div ref={end} />
@@ -790,8 +790,8 @@ function Copilot({ p, pending, onSecret }: { p: Platform; pending: number; onSec
           >
             <input
               ref={inputRef}
-              aria-label="Pregúntale a Musk"
-              placeholder="Pregúntale a Musk o dale una orden…"
+              aria-label="Pregúntale a Maker"
+              placeholder="Pregúntale a Maker o dale una orden…"
               value={text}
               onChange={(e) => setText(e.target.value)}
               onFocus={() => setFocus(true)}

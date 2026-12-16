@@ -6,7 +6,7 @@ import { Character, type BotState } from "../character/Character";
 import { IconX } from "../icons";
 
 /*
- * Musk's floating bubble. It never takes room from the page; to make sure it gets noticed it pulses,
+ * Maker's floating bubble. It never takes room from the page; to make sure it gets noticed it pulses,
  * shows a count of what needs attention and, a moment after the screen opens, says it out loud in
  * a small speech bubble. The bubble shows once per message per browser tab (sessionStorage is only
  * a convenience here: if it is unavailable the bubble just shows again).
@@ -36,7 +36,7 @@ export function MuskFab({
 }: {
   /** Number of things waiting; shown on the bubble */
   badge?: number;
-  /** What Musk says out loud; no text, no speech bubble */
+  /** What Maker says out loud; no text, no speech bubble */
   nudge?: string;
   /** Changes when the message changes, so the new message is shown again */
   nudgeKey?: string;

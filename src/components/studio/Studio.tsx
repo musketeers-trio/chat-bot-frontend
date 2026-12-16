@@ -54,11 +54,11 @@ type VoiceList = {
 };
 
 const SAMPLE: Record<Tone, (n: string) => string> = {
-  cercano: (n) => `¡Hola${n}! Soy Musk. Así suena mi voz cuando charlamos.`,
+  cercano: (n) => `¡Hola${n}! Soy Maker. Así suena mi voz cuando charlamos.`,
   profesional: (n) =>
-    `Hola${n}, soy Musk. Estoy listo para ayudarte con lo que necesites.`,
-  divertido: (n) => `¡Holaaa${n}! Soy Musk, ¿empezamos algo genial?`,
-  calmado: (n) => `Hola${n}… soy Musk. Tranquilo, aquí estoy para ayudarte.`,
+    `Hola${n}, soy Maker. Estoy listo para ayudarte con lo que necesites.`,
+  divertido: (n) => `¡Holaaa${n}! Soy Maker, ¿empezamos algo genial?`,
+  calmado: (n) => `Hola${n}… soy Maker. Tranquilo, aquí estoy para ayudarte.`,
 };
 
 /**
@@ -225,7 +225,7 @@ export function Studio() {
                     ))}
                   </div>
                   <p className="mt-2 text-xs text-subtle">
-                    {s.season === "off" ? "Sin decoración de temporada." : `${SEASON_PREFS.find((o) => o.id === s.season)?.hint}: Musk se pone gorro, cae nieve y los colores se vuelven festivos.`}
+                    {s.season === "off" ? "Sin decoración de temporada." : `${SEASON_PREFS.find((o) => o.id === s.season)?.hint}: Maker se pone gorro, cae nieve y los colores se vuelven festivos.`}
                   </p>
                 </Field>
                 <Field label="Color de acento">

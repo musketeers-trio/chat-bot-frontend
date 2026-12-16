@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * API usage logs: one row per call a company's app made to Musk (who, which endpoint, how it went,
+ * API usage logs: one row per call a company's app made to Maker (who, which endpoint, how it went,
  * how long, how many tokens). Never the content of messages or any key. The backend scopes it:
  * a company only sees its own calls, the team sees all of them. Contract: docs/logs-contract.md.
  *

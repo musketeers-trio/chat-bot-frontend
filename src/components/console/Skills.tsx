@@ -93,7 +93,7 @@ export function SkillsTab({ startNew = false, editId }: { startNew?: boolean; ed
       {!editing && (
         <details className="skinfo">
           <summary>¿Cómo funcionan y qué cuidar?</summary>
-          <p>Tú dices qué hace una skill y qué datos necesita. Cuando la persona lo pide en el chat, Musk llama a tu servidor con esos datos, firmados.</p>
+          <p>Tú dices qué hace una skill y qué datos necesita. Cuando la persona lo pide en el chat, Maker llama a tu servidor con esos datos, firmados.</p>
           <p>
             <b>Ojo:</b> el asistente las ejecuta por su cuenta, sin pedir confirmación. Valida siempre los datos en tu servidor y evita acciones que no se puedan deshacer.
           </p>
@@ -137,7 +137,7 @@ export function SkillsTab({ startNew = false, editId }: { startNew?: boolean; ed
           {skills?.length === 0 && (
             <div className="skempty">
               <p className="skempty__t">Aún no tienes skills</p>
-              <p className="skempty__s">Crea la primera para que Musk pueda hacer cosas en tu app, como crear un pedido o consultar un estado.</p>
+              <p className="skempty__s">Crea la primera para que Maker pueda hacer cosas en tu app, como crear un pedido o consultar un estado.</p>
             </div>
           )}
           {skills?.map((s) => (
@@ -214,7 +214,7 @@ function SkillForm({
           )}
         </Field>
 
-        <Field label="¿Qué hace?" hint={hint ?? "Musk lo lee para decidir cuándo usarla. Di qué hace, cuándo usarla y cuándo no."}>
+        <Field label="¿Qué hace?" hint={hint ?? "Maker lo lee para decidir cuándo usarla. Di qué hace, cuándo usarla y cuándo no."}>
           {({ id, describedBy }) => (
             <textarea
               id={id}
@@ -239,7 +239,7 @@ function SkillForm({
             <p className="text-sm text-muted">Esta skill tiene un esquema que este formulario no puede mostrar. Sus campos se conservan; puedes cambiar lo demás.</p>
           ) : (
             <>
-              {d.fields.length === 0 && <p className="text-sm text-muted">Ninguno: Musk la llama sin datos.</p>}
+              {d.fields.length === 0 && <p className="text-sm text-muted">Ninguno: Maker la llama sin datos.</p>}
               {d.fields.map((f, i) => (
                 <div key={i} className="skfield">
                   <div className="skfield__row">
@@ -252,7 +252,7 @@ function SkillForm({
                       ))}
                     </select>
                   </div>
-                  <input aria-label={`Descripción del dato ${i + 1}`} className="input" placeholder="Qué dato es (ayuda a Musk)" value={f.description} onChange={(e) => setField(i, { description: e.target.value })} />
+                  <input aria-label={`Descripción del dato ${i + 1}`} className="input" placeholder="Qué dato es (ayuda a Maker)" value={f.description} onChange={(e) => setField(i, { description: e.target.value })} />
                   <div className="skfield__foot">
                     <label className="skfield__req">
                       <input type="checkbox" checked={f.required} onChange={(e) => setField(i, { required: e.target.checked })} />
@@ -274,7 +274,7 @@ function SkillForm({
         <details className="skadv">
           <summary>Opciones avanzadas</summary>
           <div className="skadv__body">
-            <Field label="Tiempo máximo (segundos)" hint="Entre 1 y 30. Si tu servidor tarda más, Musk recibe un aviso.">
+            <Field label="Tiempo máximo (segundos)" hint="Entre 1 y 30. Si tu servidor tarda más, Maker recibe un aviso.">
               {({ id, describedBy }) => (
                 <input id={id} aria-describedby={describedBy} type="number" min={1} max={30} className="input" value={d.timeoutSeconds} onChange={(e) => set("timeoutSeconds", Number(e.target.value))} />
               )}
@@ -330,7 +330,7 @@ function SkillCard({ s, onEdit, onChanged, onSecret }: { s: Skill; onEdit: () =>
             <span className="skrow__desc">{s.description}</span>
           </span>
         </button>
-        <Switchless enabled={s.enabled} onToggle={() => run(() => setSkillEnabled(s.id, !s.enabled), s.enabled ? `Apagamos «${s.slug}»: Musk ya no la ve.` : `Activamos «${s.slug}».`)} />
+        <Switchless enabled={s.enabled} onToggle={() => run(() => setSkillEnabled(s.id, !s.enabled), s.enabled ? `Apagamos «${s.slug}»: Maker ya no la ve.` : `Activamos «${s.slug}».`)} />
       </div>
 
       {open && (
@@ -513,7 +513,7 @@ function VerifyHelp() {
       <summary className="cursor-pointer text-[15px] font-semibold">Cómo recibe tu servidor la llamada</summary>
       <div className="mt-3 grid gap-3 text-sm text-muted">
         <p>
-          Musk hace un <b>POST</b> con JSON: <code>call_id</code>, <code>skill</code>, <code>version</code>, <code>arguments</code>, <code>conversation_id</code>, <code>run_id</code> y <code>mode</code> (<code>live</code> o <code>test</code>). Responde con un 2xx y un JSON con el resultado: eso es lo que lee el asistente.
+          Maker hace un <b>POST</b> con JSON: <code>call_id</code>, <code>skill</code>, <code>version</code>, <code>arguments</code>, <code>conversation_id</code>, <code>run_id</code> y <code>mode</code> (<code>live</code> o <code>test</code>). Responde con un 2xx y un JSON con el resultado: eso es lo que lee el asistente.
         </p>
         <p>
           Verifica la firma de los encabezados <code>webhook-id</code>, <code>webhook-timestamp</code> y <code>webhook-signature</code> (Standard Webhooks) sobre el cuerpo <b>sin modificar</b> y rechaza lo que no coincida. El <code>webhook-id</code> es el mismo en los reintentos: úsalo para no repetir efectos.

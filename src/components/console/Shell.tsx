@@ -57,7 +57,7 @@ export type Experience<T extends string = string> = {
 
 /**
  * Frame for both panels.
- * Desktop: a floating glass sidebar (brand, sections with a sliding highlight, Musk and the way back to the
+ * Desktop: a floating glass sidebar (brand, sections with a sliding highlight, Maker and the way back to the
  * chat) that can fold into an icon rail, and a small cluster of account tools at the top right.
  * Mobile: slim top bar + bottom navigation (thumb reach).
  */
@@ -81,7 +81,7 @@ export function Shell<T extends string>({
   onNav?: (id: T) => void;
   /** First-run walkthrough of this panel (id = where it is shown once) */
   tour?: { id: string; steps: TourStep[] };
-  /** The page opens with its own big heading (Musk's greeting): keep the title for screen readers only */
+  /** The page opens with its own big heading (Maker's greeting): keep the title for screen readers only */
   hideTitle?: boolean;
   children: React.ReactNode;
 }) {
@@ -96,7 +96,7 @@ export function Shell<T extends string>({
     toggleSoundPref();
   };
   const router = useRouter();
-  // "Pregúntale a Musk": the panel's copilot if it has one, else the chat
+  // "Pregúntale a Maker": the panel's copilot if it has one, else the chat
   const ask = () => {
     if (!openCopilot()) router.push(session?.role === "company" ? "/empresa/chat" : "/");
   };
@@ -143,7 +143,7 @@ export function Shell<T extends string>({
   useLiquidGlass(railRef, { bezel: 22, depth: 30, extra: "blur(14px) saturate(1.9)" });
   useLiquidGlass(toolsRef, { bezel: 14, depth: 18, extra: "blur(10px) saturate(1.9) brightness(1.04)" });
   useEffect(() => {
-    document.title = `${title} · Musk`;
+    document.title = `${title} · Maker`;
   }, [title]);
 
   // The highlight slides to the open section: measured on the real item, so it follows any label or width.
@@ -176,10 +176,10 @@ export function Shell<T extends string>({
   }, [active, folded, railNav?.length, current?.id]);
 
   const brand = (
-    <Link href={exps ? "/empresa" : "/"} className="brand flex min-w-0 items-center gap-3" aria-label={exps ? "Musk, ir al inicio" : "Musk, volver al chat"} data-tip={exps ? undefined : "Volver al chat"} data-tip-pos="bottom">
+    <Link href={exps ? "/empresa" : "/"} className="brand flex min-w-0 items-center gap-3" aria-label={exps ? "Maker, ir al inicio" : "Maker, volver al chat"} data-tip={exps ? undefined : "Volver al chat"} data-tip-pos="bottom">
       <BotAvatar size={36} />
       <div className="brand__text min-w-0 leading-tight">
-        <p className="truncate text-[15px] font-semibold tracking-tight">Musk</p>
+        <p className="truncate text-[15px] font-semibold tracking-tight">Maker</p>
         <p className="brand__sub truncate text-xs text-subtle">{current ? current.label : subtitle}</p>
       </div>
     </Link>
@@ -207,12 +207,12 @@ export function Shell<T extends string>({
             </button>
             </div>
 
-            <button type="button" className={folded ? "rail__ask rail__ask--icon" : "rail__ask"} onClick={ask} aria-label="Pregúntale a Musk" aria-keyshortcuts="Meta+K Control+K" data-tip={folded ? "Pregúntale a Musk · ⌘K" : undefined} data-tip-pos="right" data-tour="copilot">
+            <button type="button" className={folded ? "rail__ask rail__ask--icon" : "rail__ask"} onClick={ask} aria-label="Pregúntale a Maker" aria-keyshortcuts="Meta+K Control+K" data-tip={folded ? "Pregúntale a Maker · ⌘K" : undefined} data-tip-pos="right" data-tour="copilot">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
                 <circle cx="11" cy="11" r="7" />
                 <path d="m20 20-3.5-3.5" />
               </svg>
-              <span>Pregúntale a Musk</span>
+              <span>Pregúntale a Maker</span>
               <kbd>⌘K</kbd>
             </button>
 
@@ -248,7 +248,7 @@ export function Shell<T extends string>({
                 <Character state="idle" mood="happy" size={52} interactive={false} />
               </span>
               <p className="rail__say">¿Volvemos al chat?</p>
-              <Link href="/" className="chatbtn chatbtn--block" data-tip="Volver al chat con Musk" data-tip-pos="right" data-tour="tools" aria-label="Ir al chat">
+              <Link href="/" className="chatbtn chatbtn--block" data-tip="Volver al chat con Maker" data-tip-pos="right" data-tour="tools" aria-label="Ir al chat">
                 <IconChat size={18} />
                 <span>
                   Ir al <b>chat</b>
@@ -291,7 +291,7 @@ export function Shell<T extends string>({
             <div className="mbar">
               {brand}
               {!exps && (
-              <Link href="/" className="chatbtn chatbtn--mobile" data-tip="Volver al chat con Musk" data-tip-pos="bottom" data-tour="tools">
+              <Link href="/" className="chatbtn chatbtn--mobile" data-tip="Volver al chat con Maker" data-tip-pos="bottom" data-tour="tools">
                 <IconChat size={18} />
                 <span>
                   Ir al <b>chat</b>
@@ -304,7 +304,7 @@ export function Shell<T extends string>({
 
             <div ref={toolsRef} className="console__tools glass">
               {!nav && (
-                <Link href="/" className="chatbtn chatbtn--desk" data-tip="Volver al chat con Musk" data-tip-pos="bottom">
+                <Link href="/" className="chatbtn chatbtn--desk" data-tip="Volver al chat con Maker" data-tip-pos="bottom">
                   <IconChat size={18} />
                   <span>
                     Ir al <b>chat</b>
@@ -312,7 +312,7 @@ export function Shell<T extends string>({
                 </Link>
               )}
               {bare && !exps && (
-                <Link href="/" className="chatbtn chatbtn--desk chatbtn--bare" data-tip="Volver al chat con Musk" data-tip-pos="bottom">
+                <Link href="/" className="chatbtn chatbtn--desk chatbtn--bare" data-tip="Volver al chat con Maker" data-tip-pos="bottom">
                   <IconChat size={18} />
                   <span>
                     Ir al <b>chat</b>

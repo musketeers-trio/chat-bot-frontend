@@ -5,8 +5,8 @@ import type { Provider, Rules } from "./platform";
 import type { Skill } from "./skills";
 
 /**
- * Integrations canvas: one group per app (per key). Each group is the app, its own Musk and what is connected:
- * rules and context feed the app; the AI engine and the skills hang from its Musk. Each skill has its own rules.
+ * Integrations canvas: one group per app (per key). Each group is the app, its own Maker and what is connected:
+ * rules and context feed the app; the AI engine and the skills hang from its Maker. Each skill has its own rules.
  * Where each piece sits is saved too.
  *
  * PROTOTYPE: stored in this browser. What a piece does for one app (its own rules, its own sources) still needs
@@ -17,13 +17,13 @@ export type SlotKind = "ai" | "know" | "rules" | "skills";
 export type NodeKind = "app" | "musk" | SlotKind;
 export type Engine = "musk" | Provider;
 export type Pt = { x: number; y: number };
-/** Rules of one skill inside one app: when and how Musk may use it. */
+/** Rules of one skill inside one app: when and how Maker may use it. */
 export type SkillRules = { confirm: boolean; readOnly: boolean; extra: string };
 export const EMPTY_SKILL_RULES: SkillRules = { confirm: false, readOnly: false, extra: "" };
 export const countSkillRules = (r: SkillRules | undefined) => (r ? Number(r.confirm) + Number(r.readOnly) + (r.extra.trim() ? 1 : 0) : 0);
 
 export type Group = {
-  /** The AI that answers for this app: Musk's own engine, or a provider with the company's key */
+  /** The AI that answers for this app: Maker's own engine, or a provider with the company's key */
   ai: Engine | null;
   know: boolean;
   rules: boolean;
@@ -105,14 +105,14 @@ export function patchGroup(companyId: string, keyId: string, patch: Partial<Save
 
 /**
  * What may be linked to what. Returns the reason in plain words when it may not.
- * Rules and context feed the app; the AI engine and the skills hang from its Musk; the app talks to Musk.
+ * Rules and context feed the app; the AI engine and the skills hang from its Maker; the app talks to Maker.
  */
 export function linkError(from: NodeKind, to: NodeKind): string | null {
   if (from === to) return "Esas dos piezas no se conectan entre sí.";
-  if (from === "musk") return "Arrastra desde la pieza hacia donde se conecta, no desde Musk.";
-  if (from === "app") return to === "musk" ? null : "Tu app solo se conecta a Musk.";
-  if (from === "ai" || from === "skills") return to === "musk" ? null : "La IA y las skills se conectan a Musk.";
-  return to === "app" ? null : "Las reglas y el contexto se conectan a la app, no a Musk.";
+  if (from === "musk") return "Arrastra desde la pieza hacia donde se conecta, no desde Maker.";
+  if (from === "app") return to === "musk" ? null : "Tu app solo se conecta a Maker.";
+  if (from === "ai" || from === "skills") return to === "musk" ? null : "La IA y las skills se conectan a Maker.";
+  return to === "app" ? null : "Las reglas y el contexto se conectan a la app, no a Maker.";
 }
 
 /** The skills an app uses: the ones it picked, or (until it picks) every skill that is on. */

@@ -11,9 +11,9 @@ import {
 } from "./platform";
 
 /**
- * Musk as the super admin's copilot. Understands a small set of Spanish commands
+ * Maker as the super admin's copilot. Understands a small set of Spanish commands
  * over the platform data and, for anything that changes something, returns a
- * confirmation the admin must click: Musk never acts on its own.
+ * confirmation the admin must click: Maker never acts on its own.
  *
  * PROTOTYPE: a keyword matcher over local data. TODO(backend): replace with the
  * real assistant calling the same admin endpoints as tools.

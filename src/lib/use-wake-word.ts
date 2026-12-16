@@ -18,15 +18,15 @@ type Rec = {
 const GREET = "(hola|hey|oye|ey|ola)[,!\\s]+";
 const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/** "Hola <name>". Recognizers spell "Musk" many ways: mask, mus, musc, mosk… */
+/** "Hola <name>". Recognizers spell "Maker" many ways: maker, meiker, mayker, make… */
 export function wakePattern(name: string) {
   const n = name.trim().toLowerCase();
-  const variants = n === "musk" ? "m[uoa]s+k?|m[uoa]sc|mask|mosk|musk|mus|moss" : esc(n);
+  const variants = n === "maker" ? "ma+i?k[ae]r|me[iy]k[ae]r|ma[iy]k[ae]r|make|maker|meker|mecker" : n === "musk" ? "m[uoa]s+k?|m[uoa]sc|mask|mosk|musk|mus|moss" : esc(n);
   return new RegExp(`\\b${GREET}(${variants})\\b`, "i");
 }
 
 /**
- * Listens in the background for "Hola Musk" while `active`. Restarts itself
+ * Listens in the background for "Hola Maker" while `active`. Restarts itself
  * when the browser ends the session (Chrome stops after silence).
  */
 export function useWakeWord(active: boolean, name: string, onWake: () => void) {

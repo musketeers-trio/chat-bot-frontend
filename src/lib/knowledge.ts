@@ -4,7 +4,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { saveRules, type Company } from "./platform";
 
 /**
- * Brand knowledge (BETA): where Musk learns a company from (its website, CRM, sales decks,
+ * Brand knowledge (BETA): where Maker learns a company from (its website, CRM, sales decks,
  * Drive/Notion), what it learned (value proposition, audience, tone, key messages) and what it
  * suggests from that. The super admin turns the beta on per company.
  *
@@ -200,11 +200,11 @@ function learnFrom(st: Store, s: Source, c?: Company): Store {
   const add: Omit<Suggestion, "id" | "companyId" | "status" | "at">[] = [];
   if (!has(s.kind)) {
     if (s.kind === "web") {
-      add.push({ kind: "regla", from: "web", title: "Hablar de tú y en frases cortas", body: "Tu sitio usa un tono cercano y directo. ¿Lo agrego a las reglas para que Musk suene igual?", rule: "Habla de tú, en frases cortas y sin tecnicismos." });
-      add.push({ kind: "respuesta", from: "web", title: "Responder “¿qué hacen?” con tu propuesta de valor", body: "Cuando alguien pregunte qué hace la empresa, Musk abrirá con tu propuesta de valor en una frase y ofrecerá un siguiente paso." });
+      add.push({ kind: "regla", from: "web", title: "Hablar de tú y en frases cortas", body: "Tu sitio usa un tono cercano y directo. ¿Lo agrego a las reglas para que Maker suene igual?", rule: "Habla de tú, en frases cortas y sin tecnicismos." });
+      add.push({ kind: "respuesta", from: "web", title: "Responder “¿qué hacen?” con tu propuesta de valor", body: "Cuando alguien pregunte qué hace la empresa, Maker abrirá con tu propuesta de valor en una frase y ofrecerá un siguiente paso." });
     }
-    if (s.kind === "crm") add.push({ kind: "contenido", from: "crm", title: "Una pregunta frecuente sin respuesta", body: "En el CRM se repiten preguntas sobre tiempos de entrega que tu sitio no responde. Conviene escribir una respuesta base para que Musk no improvise." });
-    if (s.kind === "docs") add.push({ kind: "contenido", from: "docs", title: "Unificar cómo llaman a su producto", body: "La presentación comercial y el sitio usan nombres distintos para lo mismo. Elegir uno ayuda a que Musk suene consistente." });
+    if (s.kind === "crm") add.push({ kind: "contenido", from: "crm", title: "Una pregunta frecuente sin respuesta", body: "En el CRM se repiten preguntas sobre tiempos de entrega que tu sitio no responde. Conviene escribir una respuesta base para que Maker no improvise." });
+    if (s.kind === "docs") add.push({ kind: "contenido", from: "docs", title: "Unificar cómo llaman a su producto", body: "La presentación comercial y el sitio usan nombres distintos para lo mismo. Elegir uno ayuda a que Maker suene consistente." });
     if (s.kind === "drive") add.push({ kind: "regla", from: "drive", title: "Derivar a una persona en temas de contrato", body: "Tus documentos internos piden que los contratos los vea un asesor. ¿Lo agrego a las reglas?", rule: "Si preguntan por contratos o condiciones legales, ofrece hablar con una persona del equipo." });
   }
   return {
@@ -223,7 +223,7 @@ export function setBeta(companyId: string, on: boolean) {
   write({ ...st, enabled: { ...st.enabled, [companyId]: on }, requests });
 }
 
-/** A company asks the Musk team for the beta. */
+/** A company asks the Maker team for the beta. */
 export function requestBeta(companyId: string) {
   const st = read();
   write({ ...st, requests: { ...(st.requests ?? {}), [companyId]: Date.now() } });

@@ -20,7 +20,7 @@ export type FlowNode = {
   icon: React.ReactNode;
   /** Tint of the card and its icon (any CSS color) */
   tone: string;
-  /** The hub (Musk): a dark card */
+  /** The hub (Maker): a dark card */
   dark?: boolean;
   /** Not set up yet: dashed and see-through, reads as "add this" */
   ghost?: boolean;
@@ -940,7 +940,7 @@ export function FlowPanel({
   );
 }
 
-/* Big starter cards, with Musk peeking over the last one */
+/* Big starter cards, with Maker peeking over the last one */
 export type StartCard = {
   id: string;
   icon: React.ReactNode;
@@ -966,7 +966,7 @@ export function StartCards({
       >
         {cards.map((c, i) => (
           <div key={c.id} className="starts__cell">
-            {/* Musk peeks over the last card; when the cards slide in one row (tablet, phone) over the first, the one in view */}
+            {/* Maker peeks over the last card; when the cards slide in one row (tablet, phone) over the first, the one in view */}
             {i === cards.length - 1 && (
               <span className="starts__musk">{musk}</span>
             )}
@@ -1112,7 +1112,7 @@ export function DockFrame({
   );
 }
 
-/** What the inspector shows when nothing is selected: the steps to get Musk live, and the two actions under them */
+/** What the inspector shows when nothing is selected: the steps to get Maker live, and the two actions under them */
 export function DockSteps({
   cards,
   allDone,
@@ -1134,7 +1134,7 @@ export function DockSteps({
           M
         </span>
         <div className="min-w-0">
-          <h2 className="fdock__h">Musk</h2>
+          <h2 className="fdock__h">Maker</h2>
           <p className="fdock__p">
             {allDone
               ? "Todo conectado. Prueba que llega."

@@ -53,7 +53,7 @@
     inset 0 0 0 1px rgba(255, 255, 255, 0.35),
     0 18px 50px -20px rgba(25, 81, 252, 0.45);
 }
-/* thin iridescent rim in Musk's palette */
+/* thin iridescent rim in Maker's palette */
 .splash__lens::after {
   content: "";
   position: absolute;

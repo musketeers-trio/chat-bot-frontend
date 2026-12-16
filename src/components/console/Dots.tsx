@@ -251,7 +251,7 @@ function Editor({ company, dot, onDone, canOpenAvatars }: { company: Scope; dot?
                 <p className="mb-1.5 text-sm font-medium">Avatar</p>
                 {avatars.length === 0 ? (
                   <p className="text-sm text-muted">
-                    Aún no tienes avatares, así que usará el personaje de Musk.{" "}
+                    Aún no tienes avatares, así que usará el personaje de Maker.{" "}
                     {canOpenAvatars && (
                       <button type="button" className="underline" onClick={() => goToPanel({ s: "avatares" })}>
                         Crear un avatar
@@ -260,7 +260,7 @@ function Editor({ company, dot, onDone, canOpenAvatars }: { company: Scope; dot?
                   </p>
                 ) : (
                   <div role="radiogroup" aria-label="Avatar" className="flex flex-wrap gap-2">
-                    {[{ id: "", name: "Musk" }, ...avatars].map((a) => (
+                    {[{ id: "", name: "Maker" }, ...avatars].map((a) => (
                       <button key={a.id} type="button" role="radio" aria-checked={d.avatarId === a.id} onClick={() => set("avatarId", a.id)} className="flex w-[92px] flex-col items-center gap-1 rounded-2xl border border-line px-2 py-2.5 text-xs transition hover:bg-[var(--glass-strong)] aria-checked:border-[var(--accent)] aria-checked:shadow-[0_0_0_1px_var(--accent)]">
                         <AvatarView avatar={avatars.find((x) => x.id === a.id)} size={48} />
                         <span className="w-full truncate">{a.name}</span>

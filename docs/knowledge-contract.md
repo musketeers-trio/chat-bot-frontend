@@ -10,7 +10,7 @@ Sigue el estándar de la API (ADR 0009): rutas bajo `/api/v1`, éxito `{ data, m
 
 Una empresa conecta fuentes (sitio web, CRM, documentos, Drive o Notion). El backend las lee, extrae un
 **perfil de marca** (propuesta de valor, público, tono, mensajes clave, qué evitar) y genera **sugerencias**
-(reglas, respuestas, contenidos). El perfil se inyecta en el prompt del asistente para que Musk hable como la
+(reglas, respuestas, contenidos). El perfil se inyecta en el prompt del asistente para que Maker hable como la
 empresa. El super admin activa la beta por empresa.
 
 ## Acceso

@@ -1,5 +1,5 @@
 /**
- * The company's own look for the embedded Musk (costume, accent, header, season, name, subtitle and
+ * The company's own look for the embedded Maker (costume, accent, header, season, name, subtitle and
  * starters), as the backend sends it in `appearance` of the embed config. The backend only checks
  * shapes; everything is validated here against this app's own lists, and anything unknown falls
  * back to the defaults. Pure module (relative imports only) so it runs under `node --test`.
@@ -20,7 +20,7 @@ export type EmbedAppearance = {
 
 /** Same values as `DEFAULTS` in settings.ts (a test keeps them in step). */
 export const APPEARANCE_DEFAULTS: EmbedAppearance = {
-  name: "Musk",
+  name: "Maker",
   accent: "#1951fc",
   header: "none",
   costume: "liquido",

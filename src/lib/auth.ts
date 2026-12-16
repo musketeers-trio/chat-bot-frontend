@@ -98,7 +98,7 @@ export async function login(input: { email: string; password: string }, signal?:
 
 /**
  * Registration ("Solicitar acceso"): creates the company admin account. The company
- * then waits for the Musk team's approval. Signs the person in so they see their status.
+ * then waits for the Maker team's approval. Signs the person in so they see their status.
  * TODO(backend): decide if the email must be verified first.
  */
 
@@ -115,7 +115,7 @@ async function localRegister(input: { company: string; email: string; password: 
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email) || input.company.length < 2 || input.password.length < 8) {
     throw new ApiError("invalid_input", "Revisa los datos: la contraseña necesita al menos 8 caracteres.");
   }
-  if (/@musk\.ai$/i.test(input.email)) throw new ApiError("reserved", "Ese correo es del equipo de Musk. Usa el correo de tu empresa.");
+  if (/@musk\.ai$/i.test(input.email)) throw new ApiError("reserved", "Ese correo es del equipo de Maker. Usa el correo de tu empresa.");
   if (accountExists(input.email)) throw new ApiError("exists", "Ese correo ya tiene una cuenta. Inicia sesión.");
   // The password is never stored: a real account keeps only a hash, in the backend.
   createCompany(input.email, input.company);

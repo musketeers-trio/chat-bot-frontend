@@ -42,7 +42,7 @@ import {
 import { ConfirmDialog, DangerBtn, fmtAgo, fmtNum } from "./ui";
 import { useMinWidth } from "./useWide";
 
-/* Brand knowledge (BETA): the company teaches Musk who it is; the super admin turns it on. */
+/* Brand knowledge (BETA): the company teaches Maker who it is; the super admin turns it on. */
 
 const ICON: Record<SourceKind, React.ReactNode> = {
   web: (
@@ -206,7 +206,7 @@ export function CompanyKnowledge({ c }: { c: Company }) {
       id: "musk",
       x: 0,
       y: 0,
-      title: "Musk aprende",
+      title: "Maker aprende",
       sub: learning
         ? `Leyendo ${learning.label}`
         : k.profile
@@ -217,7 +217,7 @@ export function CompanyKnowledge({ c }: { c: Company }) {
       dark: true,
       state: learning ? "busy" : k.profile ? "live" : "warn",
       progress: learning ? learning.progress : undefined,
-      label: "Musk aprende de tus fuentes",
+      label: "Maker aprende de tus fuentes",
     };
     const prof: FlowNode = {
       id: "prof",
@@ -287,7 +287,7 @@ export function CompanyKnowledge({ c }: { c: Company }) {
     ];
     const H = 148;
     if (narrow) {
-      // phone: sources two by two on top, Musk in the middle, what it learned below
+      // phone: sources two by two on top, Maker in the middle, what it learned below
       const W = 156;
       srcNodes.forEach((n, i) => {
         n.w = W;
@@ -422,7 +422,7 @@ export function CompanyKnowledge({ c }: { c: Company }) {
             {tab === "mapa" && (
               <div className="kmain__body kmain__body--map">
                 <FlowCanvas
-          label="De dónde aprende Musk"
+          label="De dónde aprende Maker"
           layout={layout}
           run={{
             label: learning ? "Aprendiendo…" : "Volver a aprender",
@@ -458,7 +458,7 @@ export function CompanyKnowledge({ c }: { c: Company }) {
             ) : (
               <div className="ksum">
                 <div className="ksum__musk">
-                  <Character state={learning ? "thinking" : "idle"} mood={k.profile && !learning ? "happy" : "neutral"} size={84} interactive={false} label="Musk" />
+                  <Character state={learning ? "thinking" : "idle"} mood={k.profile && !learning ? "happy" : "neutral"} size={84} interactive={false} label="Maker" />
                   <div>
                     <h2 className="ksum__title">{learning ? "Leyendo tus fuentes…" : k.profile ? `Ya conozco a ${name}` : "Enséñame sobre tu marca"}</h2>
                     <p className="ksum__sub">
@@ -516,7 +516,7 @@ export function CompanyKnowledge({ c }: { c: Company }) {
             mood={k.profile && !learning ? "happy" : "neutral"}
             size={92}
             interactive={false}
-            label="Musk"
+            label="Maker"
           />
         }
         cards={kinds.map((kind) => {
@@ -544,7 +544,7 @@ export function CompanyKnowledge({ c }: { c: Company }) {
 
       <div className="flowwrap">
         <FlowCanvas
-          label="De dónde aprende Musk"
+          label="De dónde aprende Maker"
           layout={layout}
           run={{
             label: learning ? "Aprendiendo…" : "Volver a aprender",
@@ -651,7 +651,7 @@ function BetaPitch({
   const perks = [
     {
       t: "Suena como ustedes",
-      d: "Musk aprende su tono y sus palabras, y responde con su propuesta de valor, no con frases genéricas.",
+      d: "Maker aprende su tono y sus palabras, y responde con su propuesta de valor, no con frases genéricas.",
     },
     {
       t: "Responde con lo que ya saben",
@@ -675,15 +675,15 @@ function BetaPitch({
         </span>
         <div className="min-w-0">
           <span className="beta !ml-0">Beta</span>
-          <h2 className="kpitch__title">Enséñale a Musk cómo es {name}</h2>
+          <h2 className="kpitch__title">Enséñale a Maker cómo es {name}</h2>
           <p className="kpitch__text">
-            Conecta tu sitio web, tu CRM y tus documentos. Musk aprende tu
+            Conecta tu sitio web, tu CRM y tus documentos. Maker aprende tu
             propuesta de valor y tu voz, y la usa al responder a tus clientes.
           </p>
           {requestedAt ? (
             <p className="kpitch__sent" role="status">
               <IconCheckSmall /> Solicitud enviada {fmtAgo(requestedAt)}. El
-              equipo de Musk te avisará aquí cuando la activen.
+              equipo de Maker te avisará aquí cuando la activen.
             </p>
           ) : (
             <div className="flex flex-wrap items-center gap-3">
@@ -892,7 +892,7 @@ function SourceSheet({
               ))}
             </div>
             <span className="text-xs text-subtle">
-              Te pediremos permiso en {provider}. Musk solo lee; nunca cambia
+              Te pediremos permiso en {provider}. Maker solo lee; nunca cambia
               nada.
             </span>
           </div>
@@ -934,8 +934,8 @@ function SourceSheet({
       {askSrc && (
         <ConfirmDialog
           title={`¿Quitar «${sources.find((x) => x.id === askSrc)?.label ?? "esta fuente"}»?`}
-          effects={["Musk deja de leerla para aprender cómo habla tu marca.", "Se quita de tu lista de fuentes."]}
-          reversible="Puedes volver a conectarla, pero tendrá que leerse otra vez desde cero. Lo que Musk ya aprendió en tu perfil de marca no se borra."
+          effects={["Maker deja de leerla para aprender cómo habla tu marca.", "Se quita de tu lista de fuentes."]}
+          reversible="Puedes volver a conectarla, pero tendrá que leerse otra vez desde cero. Lo que Maker ya aprendió en tu perfil de marca no se borra."
           confirmLabel="Quitar fuente"
           onCancel={() => setAskSrc(null)}
           onConfirm={() => (removeSource(askSrc), setAskSrc(null))}
@@ -962,7 +962,7 @@ function ProfileCard({
     return (
       <div className="card glass kprof">
         <div className="tile__head">
-          <h2 className="tile__title">Lo que Musk aprendió</h2>
+          <h2 className="tile__title">Lo que Maker aprendió</h2>
         </div>
         <div className="kprof__empty">
           {learning ? <span className="kshimmer" aria-hidden /> : null}
@@ -1031,7 +1031,7 @@ function ProfileCard({
   return (
     <div className="card glass kprof">
       <div className="tile__head">
-        <h2 className="tile__title">Lo que Musk aprendió</h2>
+        <h2 className="tile__title">Lo que Maker aprendió</h2>
         <span className="text-xs text-subtle">
           de {readyCount} {readyCount === 1 ? "fuente" : "fuentes"}
           {profile.sample && " · ejemplo"}
@@ -1089,7 +1089,7 @@ function Suggestions({
   return (
     <div className="card glass ksug">
       <div className="tile__head">
-        <h2 className="tile__title">Sugerencias de Musk</h2>
+        <h2 className="tile__title">Sugerencias de Maker</h2>
         <span className="text-xs text-subtle">
           {list.length ? `${list.length} nuevas` : ""}
         </span>
@@ -1160,7 +1160,7 @@ export function AdminKnowledge({ p }: { p: Platform }) {
   return (
     <section className="today" aria-label="Contexto de marca">
       <p className="kn__intro">
-        Las empresas conectan su sitio, su CRM y sus documentos para que Musk
+        Las empresas conectan su sitio, su CRM y sus documentos para que Maker
         aprenda su propuesta de valor y su voz. Activa la beta empresa por
         empresa.
       </p>

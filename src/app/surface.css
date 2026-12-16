@@ -297,7 +297,7 @@
   backdrop-filter: blur(10px);
 }
 
-/* the floating Musk dot is gone from the company panel: Chat is an area, and "Pregúntale a Musk" opens the copilot */
+/* the floating Maker dot is gone from the company panel: Chat is an area, and "Pregúntale a Maker" opens the copilot */
 body:has(.console[data-areas]) .cpfab,
 body:has(.console[data-areas]) .cpsay {
   display: none !important;

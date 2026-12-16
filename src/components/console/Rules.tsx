@@ -5,7 +5,7 @@ import { GLOBAL_RULES, saveRules, type Company, type Rules } from "@/lib/platfor
 import { fmtNum } from "./ui";
 
 /**
- * Reglas y límites. Left: what Musk always does (fixed, locked) and what this company adds
+ * Reglas y límites. Left: what Maker always does (fixed, locked) and what this company adds
  * (four switches + its own instructions). Right: usage limits with sliders, and one save bar that
  * only lights up when something changed.
  */
@@ -22,7 +22,7 @@ const RULE_CARDS: { key: RuleKey; title: string; hint: string; tone: string; ico
   {
     key: "onlyMyBusiness",
     title: "Solo temas de mi negocio",
-    hint: "Musk no responde fuera de lo que hace tu empresa.",
+    hint: "Maker no responde fuera de lo que hace tu empresa.",
     tone: "#3b52ff",
     icon: (
       <Ico>
@@ -44,7 +44,7 @@ const RULE_CARDS: { key: RuleKey; title: string; hint: string; tone: string; ico
   {
     key: "handoff",
     title: "Pasar a una persona si se pide",
-    hint: "Si el cliente quiere hablar con alguien, Musk lo deriva.",
+    hint: "Si el cliente quiere hablar con alguien, Maker lo deriva.",
     tone: "#10b981",
     icon: (
       <Ico>
@@ -173,7 +173,7 @@ export function RulesTab({ c, app }: { c: Company; app?: { label: string; rules:
           <header className="rsec__head">
             <div className="min-w-0 flex-1">
               <h2 className="rsec__title">{app ? `Restricciones de ${app.label}` : "Tus restricciones"}</h2>
-              <p className="rsec__sub">Activa lo que quieres que Musk respete con tus clientes.</p>
+              <p className="rsec__sub">Activa lo que quieres que Maker respete con tus clientes.</p>
             </div>
             <span className="rsec__count tabular-nums">{active} activas</span>
           </header>
@@ -188,7 +188,7 @@ export function RulesTab({ c, app }: { c: Company; app?: { label: string; rules:
           <header className="rsec__head">
             <div className="min-w-0 flex-1">
               <h2 className="rsec__title">Instrucciones propias</h2>
-              <p className="rsec__sub">Con tus palabras. Solo pueden restringir lo que Musk hace, no ampliarlo.</p>
+              <p className="rsec__sub">Con tus palabras. Solo pueden restringir lo que Maker hace, no ampliarlo.</p>
             </div>
             <span className="rsec__count tabular-nums" aria-live="polite">
               {rules.extra.length}/600

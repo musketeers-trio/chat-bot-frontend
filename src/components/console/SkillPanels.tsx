@@ -5,8 +5,8 @@ import { EMPTY_SKILL_RULES, type SkillRules } from "@/lib/appgraph";
 import type { Skill } from "@/lib/skills";
 import { DangerBtn, Field, Switch } from "./ui";
 
-/** Rules of one skill inside one app: when and how Musk may use it. Saved per app, so the same skill can behave differently in each. */
-export function SkillRulesPanel({ skill, rules, onSave, onRemove }: { skill: Skill; rules: SkillRules | undefined; onSave: (r: SkillRules) => void; onRemove: () => void }) {
+/** Rules of one skill inside one app: when and how Maker may use it. Saved per app, so the same skill can behave differently in each. */
+export function SkillRulesPanel({ skill, rules, onSave, onRemove }: { skill: Skill; rules: SkillRules | undefined; onSave: (r: SkillRules) => void; onRemove?: () => void }) {
   const base = rules ?? EMPTY_SKILL_RULES;
   const [draft, setDraft] = useState<SkillRules>(base);
   const [saved, setSaved] = useState(false);
@@ -19,8 +19,8 @@ export function SkillRulesPanel({ skill, rules, onSave, onRemove }: { skill: Ski
         Estas reglas valen solo para <span className="font-mono text-[13px] text-fg">{skill.slug}</span> en esta app.
       </p>
       <div className="grid gap-2">
-        <Switch checked={draft.confirm} onChange={(v) => set("confirm", v)} label="Pedir confirmación antes de usarla" hint="Musk le pregunta a la persona si está de acuerdo antes de ejecutarla." />
-        <Switch checked={draft.readOnly} onChange={(v) => set("readOnly", v)} label="Solo consultar" hint="Musk la usa para leer información, nunca para cambiar o borrar datos." />
+        <Switch checked={draft.confirm} onChange={(v) => set("confirm", v)} label="Pedir confirmación antes de usarla" hint="Maker le pregunta a la persona si está de acuerdo antes de ejecutarla." />
+        <Switch checked={draft.readOnly} onChange={(v) => set("readOnly", v)} label="Solo consultar" hint="Maker la usa para leer información, nunca para cambiar o borrar datos." />
       </div>
       <Field label="Cuándo usarla y cuándo no" hint="Solo puedes restringir: por ejemplo «solo si el cliente ya dio su número de pedido».">
         {({ id, describedBy }) => <textarea id={id} aria-describedby={describedBy} rows={4} maxLength={600} className="input !py-2.5 !text-[15px]" value={draft.extra} onChange={(e) => set("extra", e.target.value)} />}
@@ -46,10 +46,12 @@ export function SkillRulesPanel({ skill, rules, onSave, onRemove }: { skill: Ski
           {saved && !dirty && "Guardado"}
         </span>
       </div>
-      <div className="border-t border-line pt-4">
-        <DangerBtn onClick={onRemove}>Quitar de esta app</DangerBtn>
-        <p className="mt-1.5 text-[12.5px] text-muted">La skill sigue en tu empresa; solo deja de usarla esta app.</p>
-      </div>
+      {onRemove && (
+        <div className="border-t border-line pt-4">
+          <DangerBtn onClick={onRemove}>Quitar de esta app</DangerBtn>
+          <p className="mt-1.5 text-[12.5px] text-muted">La skill sigue en tu empresa; solo deja de usarla esta app.</p>
+        </div>
+      )}
     </div>
   );
 }
@@ -67,7 +69,7 @@ export function AddSkillPanel({ available, total, onConnect, onCreate }: { avail
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-mono text-[13.5px]">{s.slug}</span>
                 <span className="block truncate text-[12.5px] text-muted">{s.description || "Sin descripción"}</span>
-                {!s.enabled && <span className="block text-[12px] text-muted">Apagada: enciéndela en su editor para que Musk la use.</span>}
+                {!s.enabled && <span className="block text-[12px] text-muted">Apagada: enciéndela en su editor para que Maker la use.</span>}
               </span>
               <button type="button" className="cbtn glass-pill flex-none" onClick={() => onConnect(s.id)}>
                 Conectar

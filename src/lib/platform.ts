@@ -63,7 +63,7 @@ export const GLOBAL_RULES = [
   "Los datos de una empresa nunca se mezclan con los de otra.",
   "No se piden ni se guardan datos de pago.",
   "No se da asesoría médica, legal ni financiera.",
-  "Musk indica que es un asistente de IA cuando se lo preguntan.",
+  "Maker indica que es un asistente de IA cuando se lo preguntan.",
 ];
 
 export const PROVIDERS: Record<Provider, { label: string; models: string[] }> = {

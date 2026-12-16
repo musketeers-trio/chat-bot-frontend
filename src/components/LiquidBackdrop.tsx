@@ -9,7 +9,7 @@ export type Vibe = "idle" | "typing" | "thinking" | "error" | "ok";
 /**
  * App backdrop (login, chat, panels): the loading screen's liquid, spread out and
  * slowed down into a living wallpaper for the glass to refract. Pool colors follow
- * the brand (--accent, --accent-2, --c4) and the theme follows <html data-theme>. Big soft pools of Musk's palette drift,
+ * the brand (--accent, --accent-2, --c4) and the theme follows <html data-theme>. Big soft pools of Maker's palette drift,
  * lean toward the pointer and react to the form (typing stirs them, an error warms
  * them to coral, success turns them mint). Rendered at low resolution: it is soft anyway.
  */

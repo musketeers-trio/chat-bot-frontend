@@ -130,7 +130,7 @@ export function Login({ mode = "login", google = false, notice = "" }: { mode?: 
     }
   };
 
-  /* ---------- how Musk reacts ---------- */
+  /* ---------- how Maker reacts ---------- */
   const eyesShut = phase === "password" && !show;
   const botState = phase === "loading" ? "thinking" : phase === "email" ? "listening" : "idle";
   const mood = phase === "error" ? "ouch" : phase === "ok" || eyesShut ? "happy" : "neutral";
@@ -164,7 +164,7 @@ export function Login({ mode = "login", google = false, notice = "" }: { mode?: 
     setGaze(null);
   };
 
-  // At rest, Musk's eyes follow the cursor around the stage (desktop only)
+  // At rest, Maker's eyes follow the cursor around the stage (desktop only)
   const coreRef = useRef<HTMLDivElement>(null);
   const raf = useRef(0);
   const onStageMove = useCallback(
@@ -195,14 +195,14 @@ export function Login({ mode = "login", google = false, notice = "" }: { mode?: 
       </section>
       <div ref={brandRef} className="login__brand">
         <BotAvatar size={30} />
-        <span>Musk</span>
+        <span>Maker</span>
       </div>
 
       {/* Card */}
       <section className="login__side" onPointerMove={onStageMove} onPointerLeave={() => phase === "idle" && setGaze(null)}>
         <div className="net" data-phase={phase}>
           <div className="net__core" ref={coreRef}>
-            <Character state={botState} mood={mood} size={420} interactive={false} gaze={gaze} intro label="Musk" />
+            <Character state={botState} mood={mood} size={420} interactive={false} gaze={gaze} intro label="Maker" />
           </div>
 
           <SpeechBubble text={say} />
@@ -210,7 +210,7 @@ export function Login({ mode = "login", google = false, notice = "" }: { mode?: 
         <div ref={cardRef} className="login-card" data-shake={shake}>
           <h1 className="login-title">{signup ? "Solicita acceso" : "Inicia sesión"}</h1>
           <p className="login-lede">
-            {signup ? "Cuéntanos de tu empresa. El equipo de Musk la revisa y te abre la consola." : "Entra para conectar tus apps y configurar a Musk."}
+            {signup ? "Cuéntanos de tu empresa. El equipo de Maker la revisa y te abre la consola." : "Entra para conectar tus apps y configurar a Maker."}
           </p>
 
           <form onSubmit={onSubmit} noValidate className="login-form">

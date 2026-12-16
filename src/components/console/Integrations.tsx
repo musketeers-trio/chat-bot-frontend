@@ -53,7 +53,7 @@ import { countSkillRules, groupOf, linkError, NEEDS_APP, patchGroup, skillsOfApp
 import { AddSkillPanel, SkillRulesPanel } from "./SkillPanels";
 import { ConfirmDialog, DangerBtn, Field, fmtAgo, fmtDate } from "./ui";
 
-/* Integrations: how the company's app, Musk, its AI provider, its brand
+/* Integrations: how the company's app, Maker, its AI provider, its brand
    knowledge, its rules and its skills connect, drawn as a flow. Replaces "Keys" and "Tu IA". */
 
 type Go = (s: "conocimiento" | "reglas" | "logs") => void;
@@ -206,7 +206,7 @@ export function Integrations({
   };
   const testing = test.state === "testing";
 
-  /* One group per app: the app, its own Musk and what is connected to that Musk. */
+  /* One group per app: the app, its own Maker and what is connected to that Maker. */
   const graph = useGraph(c.id);
   const facts: Facts = {
     ai: ai ? ai.provider : null,
@@ -219,7 +219,7 @@ export function Integrations({
   const PH = 118;
   const NW = 168;
   const NH = 148;
-  // Rules and context feed the app (above and below it); Musk sits next to the app; the AI engine and the skills hang from Musk
+  // Rules and context feed the app (above and below it); Maker sits next to the app; the AI engine and the skills hang from Maker
   const DEF: Record<NodeKind, { x: number; y: number }> = {
     know: { x: 0, y: 0 },
     app: { x: 0, y: 174 },
@@ -333,14 +333,14 @@ export function Integrations({
         id: nid(gid, "musk"),
         ...at("musk"),
         h: NH,
-        title: "Musk",
+        title: "Maker",
         sub: testing ? "Probando…" : live ? "En vivo" : key ? "Elige un motor de IA" : "Esperando tu app",
         icon: <BotAvatar size={36} />,
         tone: TONE.musk,
         dark: true,
         state: testing ? "busy" : live ? "live" : "warn",
         onClick: runTest,
-        label: "Probar la conexión con Musk",
+        label: "Probar la conexión con Maker",
       });
       edges.push({
         from: nid(gid, "app"),
@@ -349,7 +349,7 @@ export function Integrations({
         active: testing,
         dashed: !key,
         onEdit: () => setPane({ kind: "code" }),
-        editLabel: "Cómo llama tu app a Musk",
+        editLabel: "Cómo llama tu app a Maker",
       });
       if (!key) return;
       const wire = (kind: SlotKind) => (feeds(kind) ? { from: nid(gid, kind), to: nid(gid, "app") } : { from: nid(gid, "musk"), to: nid(gid, kind) });
@@ -378,13 +378,13 @@ export function Integrations({
         slot(
           "ai",
           {
-            title: own ? "Motor de Musk" : PROVIDERS[g.ai as Provider].label,
+            title: own ? "Motor de Maker" : PROVIDERS[g.ai as Provider].label,
             sub: own ? "Incluido, sin tu key" : hasKey ? ai!.model : "Falta tu key",
             icon: own ? <IconBrain size={24} /> : <ProviderLogo provider={g.ai as Provider} size={26} />,
             tone: own ? TONE.musk : AI_TONE[g.ai as Provider],
             ghost: !own && !hasKey,
             state: own || hasKey ? "live" : "warn",
-            label: own ? "Motor de IA incluido de Musk" : `Proveedor de IA: ${PROVIDERS[g.ai as Provider].label}`,
+            label: own ? "Motor de IA incluido de Maker" : `Proveedor de IA: ${PROVIDERS[g.ai as Provider].label}`,
           },
           { active: testing, dashed: !own && !hasKey, editLabel: "Cambiar motor o modelo" },
         );
@@ -439,33 +439,43 @@ export function Integrations({
       : { width: GW, height: TOP + gids.length * GH - (GH - 500), fitHeight: TOP + 500, nodes, edges };
   };
 
-  /** The skills of one app, zoomed in: Musk → each skill ← its own rules. */
+  /** The skills of one app, zoomed in: Maker → each skill ← its own rules. */
   const skillsLayout = (narrow: boolean): FlowLayout => {
     const key = insideKey!;
     const gid = key.id;
-    const conn = skillsOfApp(graph, gid, skills);
+    const on = new Set(idsOf(gid));
     const ROW = 142;
     const w = narrow ? 156 : NW;
     const sx = narrow ? 0 : 280;
     const rx = narrow ? 192 : 560;
-    const height = TOP + Math.max(NH, (conn.length + 1) * ROW - 24);
+    // every skill of the company is here; the connected ones are solid, the rest wait to be connected
+    const rows = skills.length + 1; // +1: the new-skill slot
+    const height = TOP + Math.max(NH, (rows + 1) * ROW - 24);
     const nodes: FlowNode[] = [];
     const edges: FlowEdge[] = [];
-    if (!narrow) nodes.push({ id: "hub", x: 0, y: Math.round((height + TOP - NH) / 2), w: NW, h: NH, title: "Musk", sub: `en ${key.label}`, icon: <BotAvatar size={36} />, tone: TONE.musk, dark: true, state: "live" });
-    conn.forEach((s, i) => {
+    const gr = countSkillRules(graph[gid]?.skillRules?.["*"]);
+    if (!narrow) {
+      nodes.push({ id: "hub", x: 0, y: Math.round((height + TOP - NH) / 2) - 40, w: NW, h: NH, title: "Maker", sub: `en ${key.label}`, icon: <BotAvatar size={36} />, tone: TONE.musk, dark: true, state: "live" });
+      nodes.push({ id: "r:*", x: 0, y: Math.round((height + TOP - NH) / 2) + NH - 8, w: NW, h: PH, title: "Reglas de todas", sub: gr ? `${gr} ${gr === 1 ? "activa" : "activas"}` : "Para cualquier skill", icon: gr ? <IconRules size={22} /> : <IconPlus size={20} />, tone: TONE.rules, ghost: !gr, onClick: () => setPane({ kind: "skillrules", skillId: "*" }), label: "Reglas para todas las skills de esta app" });
+      edges.push({ from: "r:*", to: "hub", color: TONE.rules, dashed: !gr, onEdit: () => setPane({ kind: "skillrules", skillId: "*" }), editLabel: "Editar las reglas de todas las skills" });
+    }
+    skills.forEach((s, i) => {
       const y = TOP + i * ROW;
+      const isOn = on.has(s.id);
       const rc = countSkillRules(graph[gid]?.skillRules?.[s.id]);
-      nodes.push({ id: `s:${s.id}`, x: sx, y, w, h: PH, title: s.slug, sub: s.enabled ? s.description || "Activa" : "Apagada", icon: <IconSkill />, tone: TONE.skills, ghost: !s.enabled, state: s.enabled ? "live" : "warn", onClick: () => setPane({ kind: "skills", editId: s.id }), label: `Skill ${s.slug}: editarla` });
+      nodes.push({ id: `s:${s.id}`, x: sx, y, w, h: PH, title: s.slug, sub: !isOn ? "No conectada a esta app" : s.enabled ? s.description || "Activa" : "Apagada", icon: <IconSkill />, tone: TONE.skills, ghost: !isOn || !s.enabled, state: isOn ? (s.enabled ? "live" : "warn") : undefined, onClick: () => setPane({ kind: "skills", editId: s.id }), label: `Skill ${s.slug}: editarla` });
       nodes.push({ id: `r:${s.id}`, x: rx, y, w, h: PH, title: "Reglas", sub: rc ? `${rc} ${rc === 1 ? "activa" : "activas"}` : "Sin reglas", icon: rc ? <IconRules size={22} /> : <IconPlus size={20} />, tone: TONE.rules, ghost: !rc, onClick: () => setPane({ kind: "skillrules", skillId: s.id }), label: `Reglas de la skill ${s.slug}` });
-      if (!narrow) edges.push({ from: "hub", to: `s:${s.id}`, color: TONE.skills, onEdit: () => setPane({ kind: "skills", editId: s.id }), editLabel: "Editar la skill", onRemove: () => disconnectSkill(gid, s.id), removeLabel: "Quitar de esta app" });
+      if (!narrow) edges.push(isOn
+        ? { from: "hub", to: `s:${s.id}`, color: TONE.skills, onEdit: () => setPane({ kind: "skills", editId: s.id }), editLabel: "Editar la skill", onRemove: () => disconnectSkill(gid, s.id), removeLabel: "Quitar de esta app" }
+        : { from: "hub", to: `s:${s.id}`, color: TONE.skills, dashed: true, onEdit: () => connectSkill(gid, s.id), editLabel: "Conectar a esta app" });
       edges.push({ from: `r:${s.id}`, to: `s:${s.id}`, color: TONE.rules, dashed: !rc, onEdit: () => setPane({ kind: "skillrules", skillId: s.id }), editLabel: "Editar las reglas de esta skill" });
     });
-    nodes.push({ id: "add", x: sx, y: TOP + conn.length * ROW, w, h: PH, title: "Conectar una skill", sub: "Arrastra o toca para elegir", icon: <IconPlus size={20} />, tone: TONE.skills, ghost: true, onClick: () => setPane({ kind: "addskill" }), label: "Conectar una skill a esta app" });
+    nodes.push({ id: "add", x: sx, y: TOP + skills.length * ROW, w, h: PH, title: "Nueva skill", sub: "Algo que tu app sabe hacer", icon: <IconPlus size={20} />, tone: TONE.skills, ghost: true, onClick: () => setPane({ kind: "skills", create: true }), label: "Crear una skill" });
     if (!narrow) edges.push({ from: "hub", to: "add", color: TONE.skills, dashed: true });
     return { width: narrow ? 348 : GW, height, fitHeight: Math.min(height, TOP + 6 * ROW - 24), nodes, edges };
   };
 
-  /** Dragging a handle from a piece onto where it connects: rules and context onto an app, the AI and skills onto its Musk. */
+  /** Dragging a handle from a piece onto where it connects: rules and context onto an app, the AI and skills onto its Maker. */
   const connect = (fromId: string, toId: string): string | null => {
     const [fg, fk] = split(fromId);
     const [tg, tk] = split(toId);
@@ -520,13 +530,14 @@ export function Integrations({
   const done = { keys: keys.length > 0, ai: !!ai, test: test.state === "ok" };
   const allDone = done.keys && done.ai;
 
-  const paneSkill = pane?.kind === "skillrules" ? skills.find((s) => s.id === pane.skillId) : undefined;
+  const ALL_SKILLS = { id: "*", slug: "todas las skills", description: "", enabled: true } as unknown as Skill;
+  const paneSkill = pane?.kind === "skillrules" ? (pane.skillId === "*" ? ALL_SKILLS : skills.find((s) => s.id === pane.skillId)) : undefined;
   const view = !pane
     ? null
     : pane.kind === "keys"
       ? {
           title: "Keys de tu app",
-          sub: "Con una key tu app le habla a Musk. Puedes copiarla cuando la necesites mientras esté activa.",
+          sub: "Con una key tu app le habla a Maker. Puedes copiarla cuando la necesites mientras esté activa.",
           icon: <IconKey size={22} />,
           tone: TONE.app,
           body: (
@@ -536,7 +547,7 @@ export function Integrations({
       : pane.kind === "ia"
         ? {
             title: "Tu proveedor de IA",
-            sub: "Musk usa tu propia key para generar las respuestas: el consumo va a tu cuenta con el proveedor.",
+            sub: "Maker usa tu propia key para generar las respuestas: el consumo va a tu cuenta con el proveedor.",
             icon: <IconBrain size={22} />,
             tone: pane.provider
               ? AI_TONE[pane.provider]
@@ -553,8 +564,8 @@ export function Integrations({
           }
         : pane.kind === "skillrules"
           ? {
-              title: paneSkill ? `Reglas de ${paneSkill.slug}` : "Reglas de la skill",
-              sub: insideKey ? `Solo cuando Musk use esta skill en ${insideKey.label}.` : "",
+              title: paneSkill ? (paneSkill.id === "*" ? "Reglas de todas las skills" : `Reglas de ${paneSkill.slug}`) : "Reglas de la skill",
+              sub: insideKey ? (paneSkill?.id === "*" ? `Valen para cualquier skill que Maker use en ${insideKey.label}.` : `Solo cuando Maker use esta skill en ${insideKey.label}.`) : "",
               icon: <IconRules size={22} />,
               tone: TONE.rules,
               body:
@@ -563,8 +574,8 @@ export function Integrations({
                     key={paneSkill.id}
                     skill={paneSkill}
                     rules={graph[insideKey.id]?.skillRules?.[paneSkill.id]}
-                    onSave={(r) => saveSkillRules(insideKey.id, paneSkill.id, r)}
-                    onRemove={() => (disconnectSkill(insideKey.id, paneSkill.id), close())}
+                    onSave={(r) => (saveSkillRules(insideKey.id, paneSkill.id, r), paneSkill.id !== "*" && connectSkill(insideKey.id, paneSkill.id))}
+                    onRemove={paneSkill.id !== "*" && idsOf(insideKey.id).includes(paneSkill.id) ? () => (disconnectSkill(insideKey.id, paneSkill.id), close()) : undefined}
                   />
                 ) : (
                   <p className="text-sm text-muted">Esta skill ya no existe.</p>
@@ -573,7 +584,7 @@ export function Integrations({
           : pane.kind === "addskill"
             ? {
                 title: "Conectar una skill",
-                sub: insideKey ? `Elige qué skills puede usar Musk en ${insideKey.label}.` : "",
+                sub: insideKey ? `Elige qué skills puede usar Maker en ${insideKey.label}.` : "",
                 icon: <IconSkill />,
                 tone: TONE.skills,
                 body: insideKey ? (
@@ -588,7 +599,7 @@ export function Integrations({
         : pane.kind === "skills"
           ? {
               title: "Skills",
-              sub: "Lo que Musk puede hacer en tu app cuando alguien se lo pide en el chat.",
+              sub: "Lo que Maker puede hacer en tu app cuando alguien se lo pide en el chat.",
               icon: <IconSkill />,
               tone: TONE.skills,
               body: <SkillsTab key={pane.editId ?? (pane.create ? "new" : "list")} startNew={pane.create} editId={pane.editId} />,
@@ -652,18 +663,6 @@ export function Integrations({
           icon: <IconSkill size={19} />,
           items: [
             { id: "skill-new", add: true, title: "Nueva skill", sub: "Algo que tu app sabe hacer", icon: <IconPlus size={18} />, tone: TONE.skills, onPick: () => setPane({ kind: "skills", create: true }) },
-            ...skills
-              .filter((s) => !idsOf(insideKey.id).includes(s.id))
-              .map((s) => ({
-                id: s.id,
-                title: s.slug,
-                sub: s.description,
-                icon: <IconSkill size={18} />,
-                tone: TONE.skills,
-                tag: s.enabled ? "Activa" : "Apagada",
-                drop: { kind: "skill-add", value: s.id },
-                onPick: () => connectSkill(insideKey.id, s.id),
-              })),
           ],
         },
       ]
@@ -679,7 +678,7 @@ export function Integrations({
               mood={allDone ? "happy" : "neutral"}
               size={92}
               interactive={false}
-              label="Musk"
+              label="Maker"
             />
           }
           cards={cards}
@@ -737,8 +736,8 @@ export function Integrations({
           status={
             insideKey
               ? idsOf(insideKey.id).length
-                ? "Cada skill tiene sus propias reglas. Toca una para verla o editarla."
-                : "Esta app aún no usa skills. Arrastra una desde la paleta o toca «Conectar una skill»."
+                ? "Las conectadas van en sólido. Cada skill tiene sus propias reglas; toca una para verla o editarla."
+                : (skills.length ? "Estas son todas tus skills. Conéctalas a esta app con el lápiz de la línea punteada y ponles reglas." : "Aún no tienes skills. Crea una y luego ponle reglas.")
               : test.state === "ok"
               ? `Conectado · ${test.info}${test.at ? ` · ${fmtAgo(test.at)}` : ""}`
               : test.state === "fail"
@@ -827,7 +826,7 @@ export function Integrations({
                 {
                   id: "ctx-rules",
                   title: "Reglas",
-                  sub: "Qué puede y qué no puede hacer Musk en esa app",
+                  sub: "Qué puede y qué no puede hacer Maker en esa app",
                   icon: <IconRules size={18} />,
                   tone: TONE.rules,
                   drop: { kind: "rules" },
@@ -836,7 +835,7 @@ export function Integrations({
                 {
                   id: "ctx-know",
                   title: "Contexto",
-                  sub: "Lo que Musk sabe de tu marca",
+                  sub: "Lo que Maker sabe de tu marca",
                   icon: <IconSparkle size={18} />,
                   tone: TONE.know,
                   tag: "Beta",
@@ -853,7 +852,7 @@ export function Integrations({
               items: [
                 {
                   id: "musk-engine",
-                  title: "Motor de Musk",
+                  title: "Motor de Maker",
                   sub: "Incluido: sin tu key ni cuenta de proveedor",
                   icon: <IconBrain size={18} />,
                   tone: TONE.musk,
@@ -952,7 +951,7 @@ function KeyRow({ k, children }: { k: ApiKey; children: React.ReactNode }) {
           </p>
         ) : (
           <p className="secret truncate text-[13px] text-muted">
-            {k.prefix}…{k.last4} · {k.createdBy === "super" ? "emitida por Musk" : "creada por ti"}
+            {k.prefix}…{k.last4} · {k.createdBy === "super" ? "emitida por Maker" : "creada por ti"}
           </p>
         )}
       </div>
@@ -998,7 +997,7 @@ function KeysPanel({
     <section className="glass panel" aria-label="API keys">
       <h2 className="text-lg font-semibold">API keys</h2>
       <p className="mt-1 text-sm text-muted">
-        Con una key tu app le habla a Musk. Se muestra completa solo al crearla.
+        Con una key tu app le habla a Maker. Se muestra completa solo al crearla.
       </p>
       <form
         className="mt-4 flex flex-col gap-2 sm:flex-row"
@@ -1060,7 +1059,7 @@ function KeysPanel({
       {sureId && (
         <ConfirmDialog
           title={`¿Revocar la key «${ks.find((k) => k.id === sureId)?.label ?? ""}»?`}
-          effects={["Todo lo que use esta key (tu app, tu sitio) dejará de poder hablar con Musk al instante.", "Las conversaciones ya guardadas no se borran."]}
+          effects={["Todo lo que use esta key (tu app, tu sitio) dejará de poder hablar con Maker al instante.", "Las conversaciones ya guardadas no se borran."]}
           reversible="No se puede reactivar. Tendrías que crear una key nueva y ponerla de nuevo donde la usabas."
           confirmLabel="Revocar key"
           onCancel={() => setSureId(null)}
@@ -1159,7 +1158,7 @@ function ProviderTab({ c, initial }: { c: CompanyT; initial?: Provider }) {
     <section className="glass panel" aria-label="Proveedor de IA">
       <h2 className="text-lg font-semibold">Tu proveedor de IA</h2>
       <p className="mt-1 text-sm text-muted">
-        Musk usa tu propia key para generar las respuestas, así que el consumo
+        Maker usa tu propia key para generar las respuestas, así que el consumo
         va a tu cuenta con el proveedor.
       </p>
 
@@ -1258,7 +1257,7 @@ function ProviderTab({ c, initial }: { c: CompanyT; initial?: Provider }) {
       {askByok && (
         <ConfirmDialog
           title={`¿Quitar tu conexión con ${c.byok ? PROVIDERS[c.byok.provider].label : "el proveedor"}?`}
-          effects={["Musk deja de poder responder a tus clientes: usa tu propia IA y se queda sin ella.", "Borramos la key que guardaste. Las conversaciones ya hechas se conservan."]}
+          effects={["Maker deja de poder responder a tus clientes: usa tu propia IA y se queda sin ella.", "Borramos la key que guardaste. Las conversaciones ya hechas se conservan."]}
           reversible="Puedes volver a conectarla cuando quieras pegando una key de nuevo. Hasta entonces, tu asistente no contesta."
           confirmLabel="Quitar conexión"
           onCancel={() => setAskByok(false)}

@@ -69,7 +69,7 @@ export function FxFace({ src, emotion, size, frames }: { src: string; emotion: E
 /**
  * Gives a still picture a body: it breathes, turns toward the pointer, drifts its gaze when nobody
  * is moving it, and bounces and stretches with the voice level while it talks. Same motion engine
- * as Musk, so every avatar feels alive. The picture itself is never redrawn.
+ * as Maker, so every avatar feels alive. The picture itself is never redrawn.
  */
 export function LiveFace({ emotion, size, interactive = true, children }: { emotion: EmotionId; size: number; interactive?: boolean; children: ReactNode }) {
   const ref = useRef<HTMLSpanElement>(null);
@@ -85,7 +85,7 @@ export function LiveFace({ emotion, size, interactive = true, children }: { emot
 
 /**
  * The base picture plus its talking frames, stacked. Each animation frame reads the voice level
- * and the vowel shape (the same numbers that move Musk's mouth) and shows the matching frame:
+ * and the vowel shape (the same numbers that move Maker's mouth) and shows the matching frame:
  * wide mouth for loud or open vowels, round for o/u, closed between syllables, and now and then a
  * blink. No React renders: only opacity changes. Silent, it shows the original picture.
  */
