@@ -1,7 +1,7 @@
 "use client";
 
 import { Canvas, useFrame } from "@react-three/fiber";
-import { OrbitControls, Stars } from "@react-three/drei";
+import { OrbitControls } from "@react-three/drei";
 import { useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { areaInfo, envOf, type Assistant, type Env, type OfficeConfig } from "@/lib/assistants";
@@ -160,6 +160,20 @@ function useTextures() {
 
 /* ---------- people, furniture ---------- */
 
+function Ghost({ seed }: { seed: number }) {
+  const ref = useRef<THREE.Group>(null);
+  useFrame(({ clock }) => {
+    if (ref.current) ref.current.position.y = Math.sin(clock.elapsedTime * 1.2 + seed) * 0.02;
+  });
+  const m = <meshStandardMaterial color="#ffffff" transparent opacity={0.45} emissive="#9ec5ff" emissiveIntensity={0.5} />;
+  return (
+    <group ref={ref}>
+      <mesh position={[0, 0.78, 0]}><capsuleGeometry args={[0.2, 0.42, 4, 10]} />{m}</mesh>
+      <mesh position={[0, 1.34, 0]}><sphereGeometry args={[0.2, 16, 12]} />{m}</mesh>
+    </group>
+  );
+}
+
 function Person({ a, seed }: { a: Assistant; seed: number }) {
   const ref = useRef<THREE.Group>(null);
   useFrame(({ clock }) => {
@@ -190,11 +204,7 @@ function Desk({ x, z, t, person, seed, lit }: { x: number; z: number; t: Theme; 
       {/* chair */}
       <Bx p={[0, 0.34, 0.62]} s={[0.46, 0.08, 0.46]} c={t.chair} />
       <Bx p={[0, 0.68, 0.84]} s={[0.46, 0.5, 0.06]} c={t.chair} />
-      {person && (
-        <group position={[0, 0, 0.62]}>
-          <Person a={person} seed={seed} />
-        </group>
-      )}
+      <group position={[0, 0, 0.62]}>{person ? <Person a={person} seed={seed} /> : <Ghost seed={seed} />}</group>
     </group>
   );
 }
@@ -322,10 +332,10 @@ function Room({ x, wall, t, env, workspace, desks, people, lit, i, stripes }: { 
       <Bx p={[0, 0.55, -D / 2 + 0.14]} s={[RW, 1.1, 0.06]} c={trim} />
       <Bx p={[0, 1.12, -D / 2 + 0.16]} s={[RW, 0.05, 0.08]} c="#e9dfc6" />
       {/* window with moon */}
-      <Bx p={[-0.2, 1.75, -D / 2 + 0.14]} s={[1.3, 1.1, 0.04]} c="#0f1736" e={night ? t.chair : "#2b3f8f"} ei={0.55} />
+      <Bx p={[-0.2, 1.75, -D / 2 + 0.14]} s={[1.3, 1.1, 0.04]} c="#9fd0f0" e={night ? t.chair : "#bfe6ff"} ei={0.5} />
       <Bx p={[-0.2, 1.75, -D / 2 + 0.17]} s={[0.05, 1.1, 0.04]} c="#e9dfc6" />
       <Bx p={[-0.2, 1.75, -D / 2 + 0.17]} s={[1.3, 0.05, 0.04]} c="#e9dfc6" />
-      <Ball p={[-0.5, 1.98, -D / 2 + 0.18]} r={0.1} c="#fff6d8" e="#fff6d8" />
+      
       <Bx p={[-1.05, 1.75, -D / 2 + 0.2]} s={[0.28, 1.5, 0.08]} c={t.awning} />
       <Bx p={[0.65, 1.75, -D / 2 + 0.2]} s={[0.28, 1.5, 0.08]} c={t.awning} />
       {/* picture */}
@@ -353,7 +363,7 @@ function Room({ x, wall, t, env, workspace, desks, people, lit, i, stripes }: { 
           <Deco env={env} p={[-1.9, 0, 0.9]} t={t} />
         </>
       )}
-      <pointLight position={[0, RH - 0.5, 0.4]} intensity={lit ? 10 : 6.5} distance={8} decay={1.6} color={night ? t.chair : WARM} />
+      <pointLight position={[0, RH - 0.5, 0.4]} intensity={lit ? 5 : 2.5} distance={8} decay={1.6} color={night ? t.chair : WARM} />
     </group>
   );
 }
@@ -397,7 +407,7 @@ function Floor({ i, cfg, list, focus, onPick, tex }: { i: number; cfg: OfficeCon
           </mesh>
           <mesh position={[0, SLAB + RH / 2 + 0.1, D / 2 + 0.06]}>
             <planeGeometry args={[0.46, 1.3]} />
-            <meshStandardMaterial color="#1a2250" emissive={people.length ? "#ffd9a0" : "#2a3a7a"} emissiveIntensity={people.length ? 0.9 : 0.3} />
+            <meshStandardMaterial color="#9fd0f0" emissive="#bfe6ff" emissiveIntensity={0.35} />
           </mesh>
         </group>
       ))}
@@ -443,7 +453,7 @@ function Roof({ y, name }: { y: number; name: string }) {
       <Bx p={[0, 2.2, -D / 2 + 1.0]} s={[TW - 3.2, 1.7, 0.18]} c="#1a1530" />
       {[-1, 1].map((s) => <Bx key={s} p={[s * ((TW - 3.2) / 2), 1.5, -D / 2 + 1.0]} s={[0.12, 2.8, 0.14]} c="#2c2742" />)}
       <Label text={name} w={TW - 3.5} h={1.5} position={[0, 2.2, -D / 2 + 1.11]} neon />
-      <pointLight position={[0, 2.4, -D / 2 + 2]} intensity={14} distance={9} color="#ff8a5c" />
+      <pointLight position={[0, 2.4, -D / 2 + 2]} intensity={6} distance={9} color="#ff8a5c" />
       {/* clock tower */}
       <Bx p={[0, 2.0, -D / 2 + 0.1]} s={[1.8, 4.0, 0.7]} c="#243a36" />
       <mesh position={[0, 4.4, -D / 2 + 0.1]}><coneGeometry args={[1.25, 0.9, 4]} /><meshStandardMaterial color="#1f4a43" /></mesh>
@@ -468,7 +478,7 @@ function Roof({ y, name }: { y: number; name: string }) {
   );
 }
 
-function Street({ tex, dark }: { tex: ReturnType<typeof useTextures>; dark: boolean }) {
+function Street({ tex }: { tex: ReturnType<typeof useTextures> }) {
   const post = (x: number) => (
     <group position={[x, 0, D / 2 + 2.3]}>
       <Cyl p={[0, 1.4, 0]} r={0.05} h={2.8} c="#1a1d24" />
@@ -485,8 +495,8 @@ function Street({ tex, dark }: { tex: ReturnType<typeof useTextures>; dark: bool
   );
   return (
     <group>
-      <Bx p={[0, -0.2, 1.4]} s={[TW + 8, 0.4, D + 7]} c={dark ? "#2a2f45" : "#515a78"} />
-      <Bx p={[0, -0.02, D / 2 + 2.2]} s={[TW + 6, 0.04, 2.8]} c="#6b7390" />
+      <Bx p={[0, -0.2, 1.4]} s={[TW + 8, 0.4, D + 7]} c="#9aa3b0" />
+      <Bx p={[0, -0.02, D / 2 + 2.2]} s={[TW + 6, 0.04, 2.8]} c="#b5bcc8" />
       {/* steps and red carpet */}
       {[0, 1, 2].map((k) => <Bx key={k} p={[0, 0.06 + k * 0.0, D / 2 + 0.55 + (2 - k) * 0.28]} s={[SW + 1.2, 0.12 * (3 - k) * 0.7, 0.28]} c="#cfc7b2" />)}
       <Bx p={[0, 0.2, D / 2 + 1.2]} s={[SW - 0.3, 0.03, 1.5]} c="#9b1b2a" />
@@ -509,7 +519,7 @@ function Street({ tex, dark }: { tex: ReturnType<typeof useTextures>; dark: bool
 
 type Props = { cfg: OfficeConfig; list: Assistant[]; companyName: string; focus: number; onPick: (floor: number) => void; dark: boolean };
 
-export default function BuildingScene({ cfg, list, companyName, focus, onPick, dark }: Props) {
+export default function BuildingScene({ cfg, list, companyName, focus, onPick }: Props) {
   const tex = useTextures();
   const n = cfg.floors.length;
   const top = n * FH;
@@ -517,15 +527,22 @@ export default function BuildingScene({ cfg, list, companyName, focus, onPick, d
   const dist = Math.max(22, top * 1.15 + 15);
   return (
     <Canvas camera={{ position: [dist * 0.22, mid + 0.5, dist], fov: 34 }} gl={{ antialias: true, alpha: true }} style={{ touchAction: "none" }}>
-      <ambientLight intensity={1.0} color="#9aa4e0" />
-      <directionalLight position={[-8, 14, 16]} intensity={0.9} color="#c9d2ff" />
-      <Stars radius={70} depth={40} count={1400} factor={4} fade speed={0.4} />
-      <mesh position={[-dist * 0.75, top * 0.55 + 6, -40]}>
-        <sphereGeometry args={[2.6, 24, 18]} />
-        <meshBasicMaterial color="#fff6dc" toneMapped={false} />
+      <ambientLight intensity={1.35} color="#ffffff" />
+      <directionalLight position={[10, 22, 18]} intensity={2.1} color="#fff1d6" />
+      <hemisphereLight args={["#bfe3ff", "#c9b99a", 0.6]} />
+      {[[-0.9, 0.5, 0], [0.5, 0.75, 1], [1.5, 0.45, 0]].map(([x, , s], k) => (
+        <group key={k} position={[dist * (x as number) * 0.9, top * 0.8 + 4 + (k % 2) * 4, -34 - k * 4]} scale={1 + (s as number)}>
+          <Ball p={[0, 0, 0]} r={2.2} c="#fff" s={[1.6, 0.8, 0.8]} />
+          <Ball p={[1.8, -0.2, 0]} r={1.6} c="#fff" s={[1.5, 0.8, 0.8]} />
+          <Ball p={[-1.8, -0.3, 0]} r={1.5} c="#fff" s={[1.4, 0.7, 0.8]} />
+        </group>
+      ))}
+      <mesh position={[-dist * 0.7, top * 0.9 + 8, -45]}>
+        <sphereGeometry args={[2.4, 24, 18]} />
+        <meshBasicMaterial color="#fff4b8" toneMapped={false} />
       </mesh>
       <OrbitControls target={[0, mid, 0]} enablePan={false} minDistance={12} maxDistance={dist * 1.8} minPolarAngle={0.6} maxPolarAngle={1.55} minAzimuthAngle={-1.0} maxAzimuthAngle={1.0} />
-      <Street tex={tex} dark={dark} />
+      <Street tex={tex} />
       {cfg.floors.map((_, i) => (
         <Floor key={i} i={i} cfg={cfg} list={list} focus={focus} onPick={onPick} tex={tex} />
       ))}

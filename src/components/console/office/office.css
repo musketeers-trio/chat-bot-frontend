@@ -367,4 +367,4 @@
 
 .obuilding { position: relative; width: 100%; height: 100%; min-height: 420px; }
 @media (max-width: 640px) { .bsign { font-size: 16px; } .bfloor { transform: translateX(-60%); } }
-.obuilding { background: radial-gradient(120% 90% at 20% 0%, #3a3f78 0%, #1d2147 45%, #10132e 100%); border-radius: inherit; overflow: hidden; }
+.obuilding { background: linear-gradient(180deg, #5aaaf0 0%, #8cc9f7 55%, #d9efff 100%); border-radius: inherit; overflow: hidden; }
