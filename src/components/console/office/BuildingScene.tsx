@@ -2,6 +2,7 @@
 
 import { Canvas, useFrame } from "@react-three/fiber";
 import { OrbitControls, Stars, useGLTF } from "@react-three/drei";
+import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
@@ -194,7 +195,6 @@ function useTextures() {
 const MODELS = "/models/office/";
 const S = 1.7; // the furniture kit is small; this brings it to the size of the rooms
 const CHARS = "abcdefghijklmnopqr".split("");
-const charOf = (id: string) => CHARS[[...id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % CHARS.length];
 
 /** A piece of furniture, put down by the middle of its base. */
 function M({ n, p, r = 0, s = S }: { n: string; p: V3; r?: number; s?: number }) {
@@ -304,8 +304,9 @@ function cycle(from: V3, fi: number, cxA: number, dest: Dest, seed: number, c: n
   return segs;
 }
 
-function Walker({ a, from, fi, cxA, dests, seed }: { a: Assistant; from: V3; fi: number; cxA: number; dests: Dest[]; seed: number }) {
+function Walker({ letter, from, fi, cxA, dests, seed }: { letter: string; from: V3; fi: number; cxA: number; dests: Dest[]; seed: number }) {
   const ref = useRef<THREE.Group>(null);
+  const cab = useRef<THREE.Group>(null);
   const [pose, setPose] = useState<Pose>("sit");
   const last = useRef<Pose>("sit");
   const st = useRef<{ c: number; t0: number; segs: Seg[]; total: number } | null>(null);
@@ -356,6 +357,10 @@ function Walker({ a, from, fi, cxA, dests, seed }: { a: Assistant; from: V3; fi:
     }
     g.position.set(x, y, z);
     g.rotation.y = face;
+    if (cab.current) {
+      cab.current.visible = seg.k === "lift";
+      cab.current.rotation.y = -face; // the cabin does not turn with the person
+    }
     if (last.current !== now) {
       last.current = now;
       setPose(now);
@@ -363,7 +368,21 @@ function Walker({ a, from, fi, cxA, dests, seed }: { a: Assistant; from: V3; fi:
   });
   return (
     <group ref={ref}>
-      <Kid letter={charOf(a.id)} pose={pose} seed={seed} />
+      <Kid letter={letter} pose={pose} seed={seed} />
+      {/* the lift cabin: it only shows while the person rides it */}
+      <group ref={cab} visible={false}>
+        <Bx p={[0, 0.04, 0]} s={[1.3, 0.08, 1.2]} c="#2b5a3a" />
+        <Bx p={[0, 2.05, 0]} s={[1.4, 0.1, 1.3]} c="#d8aa42" />
+        {[[-0.62, -0.55], [0.62, -0.55], [-0.62, 0.55], [0.62, 0.55]].map(([a, b], k) => (
+          <Bx key={k} p={[a, 1.0, b]} s={[0.06, 2.0, 0.06]} c="#d8aa42" />
+        ))}
+        <Bx p={[0, 1.0, -0.6]} s={[1.2, 2.0, 0.04]} c="#2b5a3a" />
+        <mesh position={[0, 1.0, 0.58]}>
+          <boxGeometry args={[1.2, 1.9, 0.03]} />
+          <meshStandardMaterial color="#cfeaff" transparent opacity={0.22} />
+        </mesh>
+        <pointLight position={[0, 1.8, 0.3]} intensity={2.2} distance={3.2} color="#ffd9a0" />
+      </group>
     </group>
   );
 }
@@ -739,43 +758,22 @@ function Floor({ logo, night, i, cfg, list, focus, onPick, tex, amen }: { amen: 
           </mesh>
         </group>
       ))}
-      {people.slice(0, 4).map((a, k) => {
-        const col = k % 2;
-        const row = Math.floor(k / 2);
-        const from: V3 = [xA + (col ? 1 : -1) * 1.05, SLAB, -1.3 + row * 1.9 + 0.62];
+      {/* one resident per office, not the assistants: it works at its desk, rests in its lounge and rides the lift to the shared rooms */}
+      {(() => {
+        const from: V3 = [xA - 1.05, SLAB, -0.68];
         const dests: Dest[] = [
           { floor: i, cx: xB, spot: [xB - 0.2, 1.0] },
           { floor: i, cx: xB, spot: [xB + 0.9, 1.9] },
           ...amen.flatMap((ids, fk) => ids.map((id, sd): Dest => ({ floor: cfg.floors.length + fk, cx: sd ? xB : xA, spot: [(sd ? xB : xA) + AMENITY_SPOT[id][0], AMENITY_SPOT[id][1]] }))),
         ];
-        return <Walker key={a.id} a={a} from={from} fi={i} cxA={xA} dests={dests} seed={i * 5 + k} />;
-      })}
+        return <Walker letter={CHARS[(i * 5 + 3) % CHARS.length]} from={from} fi={i} cxA={xA} dests={dests} seed={i * 5} />;
+      })()}
       <Label img={logoImg} text={f.name} sub={`${people.length}/${desks}`} w={3.2} h={0.36} position={[xA + 0.5, SLAB / 2, D / 2 + 0.17]} on={lit} />
     </group>
   );
 }
 
 /* ---------- lift, roof, street ---------- */
-
-function LiftCar({ floors }: { floors: number }) {
-  const ref = useRef<THREE.Group>(null);
-  useFrame(({ clock }) => {
-    if (!ref.current || floors < 1) return;
-    const span = Math.max(0, floors - 1) * FH;
-    const k = (Math.sin(clock.elapsedTime * 0.35) + 1) / 2;
-    ref.current.position.y = SLAB + 0.1 + k * span;
-  });
-  return (
-    <group ref={ref} position={[0, SLAB, -D / 2 + 0.95]}>
-      <Bx p={[0, 0.75, 0]} s={[1.2, 1.5, 0.7]} c="#2b5a3a" />
-      <Bx p={[0, 1.55, 0]} s={[1.3, 0.1, 0.8]} c="#d8aa42" />
-      <Bx p={[0, 0.5, 0.05]} s={[0.3, 0.7, 0.2]} c="#b3272d" />
-      <Ball p={[0, 1.0, 0.05]} r={0.15} c="#f0c9a0" />
-      <Bx p={[0, 1.15, 0.05]} s={[0.3, 0.1, 0.3]} c="#b3272d" />
-      <pointLight position={[0, 1.3, 0.5]} intensity={2.5} distance={3.5} color="#ffd9a0" />
-    </group>
-  );
-}
 
 function Roof({ y, name }: { y: number; name: string }) {
   const brick = "#7b3b2e";
@@ -858,6 +856,41 @@ function Street({ tex }: { tex: ReturnType<typeof useTextures> }) {
 
 type Props = { cfg: OfficeConfig; list: Assistant[]; companyName: string; focus: number; onPick: (floor: number) => void; dark: boolean; night: boolean; logos: string[] };
 
+/** Drag to move around (up and down when zoomed in), right button to turn, wheel to zoom towards the pointer. The view stays on the building. */
+function Controls({ mid, top, dist }: { mid: number; top: number; dist: number }) {
+  const ref = useRef<OrbitControlsImpl>(null);
+  const clamp = () => {
+    const c = ref.current;
+    if (!c) return;
+    const t = c.target;
+    const ty = Math.min(top + 1, Math.max(0.5, t.y));
+    const tx = Math.min(TW / 2, Math.max(-TW / 2, t.x));
+    const d = new THREE.Vector3(tx - t.x, ty - t.y, 0);
+    if (d.lengthSq() > 0) {
+      t.add(d);
+      c.object.position.add(d);
+    }
+  };
+  return (
+    <OrbitControls
+      ref={ref}
+      target={[0, mid, 0]}
+      enablePan
+      screenSpacePanning
+      zoomToCursor
+      onChange={clamp}
+      mouseButtons={{ LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE }}
+      touches={{ ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE }}
+      minDistance={7}
+      maxDistance={dist * 1.8}
+      minPolarAngle={0.6}
+      maxPolarAngle={1.55}
+      minAzimuthAngle={-1.0}
+      maxAzimuthAngle={1.0}
+    />
+  );
+}
+
 export default function BuildingScene({ cfg, list, companyName, focus, onPick, night, logos }: Props) {
   const tex = useTextures();
   const amen: AmenityId[][] = [];
@@ -893,7 +926,7 @@ export default function BuildingScene({ cfg, list, companyName, focus, onPick, n
         <sphereGeometry args={[2.4, 24, 18]} />
         <meshBasicMaterial color={night ? "#fff6dc" : "#fff4b8"} toneMapped={false} />
       </mesh>
-      <OrbitControls target={[0, mid, 0]} enablePan={false} minDistance={12} maxDistance={dist * 1.8} minPolarAngle={0.6} maxPolarAngle={1.55} minAzimuthAngle={-1.0} maxAzimuthAngle={1.0} />
+      <Controls mid={mid} top={top} dist={dist} />
       <Street tex={tex} />
       {cfg.floors.map((_, i) => (
         <Floor key={i} amen={amen} logo={logos[i] ?? ""} i={i} cfg={cfg} list={list} focus={focus} onPick={onPick} tex={tex} night={night} />
@@ -901,7 +934,6 @@ export default function BuildingScene({ cfg, list, companyName, focus, onPick, n
       {amen.map((ids2, k) => (
         <AmenityFloor key={`am${k}`} i={cfg.floors.length + k} ids={ids2} cfg={cfg} night={night} tex={tex} />
       ))}
-      <LiftCar floors={n} />
       <Roof y={top} name={companyName} />
     </Canvas>
   );
