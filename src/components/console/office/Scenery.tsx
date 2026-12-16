@@ -933,9 +933,9 @@ export function Plaza({ plaza, env, cam, bare = false, night = false }: { plaza:
   return (
     <DimsCtx.Provider value={{ W, D, zf: D / 2 }}>
       <group position={[plaza.cx, 0, plaza.cz]}>
-        {!bare && <B p={[0, -0.15, 0]} s={[W, 0.3, D]} c={t.base} r={0.45} />}
-        {!bare && t.under && <B p={[0, -0.6, 0]} s={[W - 0.12, 0.6, D - 0.12]} c={t.under} r={0.8} />}
-        <Studs x0={-W / 2 + 0.25} x1={W / 2 - 0.25} z0={-D / 2 + 0.25} z1={D / 2 - 0.25} y={bare ? 0.02 : 0.035} color={bare ? (night ? "#4a7d52" : "#8fd47a") : t.stud} />
+        {!bare && <B p={[0, -0.15, 0]} s={[W, 0.3, D]} c={night ? "#3f6b46" : "#7fc46a"} r={0.45} />}
+        {!bare && <B p={[0, -0.6, 0]} s={[W - 0.12, 0.6, D - 0.12]} c="#9a7650" r={0.8} />}
+        <Studs x0={-W / 2 + 0.25} x1={W / 2 - 0.25} z0={-D / 2 + 0.25} z1={D / 2 - 0.25} y={bare ? 0.02 : 0.035} color={night ? "#4a7d52" : "#8fd47a"} />
         {plaza.items.map((it) => {
           const x = it.x - plaza.cx;
           const z = it.z - plaza.cz;
@@ -1021,7 +1021,7 @@ export function Floor({ env, plan, ox, oz, accent, cam, logo = "", name = "", ba
   return (
     <DimsCtx.Provider value={{ W, D, zf: plan.zf }}>
       <group position={[ox, 0, oz]}>
-        {!bare && <B p={[0, -0.15, 0]} s={[W, 0.3, D]} c={t.base} r={0.45} />}
+        {!bare && <B p={[0, -0.12, 0]} s={[W, 0.3, D]} c={t.base} r={0.45} />}
         {!bare && t.under && <B p={[0, -0.6, 0]} s={[W - 0.12, 0.6, D - 0.12]} c={t.under} r={0.8} />}
         <Studs x0={-W / 2 + 0.25} x1={W / 2 - 0.25} z0={-D / 2 + 0.25} z1={D / 2 - 0.25} y={bare ? 0.02 : 0.035} color={bare ? (night ? "#4a7d52" : "#8fd47a") : t.stud} />
         {plan.areas.length > 1 &&

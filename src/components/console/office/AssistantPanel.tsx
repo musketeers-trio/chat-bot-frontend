@@ -182,6 +182,7 @@ export function AssistantPanel({ a, cfg, list, notice, onOpenNotice, onSimulate,
 
       <Block title="Cómo habla">
         <Chips<Tone> label="Forma de hablar" value={a.tone} onPick={(v) => onChange({ tone: v })} options={(Object.keys(TONES) as Tone[]).map((t) => ({ id: t, label: TONES[t].label, hint: TONES[t].hint }))} />
+        <Chips<string> label="Su voz en la oficina" value={a.voiceId.startsWith("gender:") ? a.voiceId : ""} onPick={(v) => onChange({ voiceId: v })} options={[{ id: "", label: "Automática" }, { id: "gender:f", label: "Mujer" }, { id: "gender:m", label: "Hombre" }]} />
         <div>
           <button type="button" className="cbtn" aria-expanded={voiceOpen} onClick={() => setVoiceOpen((o) => !o)}>
             {voiceOpen ? "Ocultar voces" : "Elegir su voz"}

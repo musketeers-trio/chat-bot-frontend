@@ -73,6 +73,8 @@ export type FloorPlan = {
   /** Front edge of the plate and the lane that opens onto the lounge */
   zf: number;
   loungeLane: number;
+  /** Only in the single-office view: where else the player can walk (the way out and the plaza), in this plate's coordinates */
+  ext?: { rects: Rect[]; obst: Rect[]; pool: Rect | null; box: Rect };
 };
 
 export function planFloor(f: FloorCfg, index: number): FloorPlan {
@@ -116,18 +118,18 @@ export type PlazaItem = { id: PlazaId; x: number; z: number; w: number; d: numbe
 export type Plaza = { cx: number; cz: number; w: number; d: number; /** Where it starts (the edge facing the offices) */ top: number; items: PlazaItem[] };
 
 const ITEM: Record<PlazaId, { w: number; d: number; s: number }> = {
-  agua: { w: 6.4, d: 4.4, s: 1 },
-  cafe: { w: 4.4, d: 2.6, s: 1.4 },
-  cancha: { w: ZW * 1.3 + 0.2, d: EXTRA * 1.3 + 0.2, s: 1.3 },
-  juegos: { w: ZW * 1.2 + 0.2, d: EXTRA * 1.2 + 0.2, s: 1.2 },
-  jardin: { w: ZW * 1.2 + 0.2, d: EXTRA * 1.2 + 0.2, s: 1.2 },
-  gym: { w: ZW * 1.2 + 0.2, d: EXTRA * 1.2 + 0.2, s: 1.2 },
+  agua: { w: 9.2, d: 6.2, s: 1 },
+  cafe: { w: 6, d: 3.6, s: 1.9 },
+  cancha: { w: 8.4, d: 6.6, s: 1.8 },
+  juegos: { w: 7.6, d: 5.8, s: 1.6 },
+  jardin: { w: 7.6, d: 5.8, s: 1.6 },
+  gym: { w: 7.6, d: 5.8, s: 1.6 },
 };
-export const PLAZA_MIN_W = 20;
-const PLAZA_PAD = 1.1;
-const ITEM_GAP = 0.7;
+export const PLAZA_MIN_W = 30;
+const PLAZA_PAD = 1.6;
+const ITEM_GAP = 2.6;
 
-/** Lays the common areas out in rows no wider than `width`; positions are relative to the plaza's centre. */
+/** Lays the common areas out spread over the grass (staggered, with room between them), in rows no wider than `width`. Positions are relative to the plaza's centre. */
 function planPlaza(commons: ZoneId[], width: number) {
   const ids: PlazaId[] = ["agua", "cafe", ...commons];
   const rows: PlazaId[][] = [[]];
@@ -139,21 +141,21 @@ function planPlaza(commons: ZoneId[], width: number) {
       used = 0;
     }
     rows[rows.length - 1].push(id);
-    used += ITEM[id].w + (rows[rows.length - 1].length > 1 ? ITEM_GAP : 0);
+    used += need;
   }
   const rowW = rows.map((r) => r.reduce((n, id) => n + ITEM[id].w, 0) + (r.length - 1) * ITEM_GAP);
-  const rowD = rows.map((r) => Math.max(...r.map((id) => ITEM[id].d)));
+  const rowD = rows.map((r) => Math.max(...r.map((id) => ITEM[id].d)) + (r.length > 1 ? 1.8 : 0));
   const w = Math.max(width, Math.max(...rowW) + 2 * PLAZA_PAD);
   const d = 2 * PLAZA_PAD + rowD.reduce((n, v) => n + v, 0) + (rows.length - 1) * ITEM_GAP;
   const items: PlazaItem[] = [];
   let z = -d / 2 + PLAZA_PAD;
   rows.forEach((r, ri) => {
-    let x = -rowW[ri] / 2;
-    for (const id of r) {
+    let x = -rowW[ri] / 2 + (ri % 2 ? 1.2 : -1.2);
+    r.forEach((id, i) => {
       const it = ITEM[id];
-      items.push({ id, x: x + it.w / 2, z: z + rowD[ri] / 2, w: it.w, d: it.d, s: it.s });
+      items.push({ id, x: x + it.w / 2, z: z + rowD[ri] / 2 + (r.length > 1 ? (i % 2 ? 0.9 : -0.9) : 0), w: it.w, d: it.d, s: it.s });
       x += it.w + ITEM_GAP;
-    }
+    });
     z += rowD[ri] + ITEM_GAP;
   });
   return { w, d, items };
@@ -162,15 +164,15 @@ function planPlaza(commons: ZoneId[], width: number) {
 /** A spot in a common area for the n-th assistant of the campus, so nobody stands on someone else. */
 function plazaSpot(it: PlazaItem, n: number): Spot {
   if (it.id === "agua") {
-    const c = n % 12;
-    return { x: it.x + ((c % 4) - 1.5) * 1.3 + Math.floor(n / 12) * 0.1, z: it.z + (Math.floor(c / 4) - 1) * 1.0 };
+    const c = n % 15;
+    return { x: it.x + ((c % 5) - 2) * 1.5 + Math.floor(n / 15) * 0.1, z: it.z + (Math.floor(c / 5) - 1) * 1.3 };
   }
   if (it.id === "cafe") {
     const c = n % 6;
-    return { x: it.x + ((c % 3) - 1) * 1.2 + Math.floor(n / 6) * 0.1, z: it.z + 1.0 + Math.floor(c / 3) * 0.6 };
+    return { x: it.x + ((c % 3) - 1) * 1.5 + Math.floor(n / 6) * 0.1, z: it.z + 1.4 + Math.floor(c / 3) * 0.7 };
   }
   const c = n % 8;
-  return { x: it.x + ((c % 4) - 1.5) * 1.3 + Math.floor(n / 8) * 0.1, z: it.z + (Math.floor(c / 4) - 0.5) * 1.1 };
+  return { x: it.x + ((c % 4) - 1.5) * 1.6 + Math.floor(n / 8) * 0.1, z: it.z + (Math.floor(c / 4) - 0.5) * 1.4 };
 }
 
 export type Layout = {
@@ -206,6 +208,22 @@ export function buildLayout(cfg: OfficeConfig, v: View): Layout {
   const cz = top + pp.d / 2;
   const plaza: Plaza = { cx: 0, cz, w: pp.w, d: pp.d, top, items: pp.items.map((it) => ({ ...it, z: cz + it.z })) };
   const bottom = top + pp.d;
+  if (!all) {
+    const p = plans[focus];
+    const pool = plaza.items.find((i) => i.id === "agua");
+    const cafe = plaza.items.find((i) => i.id === "cafe");
+    const gate: Rect = { x0: -1.8, x1: 1.8, z0: p.d / 2 - 0.5, z1: top + 0.5 };
+    const field: Rect = { x0: plaza.cx - pp.w / 2, x1: plaza.cx + pp.w / 2, z0: top, z1: bottom };
+    plans[focus] = {
+      ...p,
+      ext: {
+        rects: [gate, field],
+        obst: cafe ? [{ x0: cafe.x - 1.45 * cafe.s, x1: cafe.x + 1.45 * cafe.s, z0: cafe.z - 0.45 * cafe.s, z1: cafe.z + 0.45 * cafe.s }] : [],
+        pool: pool ? { x0: pool.x - pool.w / 2 + 0.3, x1: pool.x + pool.w / 2 - 0.3, z0: pool.z - pool.d / 2 + 0.3, z1: pool.z + pool.d / 2 - 0.3 } : null,
+        box: { x0: Math.min(-p.w / 2, field.x0), x1: Math.max(p.w / 2, field.x1), z0: -p.d / 2, z1: bottom },
+      },
+    };
+  }
   const bounds = { cx: 0, cz: (gridTop + bottom) / 2, w: Math.max(gridW, pp.w) + 7, d: bottom - gridTop + 7 };
   return { view, plans, shown: all ? plans.map((p) => p.index) : [focus], focus, origin, plaza, grid: all ? { cw, ch, cols, rows } : { cw: 0, ch: 0, cols: 1, rows: 1 }, bounds };
 }
@@ -313,12 +331,15 @@ export function obstacles(p: FloorPlan): Rect[] {
       out.push({ x0: d.x - 0.7, x1: d.x + 0.7, z0: d.z - 1.2, z1: d.z + 0.45 });
     }
   }
+  if (p.ext) out.push(...p.ext.obst);
   return out;
 }
 
 export const PLAYER_R = 0.24;
 export function blocked(p: FloorPlan, rects: Rect[], x: number, z: number): boolean {
-  if (x < -p.w / 2 + 0.35 || x > p.w / 2 - 0.35 || z < -p.d / 2 + 0.45 || z > p.d / 2 - 0.35) return true;
+  const inPlate = x >= -p.w / 2 + 0.35 && x <= p.w / 2 - 0.35 && z >= -p.d / 2 + 0.45 && z <= p.d / 2 - 0.35;
+  const inExt = !!p.ext && p.ext.rects.some((r) => x >= r.x0 + 0.35 && x <= r.x1 - 0.35 && z >= r.z0 + 0.35 && z <= r.z1 - 0.35);
+  if (!inPlate && !inExt) return true;
   for (const r of rects) if (x > r.x0 - PLAYER_R && x < r.x1 + PLAYER_R && z > r.z0 - PLAYER_R && z < r.z1 + PLAYER_R) return true;
   return false;
 }
@@ -336,10 +357,12 @@ const CELL = 0.3;
 
 /** The way from one point to another around the desks (A* on a grid, then straightened). Empty when there is no way. */
 export function findPath(p: FloorPlan, rects: Rect[], from: Spot, to: Spot): Spot[] {
-  const cols = Math.ceil(p.w / CELL) + 1;
-  const rows = Math.ceil(p.d / CELL) + 1;
-  const toCell = (s: Spot) => ({ c: Math.min(cols - 1, Math.max(0, Math.round((s.x + p.w / 2) / CELL))), r: Math.min(rows - 1, Math.max(0, Math.round((s.z + p.d / 2) / CELL))) });
-  const toSpot = (c: number, r: number): Spot => ({ x: c * CELL - p.w / 2, z: r * CELL - p.d / 2 });
+  const bx = p.ext ? p.ext.box.x0 : -p.w / 2;
+  const bz = p.ext ? p.ext.box.z0 : -p.d / 2;
+  const cols = Math.ceil((p.ext ? p.ext.box.x1 - bx : p.w) / CELL) + 1;
+  const rows = Math.ceil((p.ext ? p.ext.box.z1 - bz : p.d) / CELL) + 1;
+  const toCell = (s: Spot) => ({ c: Math.min(cols - 1, Math.max(0, Math.round((s.x - bx) / CELL))), r: Math.min(rows - 1, Math.max(0, Math.round((s.z - bz) / CELL))) });
+  const toSpot = (c: number, r: number): Spot => ({ x: c * CELL + bx, z: r * CELL + bz });
   const free = new Uint8Array(cols * rows);
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) free[r * cols + c] = blocked(p, rects, toSpot(c, r).x, toSpot(c, r).z) ? 0 : 1;
   const nearestFree = (s: Spot) => {

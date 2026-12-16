@@ -413,7 +413,7 @@ function subscribe(cb: () => void) {
 
 const newId = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `a${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`);
 
-export type HireDraft = Pick<Assistant, "name" | "role" | "task" | "instructions" | "channel" | "tone"> & { look?: Look; seat?: Seat };
+export type HireDraft = Pick<Assistant, "name" | "role" | "task" | "instructions" | "channel" | "tone"> & { look?: Look; seat?: Seat; /** "gender:f" / "gender:m": the voice of the office character */ voiceId?: string };
 export type OpResult = { ok: boolean; moves: Move[]; reason?: string };
 
 const log = (companyId: string, actor: string, text: string, coalesce?: number) => logEvent(companyId, { assistantId: null, assistantName: "", kind: "office", text, actor }, coalesce);
@@ -456,7 +456,7 @@ export function useOffice(companyId: string, actor: string) {
         instructions: d.instructions.trim().slice(0, 1000),
         channel: d.channel,
         tone: d.tone,
-        voiceId: "",
+        voiceId: d.voiceId ?? "",
         look: d.look ?? lookFor(name),
         active: true,
         rest: cur.length % 2 === 0 ? "cafe" : "agua",

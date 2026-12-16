@@ -5,7 +5,7 @@ import { OrthographicCamera } from "@react-three/drei";
 import { useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 import * as THREE from "three";
 import { areaInfo, envOf, seatKey, type Assistant, type Env } from "@/lib/assistants";
-import { B, Cam, Cy, Studs, To, type Live } from "./bricks";
+import { B, Ba, Cam, Cy, Studs, To, type Live } from "./bricks";
 import { PERSON, SEAT, SINK, blocked, deskAt, findPath, obstacles, slide, type FloorPlan, type Layout, type Place, type Rect, type Spot } from "./layout";
 import { ArmsSit, ArmsStand, Cup, Face, LegsSit, LegsStand, Scarf, Torso, sleeveOf, turnTo, useBadge } from "./Minifig";
 import { Floor, Plaza, Tower } from "./Scenery";
@@ -307,6 +307,8 @@ function Person({ a, place, busy, waiting, initial, selected, fresh, reduced, ac
   const armsStand = useRef<THREE.Group>(null);
   const wave = useRef<THREE.Group>(null);
   const cup = useRef<THREE.Group>(null);
+  const pivot = useRef<THREE.Group>(null);
+  const ball = useRef<THREE.Group>(null);
   const float = useRef<THREE.Group>(null);
   const ring = useRef<THREE.Mesh>(null);
   const mark = useRef<THREE.Group>(null);
@@ -417,9 +419,49 @@ function Person({ a, place, busy, waiting, initial, selected, fresh, reduced, ac
     if (ring.current) ring.current.position.y = swim ? 0.62 : 0.03;
 
     const bob = reduced ? 0 : moving ? Math.abs(Math.sin(t * 12)) * 0.05 : swim ? Math.sin(t * 1.8 + p.x) * 0.04 : 0;
+    // In a common area it does what the place is for: swims, plays ball, lifts, plays table games, strolls the garden, sips coffee.
+    const act = !working && !moving && !reduced && !sitting && m.key === m.zone ? m.zone : "";
+    const ph = (hash(a.id) % 100) / 10;
+    let ox = 0;
+    let oz = 0;
+    let hop = 0;
+    let face = p.rot;
+    let lean = 0;
+    let arms = 0;
+    if (act === "agua") {
+      ox = Math.sin(t * 0.5 + ph) * 0.6;
+      oz = Math.cos(t * 0.4 + ph) * 0.35;
+      face = Math.atan2(Math.cos(t * 0.5 + ph) * 0.3, -Math.sin(t * 0.4 + ph) * 0.14);
+      arms = -1.35 + Math.sin(t * 5 + ph) * 0.6;
+    } else if (act === "cancha") {
+      ox = Math.sin(t * 0.9 + ph) * 1.0;
+      oz = Math.cos(t * 0.7 + ph) * 0.7;
+      face = Math.atan2(Math.cos(t * 0.9 + ph) * 0.9, -Math.sin(t * 0.7 + ph) * 0.49);
+      hop = Math.abs(Math.sin(t * 4 + ph)) * 0.2;
+      arms = -0.9 + Math.sin(t * 8 + ph) * 0.5;
+    } else if (act === "gym") {
+      hop = -Math.abs(Math.sin(t * 3 + ph)) * 0.08;
+      arms = -2.7 + Math.sin(t * 3 + ph) * 0.45;
+    } else if (act === "juegos") {
+      lean = Math.sin(t * 2.2 + ph) * 0.12;
+      arms = -0.9 + Math.sin(t * 6 + ph) * 0.25;
+    } else if (act === "jardin") {
+      ox = Math.sin(t * 0.35 + ph) * 0.9;
+      oz = Math.cos(t * 0.35 + ph) * 0.9;
+      face = Math.atan2(Math.cos(t * 0.35 + ph), -Math.sin(t * 0.35 + ph));
+      hop = Math.abs(Math.sin(t * 5 + ph)) * 0.04;
+    } else if (act === "cafe") {
+      arms = -0.5 - Math.max(0, Math.sin(t * 0.9 + ph)) * 0.9;
+    }
+    if (pivot.current) pivot.current.rotation.x += (arms - pivot.current.rotation.x) * Math.min(1, step * 10);
+    if (ball.current) {
+      ball.current.visible = act === "cancha";
+      ball.current.position.y = 0.15 + Math.abs(Math.sin(t * 8 + ph)) * 0.5;
+    }
+
     g.visible = true;
-    g.position.set(p.x, p.y + bob, p.z);
-    g.rotation.set(0, p.rot, !sitting && !moving && !reduced ? Math.sin(t * 1.4 + p.x) * 0.03 : 0);
+    g.position.set(p.x + ox, p.y + bob + hop, p.z + oz);
+    g.rotation.set(0, act ? face : p.rot, act ? lean : !sitting && !moving && !reduced ? Math.sin(t * 1.4 + p.x) * 0.03 : 0);
     if (mark.current) mark.current.position.y = 1.72 + (reduced ? 0 : Math.abs(Math.sin(t * 3)) * 0.12);
 
     let k = 1;
@@ -484,11 +526,16 @@ function Person({ a, place, busy, waiting, initial, selected, fresh, reduced, ac
       <group ref={armsSit}>
         <ArmsSit L={L} />
       </group>
-      <group ref={armsStand} visible={false}>
-        <ArmsStand L={L} />
-        <group ref={cup} visible={false}>
-          <Cup />
+      <group ref={pivot} position={[0, 0.95, 0]}>
+        <group ref={armsStand} position={[0, -0.95, 0]} visible={false}>
+          <ArmsStand L={L} />
+          <group ref={cup} visible={false}>
+            <Cup />
+          </group>
         </group>
+      </group>
+      <group ref={ball} position={[0.3, 0.2, 0.4]} visible={false}>
+        <Ba p={[0, 0, 0]} r={0.13} c="#e8731a" />
       </group>
 
       {/* "I need you": one arm goes up and waves; the other rests */}
@@ -588,7 +635,7 @@ function Player({ lay, look, cam, live, keysOn, nav, onNear, noticeIds, reduced 
     }
     const at = w.at(floor, plan, rects, spawn);
 
-    const pl = { x0: 0, x1: 0, z0: 0, z1: 0 };
+    const pl = plan.ext?.pool ?? { x0: 0, x1: 0, z0: 0, z1: 0 };
     const wx = o.x + at.x;
     const wz = o.z + at.z;
     const swim = wx > pl.x0 && wx < pl.x1 && wz > pl.z0 && wz < pl.z1;
@@ -762,6 +809,9 @@ function Ground({ lay, night }: { lay: Layout; night: boolean }) {
   );
 }
 
+/** Styles that are a plain office or park: on the campus grass they have no slab of their own. The themed ones (sea, snow, desert…) keep their floor. */
+const GROUNDED = new Set<string>(["coworking", "loft", "oficina", "parque"]);
+
 export default function OfficeScene({ logos, list, busyIds, waitingIds, layout: lay, env, places, cfg, selectedId, freshId, onSelect, layer, anchors, cmd, keysOn, onNear, me, initial, accent, dark, reduced }: OfficeSceneProps) {
   const cam = useRef<Cam>(new Cam());
   const live = useRef<Live>(new Map());
@@ -812,12 +862,18 @@ export default function OfficeScene({ logos, list, busyIds, waitingIds, layout: 
         const o = lay.origin(f);
         return (
           <group key={f}>
-            <Floor env={envOf(cfg, f)} plan={plan} ox={o.x} oz={o.z} accent={accent} cam={cam} bare={grounded} night={night} logo={logos?.[f] ?? ""} name={cfg.floors[f]?.appId ? cfg.floors[f].name : ""} />
+            <Floor env={envOf(cfg, f)} plan={plan} ox={o.x} oz={o.z} accent={accent} cam={cam} bare={grounded && GROUNDED.has(envOf(cfg, f))} night={night} logo={logos?.[f] ?? ""} name={cfg.floors[f]?.appId ? cfg.floors[f].name : ""} />
             {/* Double-click anywhere on the floor to walk there. */}
             <mesh position={[o.x, 0.12, o.z]} rotation={[-Math.PI / 2, 0, 0]} onDoubleClick={(e) => (e.stopPropagation(), nav.go(f, e.point.x - o.x, e.point.z - o.z))}>
               <planeGeometry args={[plan.w, plan.d]} />
               <meshBasicMaterial transparent opacity={0} depthWrite={false} />
             </mesh>
+            {lay.view.mode === "solo" && plan.ext && (
+              <mesh position={[lay.plaza.cx, 0.12, lay.plaza.cz]} rotation={[-Math.PI / 2, 0, 0]} onDoubleClick={(e) => (e.stopPropagation(), nav.go(f, e.point.x - o.x, e.point.z - o.z))}>
+                <planeGeometry args={[lay.plaza.w, lay.plaza.d]} />
+                <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+              </mesh>
+            )}
             {plan.areas.flatMap((ap) =>
               Array.from({ length: ap.desks }, (_, slot) => {
                 const d = deskAt(ap, slot);

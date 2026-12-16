@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { CHANNELS, freeSeats, lookFor, ROLES, suggestName, type Assistant, type Channel, type HireDraft, type Look, type OfficeConfig, type Seat } from "@/lib/assistants";
+import { CHANNELS, areaInfo, freeSeats, lookFor, ROLES, suggestName, type Assistant, type Channel, type HireDraft, type Look, type OfficeConfig, type Seat } from "@/lib/assistants";
 import { TONES, type Tone } from "@/lib/settings";
 import { IconX } from "../../icons";
 import { Field } from "../ui";
@@ -33,6 +33,7 @@ export function Hire({ list, cfg, preferred, initial, onCancel, onHire }: { list
   const [gl] = useState(() => canWebGL());
   const [tone, setTone] = useState<Tone>("cercano");
   const [instructions, setInstructions] = useState("");
+  const [voice, setVoice] = useState<"f" | "m" | null>(null);
   const box = useRef<HTMLDivElement>(null);
 
   // Focus goes in when it opens and back to whatever opened it when it closes.
@@ -45,7 +46,7 @@ export function Hire({ list, cfg, preferred, initial, onCancel, onHire }: { list
   const role = ROLES.find((r) => r.id === roleId);
   const canNext = step === 0 ? task.trim().length >= 8 : step === 1 ? name.trim().length > 0 : true;
 
-  const submit = () => onHire({ name: name.trim(), role: role?.label ?? "Asistente", task, instructions, channel, tone, look, seat: seat ?? undefined });
+  const submit = () => onHire({ name: name.trim(), role: role?.label ?? "Asistente", task, instructions, channel, tone, look, seat: seat ?? undefined, voiceId: voice ? `gender:${voice}` : undefined });
   const rename = (n: string) => {
     setName(n);
     // Until you shape the look yourself, it follows the name; after that it stays as you left it.
@@ -94,6 +95,31 @@ export function Hire({ list, cfg, preferred, initial, onCancel, onHire }: { list
         <div className="mt-5 grid gap-4">
           {step === 0 && (
             <>
+              {cfg.floors.length > 1 && (
+                <div role="radiogroup" aria-label="Oficina del asistente" className="grid gap-1.5">
+                  <p className="text-sm font-medium">¿Para qué oficina?</p>
+                  <div className="flex flex-wrap gap-2">
+                    {cfg.floors.map((f, i) => {
+                      const spots = freeSeats(cfg, list).filter((s) => s.floor === i);
+                      const here = seat ? areaInfo(cfg, seat.areaId)?.floor === i : false;
+                      return (
+                        <button
+                          key={i}
+                          type="button"
+                          role="radio"
+                          aria-checked={here}
+                          disabled={!spots.length}
+                          onClick={() => setSeat(spots[0])}
+                          className="rounded-full border border-line bg-[var(--glass-solid)] px-3.5 py-1.5 text-sm transition hover:bg-[var(--glass-strong)] disabled:opacity-50 aria-checked:border-[var(--accent)] aria-checked:font-medium aria-checked:shadow-[0_0_0_1px_var(--accent)]"
+                        >
+                          {f.name}
+                          <span className="ml-1.5 text-muted">{spots.length ? `${spots.length} libres` : "llena"}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
               <div role="radiogroup" aria-label="Puestos sugeridos" className="flex flex-wrap gap-2">
                 {ROLES.map((r) => (
                   <button
@@ -126,6 +152,19 @@ export function Hire({ list, cfg, preferred, initial, onCancel, onHire }: { list
                   <p className="mt-1.5 text-center text-[12.5px] text-subtle">{gl ? "Arrastra para girarlo" : "Vista previa"}</p>
                 </div>
                 <div className="grid content-start gap-4">
+                  <div role="radiogroup" aria-label="Voz del personaje" className="grid gap-1.5">
+                    <p className="text-sm font-medium">Su voz en la oficina</p>
+                    <div className="flex gap-2">
+                      {([["f", "Mujer"], ["m", "Hombre"]] as const).map(([v, label]) => {
+                        const on = (voice ?? (["largo", "coletas", "mono"].includes(look.hairStyle) ? "f" : "m")) === v;
+                        return (
+                          <button key={v} type="button" role="radio" aria-checked={on} onClick={() => setVoice(v)} className="rounded-full border border-line bg-[var(--glass-solid)] px-3.5 py-1.5 text-sm transition hover:bg-[var(--glass-strong)] aria-checked:border-[var(--accent)] aria-checked:font-medium aria-checked:shadow-[0_0_0_1px_var(--accent)]">
+                            {label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
                   <Field label="¿Cómo se llama?">
                     {({ id }) => (
                       <div className="flex gap-2">

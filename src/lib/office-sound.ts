@@ -110,7 +110,7 @@ function playSynth(say: Say = "hey") {
 /** Women's and men's voice: a woman's character speaks with the woman's voice, a man's with the man's. Until a character has a gender of its own, it is guessed from the hair. */
 export type Speaker = { voiceId?: string; look?: Pick<Look, "hairStyle"> };
 const FEMININE_HAIR = ["largo", "coletas", "mono"];
-const genderOf = (s?: Speaker): "f" | "m" => (s?.look && FEMININE_HAIR.includes(s.look.hairStyle) ? "f" : "m");
+const genderOf = (s?: Speaker): "f" | "m" => (s?.voiceId === "gender:f" ? "f" : s?.voiceId === "gender:m" ? "m" : s?.look && FEMININE_HAIR.includes(s.look.hairStyle) ? "f" : "m");
 
 const LINES = { hey: ["¡Hey!"], done: ["¡Terminé!"] } as const;
 export type Say = keyof typeof LINES;
@@ -135,7 +135,7 @@ function officeVoices() {
 
 async function voiceFor(s?: Speaker): Promise<string | null> {
   const mine = s?.voiceId;
-  if (mine && !mine.startsWith("browser:")) return mine;
+  if (mine && !mine.startsWith("browser:") && !mine.startsWith("gender:")) return mine;
   const v = await officeVoices();
   if (!v) return null;
   return genderOf(s) === "f" ? v.f : v.m;

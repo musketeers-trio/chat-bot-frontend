@@ -105,7 +105,10 @@ export function Office({ companyId, companyName, actor, apps }: { companyId: str
   const waitingByFloor = useMemo(() => config.floors.map((_, f) => open.filter((n) => floorOf(list.find((a) => a.id === n.assistantId)?.areaId ?? "") === f).length), [config, open, list, floorOf]);
 
   // "+ Contratar" hangs over the desk the next hire gets, but only when that desk is in view.
-  const free = useMemo(() => freeSeats(config, list)[0] ?? null, [config, list]);
+  const free = useMemo(() => {
+    const all = freeSeats(config, list);
+    return (mode === "solo" ? all.find((s) => s.floor === lay.focus) : null) ?? all[0] ?? null;
+  }, [config, list, mode, lay.focus]);
   const hireAt = free ? hireSpot(config, lay, free) : null;
   const anchors = useMemo(() => {
     const out: { id: string; pos: [number, number, number] }[] = [];
