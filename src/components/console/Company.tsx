@@ -83,7 +83,7 @@ const COMPANY_TOUR = [
   {
     target: ['[data-tour="experiences"]'],
     title: "Cuatro áreas",
-    body: "Inicio, Asistentes, Conexión y Seguimiento. Un punto rojo te avisa si a un área le falta algo.",
+    body: "Inicio, Oficina, Conexión y Seguimiento. Un punto rojo te avisa si a un área le falta algo.",
   },
   {
     target: ['[data-tour="nav"]'],
@@ -375,7 +375,7 @@ const EXPERIENCES: Experience<Section>[] = [
   },
   {
     id: "asistentes",
-    label: "Asistentes",
+    label: "Oficina",
     icon: <IconTeam size={20} />,
     sections: ["oficina"],
     tip: "Contrata asistentes y dile a cada uno qué hace",

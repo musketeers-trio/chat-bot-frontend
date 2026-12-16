@@ -178,6 +178,11 @@ export function Integrations({
       alive = false;
     };
   }, [paneOpen]);
+  const reloadSkills = useCallback(() => {
+    void listSkills().then((r) => {
+      if (r.ok) setSkills(r.data);
+    });
+  }, []);
   const skillsOn = skills.filter((s) => s.enabled).length;
 
   // "Probar conexión": the liquid runs along the lines while it checks
@@ -609,7 +614,7 @@ export function Integrations({
               sub: "Lo que Maker puede hacer en tu app cuando alguien se lo pide en el chat.",
               icon: <IconSkill />,
               tone: TONE.skills,
-              body: <SkillsTab key={pane.editId ?? (pane.create ? "new" : "list")} startNew={pane.create} editId={pane.editId} />,
+              body: <SkillsTab onChange={reloadSkills} key={pane.editId ?? (pane.create ? "new" : "list")} startNew={pane.create} editId={pane.editId} />,
             }
           : {
               title: "Conecta tu app",

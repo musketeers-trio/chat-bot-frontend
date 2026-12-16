@@ -28,7 +28,7 @@ const EMPTY: SkillDraft = { slug: "", description: "", url: "", fields: [], time
 const NEW_FIELD: SkillField = { name: "", type: "string", description: "", required: true };
 
 /** Skills: capabilities of the company's own app that the assistant may call. */
-export function SkillsTab({ startNew = false, editId }: { startNew?: boolean; editId?: string }) {
+export function SkillsTab({ startNew = false, editId, onChange }: { startNew?: boolean; editId?: string; onChange?: () => void }) {
   const [skills, setSkills] = useState<Skill[] | null>(null);
   const [loadError, setLoadError] = useState("");
   const [editing, setEditing] = useState<{ id: string | null; draft: SkillDraft; keepSchema: boolean } | null>(
@@ -42,8 +42,9 @@ export function SkillsTab({ startNew = false, editId }: { startNew?: boolean; ed
     if (r.ok) {
       setSkills(r.data);
       setLoadError("");
+      onChange?.();
     } else setLoadError(r.message);
-  }, []);
+  }, [onChange]);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the list lives on the server; this loads it when the tab opens
     void refresh();
