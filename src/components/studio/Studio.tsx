@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useSession } from "@/lib/auth";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Character, type BotState } from "../character/Character";
 import {
@@ -13,7 +14,7 @@ import {
   IconTrash,
 } from "../icons";
 import { setTheme, useTheme } from "../ThemeToggle";
-import {
+import { SURFACES, type Surface,
   ACCENTS,
   HEADERS,
   TONES,
@@ -67,6 +68,7 @@ const SAMPLE: Record<Tone, (n: string) => string> = {
 export function Studio() {
   useApplyLook();
   const [s, update] = useSettings();
+  const session = useSession();
   const theme = useTheme();
   const support = useSpeechSupport();
   const [preview, setPreview] = useState<BotState>("idle");
@@ -96,13 +98,13 @@ export function Studio() {
   useEffect(() => () => playing.current?.cancel(), []);
 
   return (
-    <div className="relative z-10 mx-auto flex min-h-dvh max-w-[1240px] flex-col px-4 pb-10 sm:px-6">
+    <div className="stud relative z-10 mx-auto flex min-h-dvh max-w-[1240px] flex-col px-4 pb-10 sm:px-6">
       <header className="flex items-center justify-between py-4">
         <Link
-          href="/"
+          href={session?.role === "super" ? "/" : "/empresa"}
           className="glass glass-hover flex items-center gap-2 rounded-full px-4 py-2 text-sm text-muted hover:text-fg"
         >
-          ← Volver al chat
+          {session?.role === "super" ? "← Volver al chat" : "← Volver a mi panel"}
         </Link>
         <div className="flex items-center gap-2">
           <SavedBadge tick={saved} />
@@ -148,6 +150,18 @@ export function Studio() {
                 key="apariencia"
                 className="fade-up grid grid-cols-[minmax(0,1fr)] gap-x-8 gap-y-6 xl:grid-cols-2"
               >
+                <Field label="Estilo del panel" wide>
+                  <div className="grid grid-cols-3 gap-2">
+                    {PANEL_PRESETS.map((pr) => (
+                      <Tile key={pr.id} on={presetOf(s) === pr.id} onClick={() => set(pr.patch)} label={pr.label}>
+                        <PresetThumb id={pr.id} />
+                      </Tile>
+                    ))}
+                  </div>
+                  <p className="mt-2 text-xs text-subtle">
+                    {PANEL_PRESETS.find((pr) => pr.id === presetOf(s))?.hint ?? "Personalizado: ajustaste superficies o fondo a tu gusto."}
+                  </p>
+                </Field>
                 <Field label="Tema">
                   <div className="grid grid-cols-2 gap-2">
                     {(["light", "dark"] as const).map((t) => (
@@ -174,6 +188,32 @@ export function Studio() {
                         <HeaderThumb kind={h} />
                       </Tile>
                     ))}
+                  </div>
+                </Field>
+                <Field label="Superficies">
+                  <div className="grid grid-cols-3 gap-2">
+                    {(Object.keys(SURFACES) as Surface[]).map((k) => (
+                      <Tile key={k} on={s.surface === k} onClick={() => set({ surface: k })} label={SURFACES[k].label}>
+                        <SurfaceThumb kind={k} />
+                      </Tile>
+                    ))}
+                  </div>
+                  <p className="mt-2 text-xs text-subtle">{SURFACES[s.surface].hint}.</p>
+                </Field>
+                <Field label="Tinte del lienzo">
+                  <Range value={s.tint} onChange={(v) => set({ tint: v })} label="Tinte del color de acento" left="Neutro" right="Color" />
+                  <p className="mt-2 text-xs text-subtle">Cuánto del color de acento llega al marco, al lienzo y a las tarjetas.</p>
+                </Field>
+                <Field label="Fondo animado">
+                  <div className="grid grid-cols-2 gap-2">
+                    {(["aurora", "off"] as const).map((k) => (
+                      <Tile key={k} on={s.ambient === k} onClick={() => set({ ambient: k })} label={k === "aurora" ? "Aurora líquida" : "Sin fondo"}>
+                        <AuroraThumb off={k === "off"} />
+                      </Tile>
+                    ))}
+                  </div>
+                  <div className={`mt-3 ${s.ambient === "off" ? "pointer-events-none opacity-40" : ""}`}>
+                    <Range value={s.ambientLevel} onChange={(v) => set({ ambientLevel: v })} label="Intensidad del fondo" left="Suave" right="Intenso" />
                   </div>
                 </Field>
                 <Field label="Temporada">
@@ -1013,4 +1053,67 @@ function SavedBadge({ tick }: { tick: number }) {
       Guardado
     </span>
   );
+}
+
+/* ---------- surface / background controls ---------- */
+
+function Range({ value, onChange, label, left, right }: { value: number; onChange: (v: number) => void; label: string; left: string; right: string }) {
+  return (
+    <div>
+      <input
+        type="range"
+        min={0}
+        max={100}
+        step={5}
+        value={value}
+        aria-label={label}
+        onChange={(e) => onChange(Number(e.target.value))}
+        className="stud__range"
+        style={{ ["--p" as string]: `${value}%` }}
+      />
+      <div className="mt-1 flex justify-between text-[11px] text-subtle">
+        <span>{left}</span>
+        <span className="tabular-nums">{value}%</span>
+        <span>{right}</span>
+      </div>
+    </div>
+  );
+}
+
+function SurfaceThumb({ kind }: { kind: Surface }) {
+  return (
+    <span className="sthumb" data-kind={kind} aria-hidden>
+      <i />
+      <b />
+    </span>
+  );
+}
+
+function AuroraThumb({ off }: { off: boolean }) {
+  return <span className="athumb" data-off={off ? "true" : undefined} aria-hidden />;
+}
+
+/* ---------- panel presets: one click sets surfaces, tint and wallpaper together ---------- */
+
+const PANEL_PRESETS: { id: "limpio" | "cristal" | "liquido"; label: string; hint: string; patch: Partial<Settings> }[] = [
+  { id: "limpio", label: "Limpio", hint: "Blanco y líneas finas, sin fondo animado. Lo más sobrio y ligero.", patch: { surface: "flat", ambient: "off", tint: 0 } },
+  { id: "cristal", label: "Cristal", hint: "Vidrio esmerilado sobre una aurora suave de tu color.", patch: { surface: "glass", ambient: "aurora", tint: 30, ambientLevel: 55 } },
+  { id: "liquido", label: "Líquido", hint: "Más blur, borde de luz y aurora intensa. El más vistoso.", patch: { surface: "liquid", ambient: "aurora", tint: 45, ambientLevel: 80 } },
+];
+
+function presetOf(s: Settings): string | null {
+  const hit = PANEL_PRESETS.find((p) => {
+    const q = p.patch;
+    return (
+      s.surface === q.surface &&
+      s.ambient === q.ambient &&
+      s.tint === q.tint &&
+      (q.ambient === "off" || s.ambientLevel === q.ambientLevel)
+    );
+  });
+  return hit ? hit.id : null;
+}
+
+function PresetThumb({ id }: { id: "limpio" | "cristal" | "liquido" }) {
+  return <span className="pthumb" data-kind={id} aria-hidden><i /><b /><em /></span>;
 }

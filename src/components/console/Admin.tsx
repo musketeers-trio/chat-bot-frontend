@@ -40,7 +40,7 @@ import { Team } from "./Team";
 import { Dots } from "./Dots";
 import { Avatars } from "./Avatars";
 import { Shell } from "./Shell";
-import { Field, fmtAgo, fmtDate, fmtNum, fmtShort, SecretBanner, Sheet, StatusPill, Switch, Tabs } from "./ui";
+import { DangerBtn, Field, fmtAgo, fmtDate, fmtNum, fmtShort, SecretBanner, Sheet, StatusPill, Switch, Tabs } from "./ui";
 
 type Section = "resumen" | "empresas" | "oficina" | "gestion" | "keys" | "usuarios" | "logs" | "seguimiento" | "soporte" | "conocimiento";
 type Filter = "todas" | CompanyStatus;
@@ -154,7 +154,7 @@ function useCompanyPick(p: Platform) {
       <label htmlFor="admin-company" className="text-sm font-medium">
         Empresa
       </label>
-      <select id="admin-company" className="input !h-9 !w-auto !py-1.5 !pr-8" value={current.id} onChange={(e) => setId(e.target.value)}>
+      <select id="admin-company" className="input !h-9 !w-auto !py-1.5 !pr-12" value={current.id} onChange={(e) => setId(e.target.value)}>
         {companies.map((c) => (
           <option key={c.id} value={c.id}>
             {c.name}
@@ -1150,9 +1150,9 @@ function KeyLine({ k }: { k: Platform["keys"][number] }) {
           </button>
         </span>
       ) : (
-        <button className="cbtn !h-8" onClick={() => setSure(true)}>
+        <DangerBtn className="!h-8" onClick={() => setSure(true)}>
           Revocar
-        </button>
+        </DangerBtn>
       )}
     </div>
   );
@@ -1245,9 +1245,9 @@ function RevokeButton({ id, disabled }: { id: string; disabled: boolean }) {
       </button>
     </span>
   ) : (
-    <button className="cbtn !h-8" onClick={() => setSure(true)}>
+    <DangerBtn className="!h-8" onClick={() => setSure(true)}>
       Revocar
-    </button>
+    </DangerBtn>
   );
 }
 

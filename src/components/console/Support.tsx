@@ -83,6 +83,7 @@ function Thread({ t, role, onBack }: { t: Ticket; role: Role; onBack: () => void
       <header className="thread__head">
         <button type="button" className="thread__back cbtn" onClick={onBack} aria-label="Volver a la lista">
           <IconChevron size={16} style={{ transform: "rotate(180deg)" }} />
+          <span className="ml-1 text-[13px]">Solicitudes</span>
         </button>
         <div className="min-w-0 flex-1">
           <h3 className="thread__title">{t.subject}</h3>

@@ -22,7 +22,7 @@ import {
   type SkillField,
   type TestReport,
 } from "@/lib/skills";
-import { Field, fmtAgo, SecretBanner, Switch } from "./ui";
+import { ConfirmDialog, DangerBtn, Field, fmtAgo, SecretBanner, Switch } from "./ui";
 
 const EMPTY: SkillDraft = { slug: "", description: "", url: "", fields: [], timeoutSeconds: 5, idempotent: false };
 const NEW_FIELD: SkillField = { name: "", type: "string", description: "", required: true };
@@ -71,32 +71,33 @@ export function SkillsTab({ startNew = false, canCreate = true }: { startNew?: b
         />
       )}
 
-      <section className="glass panel" aria-label="Skills">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="max-w-2xl">
-            <h2 className="text-lg font-semibold">Skills</h2>
-            <p className="mt-1 text-sm text-muted">
-              Una skill es algo que tu app sabe hacer, por ejemplo «crear un servicio» o «consultar un pedido». Tú dices qué hace y qué datos necesita; cuando la persona lo pide en el chat, Musk llama a tu servidor con esos datos, firmados.
-            </p>
-          </div>
-          {!editing && canCreate && (
-            <button className="cbtn cbtn--primary glass-pill" onClick={() => setEditing({ id: null, draft: EMPTY, keepSchema: false })}>
+      {!editing && (
+        <header className="skhead">
+          <p className="skhead__title">
+            {skills === null ? "Skills" : skills.length === 1 ? "1 skill" : `${skills.length} skills`}
+          </p>
+          {canCreate && (
+            <button type="button" className="cbtn cbtn--primary glass-pill skhead__new" onClick={() => setEditing({ id: null, draft: EMPTY, keepSchema: false })}>
               Nueva skill
             </button>
           )}
-        </div>
-        <p className="mt-3 rounded-2xl border border-line bg-[var(--glass-solid)] px-4 py-3 text-[13.5px] text-muted">
-          Ojo: el asistente ejecuta tus skills por su cuenta cuando decide que hacen falta, sin pedir confirmación. Valida siempre los datos en tu servidor y evita acciones que no se puedan deshacer.
-        </p>
-        {skills && skillsAreDemo() && (
-          <p className="mt-3 text-[13px] text-subtle">Datos de ejemplo: el backend de skills aún no está conectado en esta copia.</p>
-        )}
-        {notice && (
-          <p role="status" className="mt-3 text-sm text-muted">
-            {notice}
+        </header>
+      )}
+      {!editing && (
+        <details className="skinfo">
+          <summary>¿Cómo funcionan y qué cuidar?</summary>
+          <p>Tú dices qué hace una skill y qué datos necesita. Cuando la persona lo pide en el chat, Musk llama a tu servidor con esos datos, firmados.</p>
+          <p>
+            <b>Ojo:</b> el asistente las ejecuta por su cuenta, sin pedir confirmación. Valida siempre los datos en tu servidor y evita acciones que no se puedan deshacer.
           </p>
-        )}
-      </section>
+          {skills && skillsAreDemo() && <p className="skinfo__demo">Datos de ejemplo: el backend de skills aún no está conectado en esta copia.</p>}
+        </details>
+      )}
+      {!editing && notice && (
+        <p role="status" className="skn">
+          {notice}
+        </p>
+      )}
 
       {editing && (
         <SkillForm
@@ -122,30 +123,32 @@ export function SkillsTab({ startNew = false, canCreate = true }: { startNew?: b
         />
       )}
 
-      <section aria-label="Tus skills" className="grid gap-3">
-        {loadError && <p className="text-sm text-danger">{loadError}</p>}
-        {skills === null && !loadError && <p className="py-6 text-center text-sm text-muted">Cargando…</p>}
-        {skills?.length === 0 && !editing && (
-          <div className="glass panel text-center">
-            <p className="text-[15px] font-medium">Aún no tienes skills.</p>
-            <p className="mt-1 text-sm text-muted">Crea la primera para que el asistente pueda hacer cosas en tu app.</p>
-          </div>
-        )}
-        {skills?.map((s) => (
-          <SkillCard
-            key={s.id}
-            s={s}
-            onEdit={() => edit(s)}
-            onChanged={async (message) => {
-              if (message) setNotice(message);
-              await refresh();
-            }}
-            onSecret={(value) => setSecret({ secret: value, slug: s.slug, rotated: true })}
-          />
-        ))}
-      </section>
+      {!editing && (
+        <section aria-label="Tus skills" className="sklist">
+          {loadError && <p className="text-sm text-danger">{loadError}</p>}
+          {skills === null && !loadError && <p className="py-6 text-center text-sm text-muted">Cargando…</p>}
+          {skills?.length === 0 && (
+            <div className="skempty">
+              <p className="skempty__t">Aún no tienes skills</p>
+              <p className="skempty__s">Crea la primera para que Musk pueda hacer cosas en tu app, como crear un pedido o consultar un estado.</p>
+            </div>
+          )}
+          {skills?.map((s) => (
+            <SkillCard
+              key={s.id}
+              s={s}
+              onEdit={() => edit(s)}
+              onChanged={async (message) => {
+                if (message) setNotice(message);
+                await refresh();
+              }}
+              onSecret={(value) => setSecret({ secret: value, slug: s.slug, rotated: true })}
+            />
+          ))}
+        </section>
+      )}
 
-      <VerifyHelp />
+      {!editing && <VerifyHelp />}
     </div>
   );
 }
@@ -186,94 +189,106 @@ function SkillForm({
   };
 
   return (
-    <form className="glass panel grid gap-4" onSubmit={submit} noValidate aria-label={isNew ? "Nueva skill" : "Editar skill"}>
-      <h2 className="text-lg font-semibold">{isNew ? "Nueva skill" : `Editar «${initial.slug}»`}</h2>
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Nombre" hint={isNew ? "Minúsculas, números y _. Es el nombre que ve el asistente, por ejemplo crear_servicio." : "El nombre no se puede cambiar."}>
-          {({ id, describedBy }) => (
-            <input id={id} aria-describedby={describedBy} className="input !py-2.5" placeholder="crear_servicio" value={d.slug} disabled={!isNew} onChange={(e) => set("slug", e.target.value)} />
-          )}
-        </Field>
-        <Field label="Dirección de tu servidor" hint="Recibe un POST firmado con los datos. Debe ser https y público.">
-          {({ id, describedBy }) => (
-            <input id={id} aria-describedby={describedBy} className="input !py-2.5" placeholder="https://api.tuapp.com/musk/crear-servicio" value={d.url} onChange={(e) => set("url", e.target.value)} />
-          )}
-        </Field>
-      </div>
-
-      <Field
-        label="¿Qué hace?"
-        hint={hint ?? "El asistente lee esto para decidir cuándo usar la skill."}
-      >
-        {({ id, describedBy }) => (
-          <textarea
-            id={id}
-            aria-describedby={describedBy}
-            className="input min-h-28 !py-2.5"
-            placeholder="Crea un servicio de grúa en SOS. Úsala cuando la persona pida una grúa y ya haya dado su dirección. No la uses para consultar el estado de un servicio."
-            value={d.description}
-            onChange={(e) => set("description", e.target.value)}
-          />
-        )}
-      </Field>
-
-      <fieldset className="grid gap-3">
-        <legend className="text-sm font-medium">Datos que necesita</legend>
-        {keepSchema ? (
-          <p className="text-sm text-muted">Esta skill se creó con un esquema que este formulario no puede mostrar. Sus campos se conservan tal cual; puedes cambiar lo demás.</p>
-        ) : (
-          <>
-            {d.fields.length === 0 && <p className="text-sm text-muted">Sin datos: la skill se llama sin argumentos.</p>}
-            {d.fields.map((f, i) => (
-              <div key={i} className="grid gap-2 rounded-2xl border border-line bg-[var(--glass-solid)] p-3 sm:grid-cols-[1fr_9rem_auto]">
-                <input aria-label={`Nombre del campo ${i + 1}`} className="input !py-2" placeholder="direccion" value={f.name} onChange={(e) => setField(i, { name: e.target.value })} />
-                <select aria-label={`Tipo del campo ${i + 1}`} className="input !py-2" value={f.type} onChange={(e) => setField(i, { type: e.target.value as FieldType })}>
-                  {Object.entries(FIELD_TYPES).map(([k, v]) => (
-                    <option key={k} value={k}>
-                      {v}
-                    </option>
-                  ))}
-                </select>
-                <button type="button" className="cbtn !h-9" onClick={() => set("fields", d.fields.filter((_, j) => j !== i))}>
-                  Quitar
-                </button>
-                <input aria-label={`Descripción del campo ${i + 1}`} className="input !py-2 sm:col-span-2" placeholder="Qué dato es (opcional pero ayuda)" value={f.description} onChange={(e) => setField(i, { description: e.target.value })} />
-                <label className="flex items-center gap-2 text-sm">
-                  <input type="checkbox" checked={f.required} onChange={(e) => setField(i, { required: e.target.checked })} />
-                  Obligatorio
-                </label>
-              </div>
-            ))}
-            <div>
-              <button type="button" className="cbtn !h-9" onClick={() => set("fields", [...d.fields, { ...NEW_FIELD }])}>
-                Agregar dato
-              </button>
-            </div>
-          </>
-        )}
-      </fieldset>
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Tiempo máximo de respuesta (segundos)" hint="Entre 1 y 30. Si tu servidor tarda más, el asistente recibe un aviso de que no respondió.">
-          {({ id, describedBy }) => (
-            <input id={id} aria-describedby={describedBy} type="number" min={1} max={30} className="input !py-2.5" value={d.timeoutSeconds} onChange={(e) => set("timeoutSeconds", Number(e.target.value))} />
-          )}
-        </Field>
-        <Switch checked={d.idempotent} onChange={(v) => set("idempotent", v)} label="Se puede repetir sin efectos dobles" hint="Si tu servidor falla o no responde, volvemos a llamar una vez (con el mismo webhook-id)." />
-      </div>
-
-      {err && (
-        <p role="alert" className="text-sm text-danger">
-          {err}
-        </p>
-      )}
-      <div className="flex flex-wrap gap-2">
-        <button className="cbtn cbtn--primary glass-pill" type="submit" disabled={busy}>
-          {busy ? "Guardando…" : isNew ? "Crear skill" : "Guardar cambios"}
+    <form className="skform" onSubmit={submit} noValidate aria-label={isNew ? "Nueva skill" : "Editar skill"}>
+      <div className="skform__top">
+        <button type="button" className="skback" onClick={onCancel} disabled={busy}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="m15 6-6 6 6 6" />
+          </svg>
+          Skills
         </button>
+        <h2 className="skform__title">{isNew ? "Nueva skill" : initial.slug}</h2>
+      </div>
+
+      <div className="skform__body">
+        <Field label="Nombre" hint={isNew ? "Minúsculas, números y _. Ej.: crear_servicio" : "El nombre no se puede cambiar."}>
+          {({ id, describedBy }) => (
+            <input id={id} aria-describedby={describedBy} className="input" placeholder="crear_servicio" value={d.slug} disabled={!isNew} onChange={(e) => set("slug", e.target.value)} />
+          )}
+        </Field>
+
+        <Field label="¿Qué hace?" hint={hint ?? "Musk lo lee para decidir cuándo usarla. Di qué hace, cuándo usarla y cuándo no."}>
+          {({ id, describedBy }) => (
+            <textarea
+              id={id}
+              aria-describedby={describedBy}
+              className="input min-h-24"
+              placeholder="Crea un servicio de grúa. Úsala cuando la persona ya dio su dirección."
+              value={d.description}
+              onChange={(e) => set("description", e.target.value)}
+            />
+          )}
+        </Field>
+
+        <Field label="Dirección de tu servidor" hint="Recibe un POST firmado. Debe ser https y público.">
+          {({ id, describedBy }) => (
+            <input id={id} aria-describedby={describedBy} className="input" placeholder="https://api.tuapp.com/musk/crear-servicio" value={d.url} onChange={(e) => set("url", e.target.value)} />
+          )}
+        </Field>
+
+        <fieldset className="skfields">
+          <legend>Datos que necesita</legend>
+          {keepSchema ? (
+            <p className="text-sm text-muted">Esta skill tiene un esquema que este formulario no puede mostrar. Sus campos se conservan; puedes cambiar lo demás.</p>
+          ) : (
+            <>
+              {d.fields.length === 0 && <p className="text-sm text-muted">Ninguno: Musk la llama sin datos.</p>}
+              {d.fields.map((f, i) => (
+                <div key={i} className="skfield">
+                  <div className="skfield__row">
+                    <input aria-label={`Nombre del dato ${i + 1}`} className="input" placeholder="direccion" value={f.name} onChange={(e) => setField(i, { name: e.target.value })} />
+                    <select aria-label={`Tipo del dato ${i + 1}`} className="input" value={f.type} onChange={(e) => setField(i, { type: e.target.value as FieldType })}>
+                      {Object.entries(FIELD_TYPES).map(([k, v]) => (
+                        <option key={k} value={k}>
+                          {v}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <input aria-label={`Descripción del dato ${i + 1}`} className="input" placeholder="Qué dato es (ayuda a Musk)" value={f.description} onChange={(e) => setField(i, { description: e.target.value })} />
+                  <div className="skfield__foot">
+                    <label className="skfield__req">
+                      <input type="checkbox" checked={f.required} onChange={(e) => setField(i, { required: e.target.checked })} />
+                      Obligatorio
+                    </label>
+                    <DangerBtn className="!h-8" onClick={() => set("fields", d.fields.filter((_, j) => j !== i))}>
+                      Quitar
+                    </DangerBtn>
+                  </div>
+                </div>
+              ))}
+              <button type="button" className="cbtn skfields__add" onClick={() => set("fields", [...d.fields, { ...NEW_FIELD }])}>
+                + Agregar dato
+              </button>
+            </>
+          )}
+        </fieldset>
+
+        <details className="skadv">
+          <summary>Opciones avanzadas</summary>
+          <div className="skadv__body">
+            <Field label="Tiempo máximo (segundos)" hint="Entre 1 y 30. Si tu servidor tarda más, Musk recibe un aviso.">
+              {({ id, describedBy }) => (
+                <input id={id} aria-describedby={describedBy} type="number" min={1} max={30} className="input" value={d.timeoutSeconds} onChange={(e) => set("timeoutSeconds", Number(e.target.value))} />
+              )}
+            </Field>
+            <Switch checked={d.idempotent} onChange={(v) => set("idempotent", v)} label="Se puede repetir sin efectos dobles" hint="Si tu servidor falla, volvemos a llamar una vez con el mismo webhook-id." />
+          </div>
+        </details>
+
+        {err && (
+          <p role="alert" className="text-sm text-danger">
+            {err}
+          </p>
+        )}
+      </div>
+
+      <div className="skform__foot">
         <button className="cbtn" type="button" onClick={onCancel} disabled={busy}>
           Cancelar
+        </button>
+        <button className="cbtn cbtn--primary glass-pill" type="submit" disabled={busy}>
+          {busy ? "Guardando…" : isNew ? "Crear skill" : "Guardar cambios"}
         </button>
       </div>
     </form>
@@ -283,6 +298,7 @@ function SkillForm({
 function SkillCard({ s, onEdit, onChanged, onSecret }: { s: Skill; onEdit: () => void; onChanged: (message?: string) => Promise<void>; onSecret: (secret: string) => void }) {
   const [sure, setSure] = useState<"delete" | "rotate" | null>(null);
   const [testing, setTesting] = useState(false);
+  const [open, setOpen] = useState(false);
   const [err, setErr] = useState("");
   const fields = schemaToFields(s.schema);
   // An MCP tool's description, address and fields come from its server and are changed there.
@@ -296,85 +312,100 @@ function SkillCard({ s, onEdit, onChanged, onSecret }: { s: Skill; onEdit: () =>
   };
 
   return (
-    <article className="glass panel" aria-label={`Skill ${s.slug}`}>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="flex flex-wrap items-center gap-2">
-            <code className="secret text-[15px] font-semibold">{s.slug}</code>
-            <span className="pill" data-s={s.enabled ? "approved" : "suspended"}>
-              {s.enabled ? "Activa" : "Apagada"}
-            </span>
-            {mcp && <span className="pill">MCP · {mcp.server}</span>}
-            {s.confirm && <span className="text-xs text-subtle">pide confirmación</span>}
-            <span className="text-xs text-subtle">versión {s.version} · {fmtAgo(s.updatedAt)}</span>
-          </p>
-          <p className="mt-1.5 text-sm text-muted">{s.description}</p>
-          <p className="secret mt-1.5 truncate text-[13px] text-subtle">{mcp ? `Herramienta «${mcp.tool}» de tu servidor MCP` : s.url}</p>
-          <p className="mt-1 text-[13px] text-subtle">
-            {fields === null ? "Esquema avanzado" : fields.length === 0 ? "Sin datos" : `Datos: ${fields.map((f) => f.name + (f.required ? "" : "?")).join(", ")}`} · {s.timeoutMs / 1000} s{s.idempotent ? " · repetible" : ""}
-          </p>
-        </div>
-        <Switchless enabled={s.enabled} onToggle={() => run(() => setSkillEnabled(s.id, !s.enabled), s.enabled ? `Apagamos «${s.slug}»: el asistente ya no la ve.` : `Activamos «${s.slug}».`)} />
+    <article className="skrow" data-open={open || undefined} data-off={!s.enabled || undefined} aria-label={`Skill ${s.slug}`}>
+      <div className="skrow__head">
+        <button type="button" className="skrow__main" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+          <span className="skrow__icon" aria-hidden>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M13 3 5 13.5h6L10 21l8-10.5h-6L13 3Z" />
+            </svg>
+          </span>
+          <span className="skrow__text">
+            <code className="skrow__name">{s.slug}</code>
+            {(mcp || s.confirm) && (
+              <span className="text-xs text-subtle">
+                {mcp ? `MCP · ${mcp.server}` : ""}
+                {mcp && s.confirm ? " · " : ""}
+                {s.confirm ? "pide confirmación" : ""}
+              </span>
+            )}
+            <span className="skrow__desc">{s.description}</span>
+          </span>
+        </button>
+        <Switchless enabled={s.enabled} onToggle={() => run(() => setSkillEnabled(s.id, !s.enabled), s.enabled ? `Apagamos «${s.slug}»: Musk ya no la ve.` : `Activamos «${s.slug}».`)} />
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <button className="cbtn !h-8" onClick={() => setTesting((v) => !v)} aria-expanded={testing}>
-          Probar
-        </button>
-        {!mcp && (
-          <button className="cbtn !h-8" onClick={onEdit}>
-            Editar
-          </button>
-        )}
-        {mcp ? null : sure === "rotate" ? (
-          <span className="flex items-center gap-2 text-sm">
-            ¿Cambiar el secreto? El anterior deja de funcionar ya.
-            <button
-              className="cbtn cbtn--danger !h-8"
-              onClick={() => {
-                setSure(null);
-                void rotateSkillSecret(s.id).then((r) => (r.ok ? (onSecret(r.data.secret), onChanged()) : setErr(r.message)));
-              }}
-            >
-              Sí
+      {open && (
+        <div className="skrow__more">
+          <p className="skrow__full">{s.description}</p>
+          <dl className="skrow__meta">
+            <div>
+              <dt>Servidor</dt>
+              <dd className="secret">{mcp ? `Herramienta «${mcp.tool}» de tu servidor MCP` : s.url}</dd>
+            </div>
+            <div>
+              <dt>Datos</dt>
+              <dd>{fields === null ? "Esquema avanzado" : fields.length === 0 ? "Sin datos" : fields.map((f) => f.name + (f.required ? "" : "?")).join(", ")}</dd>
+            </div>
+            <div>
+              <dt>Ajustes</dt>
+              <dd>
+                {s.timeoutMs / 1000} s{s.idempotent ? " · repetible" : ""} · versión {s.version} · {fmtAgo(s.updatedAt)}
+              </dd>
+            </div>
+          </dl>
+          <div className="skrow__actions">
+            {!mcp && (
+              <button type="button" className="cbtn !h-9" onClick={onEdit}>
+                Editar
+              </button>
+            )}
+            <button type="button" className="cbtn !h-9" onClick={() => setTesting((v) => !v)} aria-expanded={testing}>
+              Probar
             </button>
-            <button className="cbtn !h-8" onClick={() => setSure(null)}>
-              No
-            </button>
-          </span>
-        ) : (
-          <button className="cbtn !h-8" onClick={() => setSure("rotate")}>
-            Cambiar secreto
-          </button>
-        )}
-        {sure === "delete" ? (
-          <span className="flex items-center gap-2 text-sm">
-            ¿Eliminar?
-            <button
-              className="cbtn cbtn--danger !h-8"
-              onClick={() => {
-                setSure(null);
-                void run(() => deleteSkill(s.id), `Eliminamos «${s.slug}».`);
-              }}
-            >
-              Sí
-            </button>
-            <button className="cbtn !h-8" onClick={() => setSure(null)}>
-              No
-            </button>
-          </span>
-        ) : (
-          <button className="cbtn !h-8" onClick={() => setSure("delete")}>
-            Eliminar
-          </button>
-        )}
-      </div>
+            {!mcp && (
+              <button type="button" className="cbtn !h-9" onClick={() => setSure("rotate")}>
+                Cambiar secreto
+              </button>
+            )}
+            <DangerBtn className="!h-9" onClick={() => setSure("delete")}>
+              Eliminar
+            </DangerBtn>
+          </div>
+        </div>
+      )}
+      {sure === "rotate" && (
+        <ConfirmDialog
+          title={`¿Cambiar el secreto de «${s.slug}»?`}
+          effects={["El secreto anterior deja de funcionar en el momento.", "Todo lo que lo use (tu sistema, tus automatizaciones) empezará a fallar hasta que pongas el nuevo."]}
+          reversible="No se puede volver al secreto anterior. El nuevo se muestra una sola vez: cópialo antes de cerrar."
+          confirmLabel="Cambiar secreto"
+          onCancel={() => setSure(null)}
+          onConfirm={() => {
+            setSure(null);
+            void rotateSkillSecret(s.id).then((r) => (r.ok ? (onSecret(r.data.secret), onChanged()) : setErr(r.message)));
+          }}
+        />
+      )}
+      {sure === "delete" && (
+        <ConfirmDialog
+          title={`¿Eliminar la habilidad «${s.slug}»?`}
+          effects={["Los asistentes y Dots que la usan dejan de tenerla.", "Se borran su configuración y su secreto."]}
+          reversible="No se puede deshacer. Si solo quieres que nadie la use por ahora, apágala en vez de eliminarla."
+          confirmLabel="Eliminar habilidad"
+          onCancel={() => setSure(null)}
+          onConfirm={() => {
+            setSure(null);
+            void run(() => deleteSkill(s.id), `Eliminamos «${s.slug}».`);
+          }}
+        />
+      )}
       {err && (
         <p role="alert" className="mt-2 text-sm text-danger">
           {err}
         </p>
       )}
-      {testing && <TestPanel s={s} fields={fields} />}
+      {open && testing && <TestPanel s={s} fields={fields} />}
     </article>
   );
 }

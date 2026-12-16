@@ -181,10 +181,12 @@
   background: var(--accent);
   box-shadow: 0 8px 20px -8px color-mix(in oklab, var(--accent) 70%, transparent);
   cursor: pointer;
-  transition: transform 0.15s;
+  /* never transition transform here: the scene rewrites it every frame to keep the button on its desk,
+     and a transition makes it trail behind (and fly in from the corner when it mounts) */
+  transition: filter 0.15s;
 }
 .ohire:hover {
-  transform: translateY(-1px);
+  filter: brightness(1.08);
 }
 .ohire:focus-visible {
   outline: 2px solid var(--fg);

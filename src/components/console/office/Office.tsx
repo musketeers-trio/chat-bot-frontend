@@ -9,6 +9,8 @@ import { pendingByAssistant, setOrderStatus, useTrace } from "@/lib/office-trace
 import { useSettings } from "@/lib/settings";
 import { useTheme } from "../../ThemeToggle";
 import { Tabs } from "../ui";
+import { useMinWidth } from "../useWide";
+import { IconX } from "../../icons";
 import { AssistantList } from "./AssistantList";
 import { AssistantPanel } from "./AssistantPanel";
 import { Avatar } from "./Avatar";
@@ -39,6 +41,7 @@ export function Office({ companyId, companyName, actor }: { companyId: string; c
   const busyIds = useMemo(() => new Set(list.filter((a) => a.active && pending.has(a.id)).map((a) => a.id)), [list, pending]);
   const open = useMemo(() => notices.filter((n) => n.status === "abierto" && list.some((a) => a.id === n.assistantId)), [notices, list]);
   const waitingIds = useMemo(() => new Set(open.map((n) => n.assistantId)), [open]);
+  const wide = useMinWidth(1280);
   const [settings] = useSettings();
   const dark = useTheme() === "dark";
   const reduced = useReducedMotion();
@@ -92,7 +95,9 @@ export function Office({ companyId, companyName, actor }: { companyId: string; c
   const initial = (companyName.trim().charAt(0) || "•").toUpperCase();
   const selected = list.find((a) => a.id === selectedId) ?? null;
   const noticeOpen = open.find((n) => n.id === noticeId) ?? null;
-  const showScene = gl && tab === "oficina";
+  const tabNow: Tab = wide && gl && tab === "lista" ? "oficina" : tab;
+  const showScene = gl && tabNow === "oficina";
+  const [q, setQ] = useState("");
   const stateOf = (a: { id: string; active: boolean }) => (!a.active ? "en pausa" : busyIds.has(a.id) ? "trabajando" : "descansando");
   const send = (kind: SceneCmd["kind"], id?: string) => setCmd((c) => ({ n: c.n + 1, kind, id }));
 
@@ -164,8 +169,285 @@ export function Office({ companyId, companyName, actor }: { companyId: string; c
   const nearHas = near ? waitingIds.has(near) : false;
   
 
+  const sceneEl = showScene ? (
+              <div className="office glass" data-env={config.env} onPointerDown={(e) => (e.target as HTMLElement).tagName === "CANVAS" && (document.activeElement as HTMLElement | null)?.blur?.()} role="group" aria-label="Tu oficina en 3D. Para usarla con teclado, cambia a la vista Lista.">
+                <OfficeScene list={list} busyIds={busyIds} waitingIds={waitingIds} layout={lay} env={config.env} cfg={config} places={places} selectedId={selectedId} freshId={freshId} onSelect={select} layer={layer} anchors={anchors} cmd={cmd} keysOn={keysOn} onNear={setNear} me={myLook} initial={initial} accent={settings.accent} dark={dark} reduced={reduced} />
+                <div className="office__labels" ref={setLayer}>
+                  {visible.map((a) => (
+                    <span key={a.id} data-anchor={a.id} className="otag olabel" data-on={a.active} data-sel={a.id === selectedId} aria-hidden>
+                      <i />
+                      {a.name}
+                      {a.active && busyIds.has(a.id) ? <Activity a={a} reduced={reduced} /> : <em>{stateOf(a)}</em>}
+                    </span>
+                  ))}
+                  {visible
+                    .filter((a) => waitingIds.has(a.id))
+                    .map((a) => (
+                      <button key={`w${a.id}`} type="button" data-anchor={`${a.id}:alert`} className="oalert olabel" aria-label={`${a.name} tiene algo que decirte`} onClick={() => setNoticeId(open.find((n) => n.assistantId === a.id)?.id ?? null)}>
+                        !
+                      </button>
+                    ))}
+                  <span data-anchor="me" className="ome olabel" aria-hidden>
+                    Tú
+                  </span>
+                  {mode === "solo" && lay.shown.flatMap((f) => [
+                    <span key={`c${f}`} data-anchor={`zone:cafe:${f}`} className="olabel ozone" aria-hidden>
+                      {ENVS[config.env].cafe}
+                    </span>,
+                    <span key={`a${f}`} data-anchor={`zone:agua:${f}`} className="olabel ozone" aria-hidden>
+                      {ENVS[config.env].agua}
+                    </span>,
+                    ...lay.plans[f].zones.map((z) => (
+                      <span key={`z${z.id}${f}`} data-anchor={`zone:${z.id}:${f}`} className="olabel ozone" aria-hidden>
+                        {ZONES[z.id].label}
+                      </span>
+                    )),
+                    ...(lay.plans[f].areas.length > 1 ? lay.plans[f].areas.map((ap) => (
+                      <span key={ap.id} data-anchor={`area:${ap.id}`} className="olabel oarea" aria-hidden>
+                        {config.floors[f].areas.find((x) => x.id === ap.id)?.name}
+                      </span>
+                    )) : []),
+                  ])}
+                  {mode === "all" && lay.shown.map((f) => (
+                    <span key={`f${f}`} data-anchor={`floor:${f}`} className="olabel oarea" aria-hidden>
+                      {config.floors[f].name}
+                    </span>
+                  ))}
+                  {hireAt && !full && list.length > 0 && (
+                    <button type="button" data-anchor="hire" className="ohire olabel" onClick={() => setHiring(true)}>
+                      + Contratar
+                    </button>
+                  )}
+                </div>
+                <p className="ohint glass" aria-live="polite">
+                  {nearA ? (
+                    <>
+                      <kbd>Enter</kbd> {nearHas ? `para ver qué quiere decirte ${nearA.name}` : `para abrir la ficha de ${nearA.name}`}
+                    </>
+                  ) : (
+                    <>
+                      <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> caminar · doble clic para ir · arrastra para mover · rueda para acercar
+                    </>
+                  )}
+                </p>
+                {!wide && <Dock list={list} waitingIds={waitingIds} busyIds={busyIds} selectedId={selectedId} initial={initial} onPick={pick} />}
+                {list.length === 0 && (
+                  <div className="office__empty glass rise">
+                    <p className="text-[17px] font-semibold tracking-tight">Tu oficina está vacía</p>
+                    <p className="mt-1 text-sm text-muted">Contrata a tu primer asistente: dices qué hará y se sienta en su puesto.</p>
+                    <button type="button" className="cbtn cbtn--primary glass-pill mt-4" onClick={() => setHiring(true)}>
+                      Contratar a mi primer asistente
+                    </button>
+                  </div>
+                )}
+              </div>
+  ) : null;
+
+  const panelEl = selected ? (
+    <AssistantPanel
+      key={selected.id}
+      a={selected}
+      cfg={config}
+      list={list}
+      notice={open.find((n) => n.assistantId === selected.id) ?? null}
+      onOpenNotice={() => setNoticeId(open.find((n) => n.assistantId === selected.id)?.id ?? null)}
+      onSimulate={() => simulate([selected.id])}
+      onMove={(s) => moveTo(selected.id, s)}
+      onFind={() => (setSelectedId(null), goTo(selected.id))}
+      env={config.env}
+      initial={initial}
+      events={events}
+      pending={pending.get(selected.id) ?? 0}
+      onCloseOrder={(id) => setOrderStatus(companyId, id, "hecha", actor)}
+      onChange={(p) => update(selected.id, p)}
+      onOrder={(t) => order(selected.id, t)}
+      onRemove={() => (remove(selected.id), setSelectedId(null))}
+      onHistory={() => (setFilterId(selected.id), setSelectedId(null), setTab("historial"))}
+    />
+  ) : null;
+
+  const matches = (a: { name: string; role?: string }) => !q.trim() || `${a.name} ${a.role ?? ""}`.toLowerCase().includes(q.trim().toLowerCase());
+  const rows = list.filter(matches);
+  const pickRow = (id: string) => {
+    select(id);
+    if (tabNow === "oficina") goTo(id);
+  };
+  const sub = (a: (typeof list)[number]) => [a.role, seatLabel(config, a)].filter(Boolean).join(" · ");
+
+  const wideEl = wide ? (
+      <div className="owork">
+        {gl && <AvatarFactory />}
+        <aside className="olist" aria-label="Tus asistentes">
+          <div className="olist__head">
+            <div className="min-w-0">
+              <h2>Asistentes</h2>
+              <p aria-live="polite">
+                {list.length} de {capacity} puestos
+              </p>
+            </div>
+            <button type="button" className="cbtn cbtn--primary" disabled={full} onClick={() => setHiring(true)} data-tip={full ? "Todos los puestos están ocupados: agrega puestos o un piso en «Organizar»" : undefined} data-tip-pos="bottom" data-tip-align="end">
+              + Contratar
+            </button>
+          </div>
+          <label className="olist__search">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.5-3.5" />
+            </svg>
+            <span className="sr-only">Buscar asistente</span>
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar" />
+          </label>
+          {list.length === 0 ? (
+            <p className="olist__empty">Aún no hay asistentes. Contrata el primero: dices qué hará y se sienta en su puesto.</p>
+          ) : rows.length === 0 ? (
+            <p className="olist__empty">Nadie coincide con «{q}».</p>
+          ) : (
+            <ul className="olist__rows">
+              {rows.map((a) => (
+                <li key={a.id}>
+                  <button type="button" className="orow" aria-current={a.id === selectedId ? "true" : undefined} onClick={() => pickRow(a.id)}>
+                    <Avatar look={a.look} initial={initial} size={36} />
+                    <span className="orow__txt">
+                      <b>{a.name}</b>
+                      <small>{sub(a) || stateOf(a)}</small>
+                    </span>
+                    {waitingIds.has(a.id) ? (
+                      <span className="orow__badge">Te toca</span>
+                    ) : (
+                      <i className="orow__dot" data-state={stateOf(a)} data-tip={stateOf(a)} data-tip-pos="left" aria-label={stateOf(a)} />
+                    )}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </aside>
+
+        <section className="omain" aria-label="Tu oficina">
+          <div className="otool">
+            <Tabs<Tab> label="Cómo ver tu oficina" value={tabNow} onChange={setTab} tabs={[gl ? { id: "oficina" as const, label: "Oficina" } : { id: "lista" as const, label: "Lista" }, { id: "historial", label: "Historial" }]} />
+            <div className="otool__right">
+              {tabNow !== "historial" && (
+                <>
+                  <label className="otool__env">
+                    <span id="env-label">Escenario</span>
+                    <select id="env-select" aria-labelledby="env-label" className="input" value={config.env} onChange={(e) => setEnv(e.target.value as Env)}>
+                      {ENV_GROUPS.map((g) => (
+                        <optgroup key={g.label} label={g.label}>
+                          {g.ids.map((e) => (
+                            <option key={e} value={e}>
+                              {ENVS[e].label}
+                            </option>
+                          ))}
+                        </optgroup>
+                      ))}
+                    </select>
+                  </label>
+                  <button type="button" className="cbtn" onClick={() => setOrganizing(true)} data-tip={`${floors} ${floors === 1 ? "piso" : "pisos"} · ${totalDesks(config)} puestos${floors >= MAX_FLOORS ? " (máximo)" : ""}`} data-tip-pos="bottom" data-tip-align="end">
+                    Organizar
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+          <div className="omain__stage">
+            {tabNow === "historial" ? (
+              <div className="omain__scroll">
+                <TraceView events={events} onClose={(id) => setOrderStatus(companyId, id, "hecha", actor)} assistants={list.map((a) => ({ id: a.id, name: a.name }))} filterId={filterId} onFilter={setFilterId} />
+              </div>
+            ) : showScene ? (
+              <>
+                {sceneEl}
+                <div className="ofloat ofloat--tl">
+                  <FloorNav cfg={config} counts={counts} waiting={waitingByFloor} view={view} onPick={(v) => (setMode(v.mode), setFocus(v.focus))} />
+                </div>
+                <div className="ofloat ofloat--br glass" role="group" aria-label="Mover la cámara">
+                  <button type="button" className="otbtn" onClick={() => send("out")} aria-label="Alejar" data-tip="Alejar" data-tip-pos="top">
+                    −
+                  </button>
+                  <button type="button" className="otbtn" onClick={() => send("in")} aria-label="Acercar" data-tip="Acercar" data-tip-pos="top">
+                    +
+                  </button>
+                  <button type="button" className="otbtn" onClick={() => send("turnL")} aria-label="Girar a la izquierda" data-tip="Girar a la izquierda" data-tip-pos="top">
+                    ↺
+                  </button>
+                  <button type="button" className="otbtn" onClick={() => send("turnR")} aria-label="Girar a la derecha" data-tip="Girar a la derecha" data-tip-pos="top">
+                    ↻
+                  </button>
+                  <span className="otsep" aria-hidden />
+                  <button type="button" className="otbtn otbtn--txt" onClick={() => send("fit")} data-tip="Todo el piso en pantalla" data-tip-pos="top">
+                    Vista completa
+                  </button>
+                  <button type="button" className="otbtn otbtn--txt" onClick={() => send("me")} data-tip="La cámara te sigue mientras caminas" data-tip-pos="top">
+                    Seguirme
+                  </button>
+                  <button type="button" className="otbtn otbtn--txt" onClick={() => setEditingMe(true)} data-tip="Cambia cómo te ves tú en la oficina" data-tip-pos="top" data-tip-align="end">
+                    Mi personaje
+                  </button>
+                </div>
+              </>
+            ) : list.length === 0 ? (
+              <div className="omain__scroll">
+                <section className="glass panel text-center" aria-label="Oficina vacía">
+                  <p className="text-[17px] font-semibold tracking-tight">Tu oficina está vacía</p>
+                  <p className="mx-auto mt-1 max-w-md text-sm text-muted">Contrata a tu primer asistente: dices qué hará y se sienta en su puesto.</p>
+                  {!gl && <p className="mt-4 text-[13px] text-subtle">Este navegador no puede dibujar la oficina en 3D. Verás a tus asistentes en lista.</p>}
+                </section>
+              </div>
+            ) : (
+              <div className="omain__scroll">
+                <AssistantList list={list} cfg={config} waitingIds={waitingIds} selectedId={selectedId} onSelect={select} initial={initial} />
+              </div>
+            )}
+          </div>
+        </section>
+
+        <aside className="odockr" aria-label={selected ? `Ficha de ${selected.name}` : "Te toca"}>
+          {selected ? (
+            <>
+              <header className="odockr__head">
+                <Avatar look={selected.look} initial={initial} size={44} label={selected.name} />
+                <div className="min-w-0 flex-1">
+                  <h2>{selected.name}</h2>
+                  <p>{sub(selected)}</p>
+                </div>
+                <button type="button" className="tool" onClick={() => setSelectedId(null)} aria-label="Cerrar ficha" data-tip="Cerrar" data-tip-pos="left">
+                  <IconX size={18} />
+                </button>
+              </header>
+              <div className="odockr__body">{panelEl}</div>
+            </>
+          ) : (
+            <>
+              <header className="odockr__head">
+                <div className="min-w-0 flex-1">
+                  <h2>Te toca</h2>
+                  <p>{open.length === 0 ? "Nadie espera nada de ti." : `${open.length} ${open.length === 1 ? "aviso" : "avisos"} de tus asistentes`}</p>
+                </div>
+              </header>
+              <div className="odockr__body">
+                <InboxPanel notices={notices} list={list} cfg={config} onOpen={setNoticeId} onGo={(id) => (select(id), goTo(id))} />
+              </div>
+              <footer className="odockr__foot">
+                <button type="button" className="cbtn" onClick={simulateSome} disabled={list.length === 0} data-tip="Simula que algunos asistentes quieren decirte algo. Los avisos reales llegan cuando el servidor lo permita." data-tip-pos="top">
+                  Simular avisos
+                </button>
+              </footer>
+            </>
+          )}
+        </aside>
+
+        {hiring && <Hire list={list} cfg={config} preferred={free} initial={initial} onCancel={() => setHiring(false)} onHire={onHire} />}
+        {editingMe && <MyLook look={myLook} initial={initial} onSave={(l) => (saveMyLook(companyId, l), setEditingMe(false))} onClose={() => setEditingMe(false)} />}
+        {organizing && <OrganizeDialog cfg={config} list={list} ops={{ addFloor, renameFloor, setZones, addArea, updateArea, removeArea, removeFloor }} onClose={() => setOrganizing(false)} />}
+        {noticeOpen && <NoticeDialog notice={noticeOpen} a={list.find((a) => a.id === noticeOpen.assistantId)} initial={initial} onAnswer={answer} onClose={() => setNoticeId(null)} onGo={() => (setNoticeId(null), select(noticeOpen.assistantId), goTo(noticeOpen.assistantId))} />}
+      </div>
+  ) : null;
+
+  if (wide) return wideEl;
+
   return (
-    <div className="grid gap-4">
+    <div className="grid gap-4 wspage">
       {gl && <AvatarFactory />}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
@@ -200,7 +482,7 @@ export function Office({ companyId, companyName, actor }: { companyId: string; c
               <span className="text-sm text-muted" id="env-label">
                 Escenario
               </span>
-              <select id="env-select" aria-labelledby="env-label" className="input !h-9 !w-auto !py-1.5 !pr-8" value={config.env} onChange={(e) => setEnv(e.target.value as Env)}>
+              <select id="env-select" aria-labelledby="env-label" className="input !h-9 !w-auto !py-1.5 !pr-12" value={config.env} onChange={(e) => setEnv(e.target.value as Env)}>
                 {ENV_GROUPS.map((g) => (
                   <optgroup key={g.label} label={g.label}>
                     {g.ids.map((e) => (
@@ -264,77 +546,7 @@ export function Office({ companyId, companyName, actor }: { companyId: string; c
         <div className="grid gap-4">
           <div className="min-w-0">
             {showScene ? (
-              <div className="office glass" data-env={config.env} onPointerDown={(e) => (e.target as HTMLElement).tagName === "CANVAS" && (document.activeElement as HTMLElement | null)?.blur?.()} role="group" aria-label="Tu oficina en 3D. Para usarla con teclado, cambia a la vista Lista.">
-                <OfficeScene list={list} busyIds={busyIds} waitingIds={waitingIds} layout={lay} env={config.env} cfg={config} places={places} selectedId={selectedId} freshId={freshId} onSelect={select} layer={layer} anchors={anchors} cmd={cmd} keysOn={keysOn} onNear={setNear} me={myLook} initial={initial} accent={settings.accent} dark={dark} reduced={reduced} />
-                <div className="office__labels" ref={setLayer}>
-                  {visible.map((a) => (
-                    <span key={a.id} data-anchor={a.id} className="otag olabel" data-on={a.active} data-sel={a.id === selectedId} aria-hidden>
-                      <i />
-                      {a.name}
-                      {a.active && busyIds.has(a.id) ? <Activity a={a} reduced={reduced} /> : <em>{stateOf(a)}</em>}
-                    </span>
-                  ))}
-                  {visible
-                    .filter((a) => waitingIds.has(a.id))
-                    .map((a) => (
-                      <button key={`w${a.id}`} type="button" data-anchor={`${a.id}:alert`} className="oalert olabel" aria-label={`${a.name} tiene algo que decirte`} onClick={() => setNoticeId(open.find((n) => n.assistantId === a.id)?.id ?? null)}>
-                        !
-                      </button>
-                    ))}
-                  <span data-anchor="me" className="ome olabel" aria-hidden>
-                    Tú
-                  </span>
-                  {mode === "solo" && lay.shown.flatMap((f) => [
-                    <span key={`c${f}`} data-anchor={`zone:cafe:${f}`} className="olabel ozone" aria-hidden>
-                      {ENVS[config.env].cafe}
-                    </span>,
-                    <span key={`a${f}`} data-anchor={`zone:agua:${f}`} className="olabel ozone" aria-hidden>
-                      {ENVS[config.env].agua}
-                    </span>,
-                    ...lay.plans[f].zones.map((z) => (
-                      <span key={`z${z.id}${f}`} data-anchor={`zone:${z.id}:${f}`} className="olabel ozone" aria-hidden>
-                        {ZONES[z.id].label}
-                      </span>
-                    )),
-                    ...(lay.plans[f].areas.length > 1 ? lay.plans[f].areas.map((ap) => (
-                      <span key={ap.id} data-anchor={`area:${ap.id}`} className="olabel oarea" aria-hidden>
-                        {config.floors[f].areas.find((x) => x.id === ap.id)?.name}
-                      </span>
-                    )) : []),
-                  ])}
-                  {mode === "all" && lay.shown.map((f) => (
-                    <span key={`f${f}`} data-anchor={`floor:${f}`} className="olabel oarea" aria-hidden>
-                      {config.floors[f].name}
-                    </span>
-                  ))}
-                  {hireAt && !full && list.length > 0 && (
-                    <button type="button" data-anchor="hire" className="ohire olabel" onClick={() => setHiring(true)}>
-                      + Contratar
-                    </button>
-                  )}
-                </div>
-                <p className="ohint glass" aria-live="polite">
-                  {nearA ? (
-                    <>
-                      <kbd>Enter</kbd> {nearHas ? `para ver qué quiere decirte ${nearA.name}` : `para abrir la ficha de ${nearA.name}`}
-                    </>
-                  ) : (
-                    <>
-                      <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> caminar · doble clic para ir · arrastra para mover · rueda para acercar
-                    </>
-                  )}
-                </p>
-                <Dock list={list} waitingIds={waitingIds} busyIds={busyIds} selectedId={selectedId} initial={initial} onPick={pick} />
-                {list.length === 0 && (
-                  <div className="office__empty glass rise">
-                    <p className="text-[17px] font-semibold tracking-tight">Tu oficina está vacía</p>
-                    <p className="mt-1 text-sm text-muted">Contrata a tu primer asistente: dices qué hará y se sienta en su puesto.</p>
-                    <button type="button" className="cbtn cbtn--primary glass-pill mt-4" onClick={() => setHiring(true)}>
-                      Contratar a mi primer asistente
-                    </button>
-                  </div>
-                )}
-              </div>
+              sceneEl
             ) : list.length === 0 ? (
               <section className="glass panel text-center" aria-label="Oficina vacía">
                 <p className="text-[17px] font-semibold tracking-tight">Tu oficina está vacía</p>

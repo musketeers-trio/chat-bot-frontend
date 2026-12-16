@@ -52,7 +52,8 @@ function chatTour(name: string, superAdmin: boolean): TourStep[] {
   ];
 }
 
-export function ChatApp() {
+/** `embedded`: the chat lives inside the company panel (no page frame, no account/panel buttons, no tour). */
+export function ChatApp({ embedded = false }: { embedded?: boolean }) {
   const session = useSession();
   const isSuper = session?.role === "super";
   const chat = useChat();
@@ -140,7 +141,7 @@ export function ChatApp() {
   });
 
   return (
-    <div className="relative z-10 flex h-dvh gap-3 p-0 lg:p-3">
+    <div className={embedded ? "chatembed relative z-10 flex h-full min-h-0 gap-0 p-0" : "relative z-10 flex h-dvh gap-3 p-0 lg:p-3"} data-embedded={embedded || undefined}>
       <Sidebar
         conversations={chat.conversations}
         activeId={chat.activeId}
@@ -163,7 +164,7 @@ export function ChatApp() {
         }}
       />
 
-      <main className="liquid-enter relative flex min-w-0 flex-1 flex-col overflow-hidden lg:rounded-3xl lg:border lg:border-line lg:bg-[color-mix(in_oklab,var(--glass-solid)_55%,transparent)] lg:backdrop-blur-xl">
+      <main className={embedded ? "relative flex min-w-0 flex-1 flex-col overflow-hidden" : "liquid-enter relative flex min-w-0 flex-1 flex-col overflow-hidden lg:rounded-3xl lg:border lg:border-line lg:bg-[color-mix(in_oklab,var(--glass-solid)_55%,transparent)] lg:backdrop-blur-xl"}>
         <header className="relative z-20 flex items-center justify-between gap-3 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2 sm:px-6">
           <div className="flex min-w-0 items-center gap-2">
             <button
@@ -210,8 +211,8 @@ export function ChatApp() {
                 <IconPlus size={15} /> Nuevo
               </button>
             )}
-            {session && <Notifications className="glass glass-hover" />}
-            {session && (
+            {session && !embedded && <Notifications className="glass glass-hover" />}
+            {session && !embedded && (
               <Link
                 href={homeFor(session.role)}
                 data-tour="panel"
@@ -223,7 +224,7 @@ export function ChatApp() {
                 <span>{session.role === "super" ? "Administración" : "Mi panel"}</span>
               </Link>
             )}
-            <AccountMenu name={settings.name} sound={sound} onToggleSound={toggleSound} />
+            {!embedded && <AccountMenu name={settings.name} sound={sound} onToggleSound={toggleSound} />}
           </div>
         </header>
         {/* New tools Musk found on the company's MCP server: the company switches them on itself. */}
@@ -235,7 +236,7 @@ export function ChatApp() {
 
         <div className="scrollbar-thin relative z-10 flex-1 overflow-y-auto">
           {empty ? (
-            <section className="mx-auto flex min-h-full w-full max-w-3xl flex-col items-center justify-center px-4 pt-16 pb-4 text-center sm:px-6">
+            <section className="mx-auto flex min-h-full w-full max-w-5xl flex-col items-center justify-center px-4 pt-16 pb-4 text-center sm:px-6">
               <div className="intro-pop relative">
                 {poke && (
                   <span key={poke.id} className={`poke-bubble${poke.hello ? " poke-bubble--hello" : ""} glass rounded-full px-3.5 py-1.5 text-sm font-medium`} role="status" data-leaving={poke.leaving || undefined}>
@@ -267,7 +268,7 @@ export function ChatApp() {
                 {settings.subtitle}
               </p>
 
-              <div className="mx-auto mt-7 flex w-full max-w-[600px] flex-wrap justify-center gap-2" data-tour="starters">
+              <div className="mx-auto mt-7 flex w-full max-w-[940px] flex-wrap justify-center gap-2" data-tour="starters">
                 {settings.starters.filter(Boolean).map((q, i) => {
                   const Icon = STARTER_ICONS[i % STARTER_ICONS.length];
                   return (
@@ -299,7 +300,7 @@ export function ChatApp() {
         </div>
 
         <LightBars mood={chat.botState} />
-        <div data-tour="composer" style={{ animationDelay: "1.1s" }} className="rise relative z-10 mx-auto w-full max-w-3xl px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 sm:pb-5">
+        <div data-tour="composer" style={{ animationDelay: "1.1s" }} className="rise relative z-10 mx-auto w-full max-w-4xl px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 sm:pb-5">
           <Composer
             busy={chat.busy}
             onSend={sendText}
@@ -310,7 +311,7 @@ export function ChatApp() {
         </div>
       </main>
 
-      {session && (
+      {session && !embedded && (
         <Tour
           id={`chat.${session.email}`}
           delay={1800}
