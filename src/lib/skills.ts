@@ -149,6 +149,7 @@ export function testArguments(fields: SkillField[], values: Record<string, strin
 
 /* ---------- example data while this app has no /api/backend ---------- */
 
+const designOnlyEarly = process.env.NEXT_PUBLIC_DEMO_LOGIN === "1" && process.env.NODE_ENV !== "production";
 let demo = false;
 /** True once a call found no backend route: what you see are examples kept in memory. */
 export const skillsAreDemo = () => demo;
@@ -166,9 +167,27 @@ const example = (id: string, slug: string, description: string, fields: string[]
   updated_at: new Date().toISOString(),
 });
 let examples: Wire[] | undefined;
+const EX_KEY = "cb.demoskills.v1";
+const loadExamples = (): Wire[] | undefined => {
+  if (!designOnlyEarly || typeof localStorage === "undefined") return undefined;
+  try {
+    const raw = JSON.parse(localStorage.getItem(EX_KEY) ?? "null");
+    return Array.isArray(raw) ? (raw as Wire[]) : undefined;
+  } catch {
+    return undefined;
+  }
+};
+const saveExamples = () => {
+  if (!designOnlyEarly || typeof localStorage === "undefined") return;
+  try {
+    localStorage.setItem(EX_KEY, JSON.stringify(examples));
+  } catch {
+    /* storage full or blocked: the examples just stay in memory */
+  }
+};
 
 function demoCall(method: string, path: string, body?: unknown): Outcome<unknown> {
-  examples ??= [
+  examples ??= loadExamples() ?? [
     example("ej_1", "consultar_pedido", "Consulta el estado de un pedido. Úsala cuando pregunten por un envío. No la uses para crear pedidos.", ["numero_pedido"], true),
     example("ej_2", "agendar_cita", "Agenda una cita. Úsala cuando la persona ya dio fecha y hora. No la uses para cancelar.", ["fecha", "hora"], false),
   ];
@@ -180,16 +199,19 @@ function demoCall(method: string, path: string, body?: unknown): Outcome<unknown
     if (examples.some((s) => s.slug === b.slug)) return { ok: false, message: "Ya tienes una skill con ese nombre." };
     const skill = { ...example(`ej_${Date.now()}`, b.slug ?? "", "", [], true), ...b } as Wire;
     examples = [skill, ...examples];
+    saveExamples();
     return { ok: true, data: { skill, secret: "ejemplo_sin_backend" } };
   }
   const found = examples.find((s) => s.id === id);
   if (!found) return { ok: false, message: "No encontramos esa skill." };
   if (method === "DELETE") {
     examples = examples.filter((s) => s.id !== id);
+    saveExamples();
     return { ok: true, data: undefined };
   }
   const skill = method === "PATCH" ? { ...found, ...b, version: found.version + 1, updated_at: new Date().toISOString() } : found;
   examples = examples.map((s) => (s.id === id ? skill : s));
+  saveExamples();
   return { ok: true, data: { skill, secret: "ejemplo_sin_backend" } };
 }
 
@@ -213,7 +235,14 @@ function explain(status: number, error?: { message?: string; details?: { fields?
   return "No pudimos completar la acción. Inténtalo de nuevo.";
 }
 
+/** Design-only mode (NEXT_PUBLIC_DEMO_LOGIN): the skills live in this browser, no backend needed. */
+const designOnly = designOnlyEarly;
+
 async function call<T>(method: string, path: string, body?: unknown): Promise<Outcome<T>> {
+  if (designOnly) {
+    demo = true;
+    return demoCall(method, path, body) as Outcome<T>;
+  }
   try {
     const res = await fetch(`/api/backend/${path}`, {
       method,
