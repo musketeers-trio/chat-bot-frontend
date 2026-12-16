@@ -367,10 +367,40 @@ function Deco({ env, p, t }: { env: Env; p: V3; t: Theme }) {
 /* ---------- one floor ---------- */
 
 
-function Room({ x, wall, t, env, workspace, desks, people, lit, i, stripes, wood, night: dusk }: { night: boolean; stripes: THREE.Texture; wood: THREE.Texture; x: number; wall: string; t: Theme; env: Env; workspace: boolean; desks: number; people: Assistant[]; lit: boolean; i: number }) {
+/** The app's sign: its logo (or its name) on a dark screen above the window of its workspace. */
+function useSignTexture(img: HTMLImageElement | null, name: string) {
+  const tex = useMemo(() => {
+    const c = document.createElement("canvas");
+    c.width = 1024;
+    c.height = 292;
+    const g = c.getContext("2d");
+    if (!g) return null;
+    g.fillStyle = "#0b1230";
+    g.fillRect(0, 0, 1024, 292);
+    if (img && img.width && img.height) {
+      const k = Math.min(880 / img.width, 220 / img.height);
+      g.drawImage(img, 512 - (img.width * k) / 2, 146 - (img.height * k) / 2, img.width * k, img.height * k);
+    } else {
+      g.fillStyle = "#ffffff";
+      g.font = "700 130px system-ui, sans-serif";
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.fillText(name.slice(0, 14), 512, 156, 920);
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
+    return t;
+  }, [img, name]);
+  useEffect(() => () => tex?.dispose(), [tex]);
+  return tex;
+}
+
+function Room({ logoImg, name, x, wall, t, env, workspace, desks, people, lit, i, stripes, wood, night: dusk }: { logoImg?: HTMLImageElement | null; name?: string; night: boolean; stripes: THREE.Texture; wood: THREE.Texture; x: number; wall: string; t: Theme; env: Env; workspace: boolean; desks: number; people: Assistant[]; lit: boolean; i: number }) {
   const warm = dusk ? (i % 2 ? "#ffb15c" : t.glow ? t.chair : "#ffc98a") : WARM;
   const trim = new THREE.Color(wall).multiplyScalar(0.62).getStyle();
   const shown = Math.min(desks, 4);
+  const signTex = useSignTexture(workspace ? (logoImg ?? null) : null, name ?? "");
   return (
     <group position={[x, SLAB, 0]}>
       {/* floor boards, wall, wainscot */}
@@ -395,6 +425,15 @@ function Room({ x, wall, t, env, workspace, desks, people, lit, i, stripes, wood
       <Bx p={[0.65, 2.15, -D / 2 + 0.2]} s={[0.28, 1.5, 0.08]} c={t.awning} />
       <Bx p={[1.55, 2.35, -D / 2 + 0.15]} s={[0.6, 0.78, 0.05]} c="#8a6a2b" />
       <Bx p={[1.55, 2.35, -D / 2 + 0.18]} s={[0.5, 0.68, 0.03]} c={t.pool} />
+      {workspace && signTex && (
+        <group position={[0, 3.22, -D / 2 + 0.16]}>
+          <Bx p={[0, 0, 0]} s={[2.9, 0.86, 0.05]} c="#1f2430" />
+          <mesh position={[0, 0, 0.03]}>
+            <planeGeometry args={[2.78, 0.79]} />
+            <meshBasicMaterial map={signTex} toneMapped={false} />
+          </mesh>
+        </group>
+      )}
       <mesh position={[0, RH - 0.7, 0.4]}>
         <coneGeometry args={[0.28, 0.24, 14, 1, true]} />
         <meshStandardMaterial color={warm} emissive={warm} emissiveIntensity={2} side={THREE.DoubleSide} />
@@ -463,7 +502,7 @@ function Floor({ logo, night, i, cfg, list, focus, onPick, tex }: { logo: string
       {/* slab with a trim line */}
       <Bx p={[0, SLAB / 2, 0]} s={[TW, SLAB, D + 0.2]} c="#d8d0bc" />
       <Bx p={[0, SLAB - 0.03, D / 2 + 0.12]} s={[TW + 0.1, 0.06, 0.08]} c="#b8923f" />
-      <Room night={night} wood={tex.wood} stripes={tex.stripes} x={xA} wall={wall} t={t} env={env} workspace desks={desks} people={people} lit={lit} i={i} />
+      <Room logoImg={logoImg} name={f.name} night={night} wood={tex.wood} stripes={tex.stripes} x={xA} wall={wall} t={t} env={env} workspace desks={desks} people={people} lit={lit} i={i} />
       <Room night={night} wood={tex.wood} stripes={tex.stripes} x={xB} wall={wall2} t={t} env={env} workspace={false} desks={desks} people={[]} lit={lit} i={i + 3} />
       {/* frames between rooms and the shaft */}
       {[-(SW / 2), SW / 2].map((x, k) => (

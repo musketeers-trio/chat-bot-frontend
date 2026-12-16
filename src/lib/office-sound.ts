@@ -82,10 +82,9 @@ function voice(c: AudioContext, t0: number, p: { f0: number; f1: number; dur: nu
   o.stop(t0 + p.dur + 0.05);
 }
 
-let last = 0;
 
 /** The synthesized voice: used when there is no neural voice (or it fails). */
-function playSynth() {
+function playSynth(say: Say = "hey") {
   try {
     const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AC) return;
@@ -94,13 +93,12 @@ function playSynth() {
     if (ctx.state !== "running") return;
     const t0 = ctx.currentTime + 0.02;
     const pitch = 0.9 + Math.random() * 0.35; // each assistant sounds a bit different
-    last = (last + 1 + Math.floor(Math.random() * 2)) % 2;
-    if (last === 0) {
-      // "heyyy!": e -> i, rising
-      voice(ctx, t0, { f0: 260 * pitch, f1: 430 * pitch, dur: 0.55, v1: [620, 300], v2: [1700, 2500], wobble: 6 });
+    if (say === "done") {
+      // "listo": a short, falling a -> o
+      voice(ctx, t0, { f0: 400 * pitch, f1: 280 * pitch, dur: 0.38, v1: [800, 500], v2: [1300, 900] });
     } else {
-      // "ja-ja-ja": three short bursts on the vowel a
-      [0, 0.17, 0.34].forEach((d, i) => voice(ctx!, t0 + d, { f0: (400 - i * 25) * pitch, f1: (330 - i * 25) * pitch, dur: 0.13, v1: [800, 800], v2: [1300, 1300], gain: 0.45 }));
+      // "hey": e -> i, rising
+      voice(ctx, t0, { f0: 260 * pitch, f1: 400 * pitch, dur: 0.4, v1: [620, 300], v2: [1700, 2500] });
     }
   } catch {
     /* no sound is better than an error */
@@ -114,7 +112,8 @@ export type Speaker = { voiceId?: string; look?: Pick<Look, "hairStyle"> };
 const FEMININE_HAIR = ["largo", "coletas", "mono"];
 const genderOf = (s?: Speaker): "f" | "m" => (s?.look && FEMININE_HAIR.includes(s.look.hairStyle) ? "f" : "m");
 
-const LINES = ["¡Heyyy!", "¡Ey, oye!"];
+const LINES = { hey: ["¡Hey!"], done: ["¡Terminé!"] } as const;
+export type Say = keyof typeof LINES;
 const clips = new Map<string, Promise<string | null>>(); // voice|text -> blob url
 let voices: Promise<{ f: string | null; m: string | null } | null> | null = null;
 
@@ -164,23 +163,23 @@ export function warmOfficeVoices(speakers: Speaker[]) {
       const v = await voiceFor(s);
       if (v) ids.add(v);
     }
-    for (const id of ids) LINES.forEach((l) => void clip(id, l));
+    for (const id of ids) [...LINES.hey, ...LINES.done].forEach((l) => void clip(id, l));
   })();
 }
 
 /** The character says something short ("¡Heyyy!") with its own voice; with no neural voice it uses the synthesized one. Silent when muted. */
-export function playChime(speaker?: Speaker) {
+export function playChime(speaker?: Speaker, say: Say = "hey") {
   if (!readOn() || typeof window === "undefined") return;
   void (async () => {
     try {
       const id = await voiceFor(speaker);
-      const url = id ? await Promise.race([clip(id, LINES[Math.floor(Math.random() * LINES.length)]), new Promise<null>((r) => setTimeout(() => r(null), 2500))]) : null;
-      if (!url) return playSynth();
+      const url = id ? await Promise.race([clip(id, LINES[say][0]), new Promise<null>((r) => setTimeout(() => r(null), 2500))]) : null;
+      if (!url) return playSynth(say);
       const a = new Audio(url);
       a.volume = 0.9;
-      await a.play().catch(() => playSynth());
+      await a.play().catch(() => playSynth(say));
     } catch {
-      playSynth();
+      playSynth(say);
     }
   })();
 }

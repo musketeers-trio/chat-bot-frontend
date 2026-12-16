@@ -50,6 +50,15 @@ export function Office({ companyId, companyName, actor, apps }: { companyId: str
     if (fresh) playChime(list.find((a) => a.id === fresh.assistantId));
     heard.current = ids;
   }, [open, list]);
+  // An assistant that was working and now has nothing left to do says so, and goes to the common areas.
+  const wasBusy = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    const prev = wasBusy.current;
+    wasBusy.current = new Set(busyIds);
+    if (!prev) return;
+    const done = list.find((a) => a.active && prev.has(a.id) && !busyIds.has(a.id));
+    if (done) playChime(done, "done");
+  }, [busyIds, list]);
   useEffect(() => {
     warmOfficeVoices(list);
   }, [list]);
