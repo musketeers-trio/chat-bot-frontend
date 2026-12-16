@@ -7113,3 +7113,33 @@ body:has(.console[data-section="chat"]) .cpsay {
   padding: 12px 16px;
   border-radius: 20px;
 }
+
+/* turn the building: two buttons and a hint, bottom centre of the 3D view */
+.bturn {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 999px;
+  transform: translateX(-50%);
+  background: color-mix(in srgb, var(--surface, #fff) 88%, transparent);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.16);
+  color: var(--text, #0f172a);
+}
+.bturn__btn {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.bturn__btn:hover { background: rgba(37, 99, 235, 0.12); }
+.bturn__btn:focus-visible { outline: 2px solid var(--accent, #2563eb); outline-offset: 2px; }
+.bturn__hint { font-size: 12px; opacity: 0.7; white-space: nowrap; }
+@media (max-width: 520px) { .bturn__hint { display: none; } }

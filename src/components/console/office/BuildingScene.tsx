@@ -4,7 +4,7 @@ import { Canvas, useFrame } from "@react-three/fiber";
 import { OrbitControls, Stars, useGLTF } from "@react-three/drei";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { areaInfo, envOf, ZONES, type Assistant, type Env, type OfficeConfig, type ZoneId } from "@/lib/assistants";
 import { THEME, type Theme } from "./themes";
@@ -856,9 +856,38 @@ function Street({ tex }: { tex: ReturnType<typeof useTextures> }) {
 
 type Props = { cfg: OfficeConfig; list: Assistant[]; companyName: string; focus: number; onPick: (floor: number) => void; dark: boolean; night: boolean; logos: string[] };
 
-/** Drag to move around (up and down when zoomed in), right button to turn, wheel to zoom towards the pointer. The view stays on the building. */
-function Controls({ mid, top, dist }: { mid: number; top: number; dist: number }) {
+/** Drag to move around (up and down when zoomed in), right button or Shift+drag to turn, two buttons turn it 45°, wheel to zoom towards the pointer. The view stays on the building. */
+function Controls({ mid, top, dist, onSpin }: { mid: number; top: number; dist: number; onSpin: (fn: ((deg: number) => void) | null) => void }) {
   const ref = useRef<OrbitControlsImpl>(null);
+  const anim = useRef(0);
+  // turn the camera around the building by `deg` degrees, eased over a third of a second (any number of full turns)
+  useEffect(() => {
+    onSpin((deg: number) => {
+    const c = ref.current;
+    if (!c) return;
+    cancelAnimationFrame(anim.current);
+    const total = (deg * Math.PI) / 180;
+    const t0 = performance.now();
+    let done = 0;
+    const step = (now: number) => {
+      const k = Math.min(1, (now - t0) / 380);
+      const e = 1 - Math.pow(1 - k, 3);
+      const d = total * e - done;
+      done += d;
+      const off = c.object.position.clone().sub(c.target);
+      off.applyAxisAngle(new THREE.Vector3(0, 1, 0), d);
+      c.object.position.copy(c.target).add(off);
+      c.update();
+      if (k < 1) anim.current = requestAnimationFrame(step);
+    };
+    anim.current = requestAnimationFrame(step);
+    });
+    const pending = anim;
+    return () => {
+      onSpin(null);
+      cancelAnimationFrame(pending.current);
+    };
+  }, [onSpin]);
   const clamp = () => {
     const c = ref.current;
     if (!c) return;
@@ -885,14 +914,14 @@ function Controls({ mid, top, dist }: { mid: number; top: number; dist: number }
       maxDistance={dist * 1.8}
       minPolarAngle={0.6}
       maxPolarAngle={1.55}
-      minAzimuthAngle={-1.0}
-      maxAzimuthAngle={1.0}
     />
   );
 }
 
 export default function BuildingScene({ cfg, list, companyName, focus, onPick, night, logos }: Props) {
   const tex = useTextures();
+  const [spinFn, setSpinFn] = useState<((deg: number) => void) | null>(null);
+  const setSpin = useCallback((f: ((deg: number) => void) | null) => setSpinFn(() => f), []);
   const amen: AmenityId[][] = [];
   const ids: AmenityId[] = ["agua", "cafe", ...(cfg.commons ?? [])];
   for (let k = 0; k < ids.length; k += 2) amen.push(ids.slice(k, k + 2));
@@ -901,17 +930,30 @@ export default function BuildingScene({ cfg, list, companyName, focus, onPick, n
   const mid = top / 2 + 1;
   const dist = Math.max(19, (top + 7) / 0.52);
   return (
+    <div style={{ position: "relative", width: "100%", height: "100%" }}>
+    <div className="bturn" role="group" aria-label="Girar el edificio">
+      <button className="bturn__btn" onClick={() => spinFn?.(45)} aria-label="Girar a la izquierda" data-tip="Girar a la izquierda" data-tip-pos="top">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7" /><path d="M3 4v5h5" /></svg>
+      </button>
+      <span className="bturn__hint">Gira · Mayús + arrastrar</span>
+      <button className="bturn__btn" onClick={() => spinFn?.(-45)} aria-label="Girar a la derecha" data-tip="Girar a la derecha" data-tip-pos="top">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7" /><path d="M21 4v5h-5" /></svg>
+      </button>
+    </div>
     <Canvas camera={{ position: [dist * 0.22, mid + 0.5, dist], fov: 34 }} gl={{ antialias: true, alpha: true }} style={{ touchAction: "none" }}>
       {night ? (
         <>
           <ambientLight intensity={0.5} color="#7f8cff" />
           <directionalLight position={[-8, 16, 18]} intensity={0.7} color="#aab6ff" />
+          <directionalLight position={[10, 12, -20]} intensity={0.55} color="#8f9cff" />
+          <directionalLight position={[-24, 10, -4]} intensity={0.35} color="#8f9cff" />
           <Stars radius={70} depth={40} count={1500} factor={4} fade speed={0.4} />
         </>
       ) : (
         <>
           <ambientLight intensity={0.55} color="#ffffff" />
           <directionalLight position={[10, 22, 18]} intensity={1.1} color="#fff1d6" />
+          <directionalLight position={[-10, 14, -20]} intensity={0.5} color="#e6efff" />
           <hemisphereLight args={["#bfe3ff", "#c9b99a", 0.35]} />
         </>
       )}
@@ -926,7 +968,7 @@ export default function BuildingScene({ cfg, list, companyName, focus, onPick, n
         <sphereGeometry args={[2.4, 24, 18]} />
         <meshBasicMaterial color={night ? "#fff6dc" : "#fff4b8"} toneMapped={false} />
       </mesh>
-      <Controls mid={mid} top={top} dist={dist} />
+      <Controls mid={mid} top={top} dist={dist} onSpin={setSpin} />
       <Street tex={tex} />
       {cfg.floors.map((_, i) => (
         <Floor key={i} amen={amen} logo={logos[i] ?? ""} i={i} cfg={cfg} list={list} focus={focus} onPick={onPick} tex={tex} night={night} />
@@ -936,5 +978,6 @@ export default function BuildingScene({ cfg, list, companyName, focus, onPick, n
       ))}
       <Roof y={top} name={companyName} />
     </Canvas>
+    </div>
   );
 }
