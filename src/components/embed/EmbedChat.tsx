@@ -53,7 +53,7 @@ export function EmbedChat({ company, allowedOrigins, greeting, theme, appearance
     [holder, toParent],
   );
   const chat = useEmbedChat(api, hasToken);
-  const run = chat.live ? { active: true, text: chat.live.text, waitingForCompany: !!chat.live.approval } : null;
+  const run = chat.live ? { active: true, text: chat.live.text, waitingForApproval: !!chat.live.approval } : null;
   const [happy, setHappy] = useState(false);
   useEffect(() => {
     if (chat.status !== "ready" && !chat.announcement) return;
@@ -209,9 +209,8 @@ export function EmbedChat({ company, allowedOrigins, greeting, theme, appearance
             live={chat.live}
             thinking={chat.busy}
             onSuggestion={(t) => void chat.send(t)}
-            onDecide={() => undefined}
+            onDecide={(d) => void chat.decide(d)}
             busy={chat.busy}
-            approvalBy="company"
             autoScroll={false}
             announce={false}
           />
