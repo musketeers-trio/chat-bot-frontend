@@ -33,6 +33,29 @@ export function AssistantPanel({ a, cfg, list, notice, onOpenNotice, onSimulate,
   const shown = mine.filter((e) => (filter === "todo" ? true : filter === "ordenes" ? e.kind === "order" : e.kind !== "order"));
   const look = (p: Partial<Look>) => onChange({ look: { ...a.look, ...p } });
 
+  const avisos = (
+      <Block title={`Avisos de ${a.name}`}>
+        {notice ? (
+          <div className="grid gap-2 rounded-2xl border border-[#ef4444] bg-[color-mix(in_oklab,#ef4444_8%,transparent)] p-3">
+            <p className="text-sm">{notice.text}</p>
+            <button type="button" className="cbtn cbtn--primary glass-pill self-start" onClick={onOpenNotice}>
+              Responder
+            </button>
+          </div>
+        ) : (
+          <p className="text-sm text-muted">No tiene nada que decirte ahora. Cuando necesite algo, aparece una marca roja sobre su cabeza y en «Te toca».</p>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="cbtn" onClick={onFind}>
+            Ir hacia {a.name}
+          </button>
+          <button type="button" className="cbtn" onClick={onSimulate} data-tip="Los avisos son una simulación hasta que el servidor los envíe" data-tip-pos="top">
+            Simular un aviso
+          </button>
+        </div>
+      </Block>
+  );
+
   return (
     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-5" aria-label={`Ficha de ${a.name}`}>
       <Switch
@@ -50,6 +73,7 @@ export function AssistantPanel({ a, cfg, list, notice, onOpenNotice, onSimulate,
       </div>
       {view === "actividad" ? (
         <>
+      {notice && avisos}
       <Block title={`Historial de ${a.name}`}>
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtrar el historial">
           {([["todo", "Todo"], ["ordenes", "Órdenes"], ["cambios", "Cambios"]] as const).map(([id, label]) => (
@@ -93,26 +117,7 @@ export function AssistantPanel({ a, cfg, list, notice, onOpenNotice, onSimulate,
         </form>
       </Block>
 
-      <Block title={`Avisos de ${a.name}`}>
-        {notice ? (
-          <div className="grid gap-2 rounded-2xl border border-[#ef4444] p-3">
-            <p className="text-sm">{notice.text}</p>
-            <button type="button" className="cbtn cbtn--primary glass-pill self-start" onClick={onOpenNotice}>
-              Responder
-            </button>
-          </div>
-        ) : (
-          <p className="text-sm text-muted">No tiene nada que decirte ahora. Cuando necesite algo, aparece una marca roja sobre su cabeza y en «Te toca».</p>
-        )}
-        <div className="flex flex-wrap gap-2">
-          <button type="button" className="cbtn" onClick={onFind}>
-            Ir hacia {a.name}
-          </button>
-          <button type="button" className="cbtn" onClick={onSimulate} data-tip="Los avisos son una simulación hasta que el servidor los envíe" data-tip-pos="top">
-            Simular un aviso
-          </button>
-        </div>
-      </Block>
+      {!notice && avisos}
 
         </>
       ) : (

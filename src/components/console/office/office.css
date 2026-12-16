@@ -379,7 +379,9 @@
 .osky ~ canvas, .osky + div { position: relative; z-index: 1; }
 
 @keyframes mside-in { from { transform: translateX(32px); opacity: 0; } to { transform: none; opacity: 1; } }
-.mside { animation: mside-in 0.22s ease-out; }
+.mside { animation: mside-in 0.22s ease-out; background: var(--mside-bg, #f6f7fb) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+[data-theme="dark"] .mside { --mside-bg: #0e1220; }
+.mside::before, .mside::after { display: none !important; }
 @media (prefers-reduced-motion: reduce) { .mside { animation: none; } }
 
 /* A chat bubble over an assistant who needs you: who, what they ask, and the way to answer */
@@ -435,3 +437,17 @@
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+
+/* Floating style picker over the scene: small, and it hides, so you can watch the office change */
+.ostyle { position: absolute; z-index: 6; top: 14px; right: 14px; width: min(260px, calc(100% - 28px)); max-height: calc(100% - 100px); display: flex; flex-direction: column; border-radius: 18px; overflow: hidden; }
+.ostyle__tog { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 8px 12px; text-align: left; font-size: 13.5px; font-weight: 600; }
+.ostyle__tog i, .ostyle__body i { width: 14px; height: 14px; flex: none; border-radius: 5px; border: 1px solid rgba(0, 0, 0, 0.12); }
+.ostyle__tog span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ostyle__tog b { font-size: 12px; font-weight: 600; color: var(--fg-muted); }
+.ostyle__body { overflow-y: auto; padding: 4px 10px 12px; display: grid; gap: 10px; border-top: 1px solid var(--glass-border); }
+.ostyle__body p { margin: 8px 2px 4px; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--fg-muted); }
+.ostyle__body > div > div { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.ostyle__body button { display: flex; align-items: center; gap: 7px; min-width: 0; min-height: 34px; padding: 6px 8px; border: 1px solid var(--glass-border); border-radius: 10px; background: var(--glass-solid); font-size: 12.5px; text-align: left; }
+.ostyle__body button:hover { background: var(--glass-strong); }
+.ostyle__body button[aria-pressed="true"] { border-color: var(--accent); font-weight: 600; box-shadow: 0 0 0 1px var(--accent); }
+.ostyle__tog:focus-visible, .ostyle__body button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

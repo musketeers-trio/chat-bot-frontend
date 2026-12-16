@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import type { Look } from "@/lib/assistants";
 
 /**
  * The soft chime that plays when an assistant needs something from you.
@@ -82,8 +83,9 @@ function voice(c: AudioContext, t0: number, p: { f0: number; f1: number; dur: nu
 }
 
 let last = 0;
-export function playChime() {
-  if (!readOn() || typeof window === "undefined") return;
+
+/** The synthesized voice: used when there is no neural voice (or it fails). */
+function playSynth() {
   try {
     const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AC) return;
@@ -103,4 +105,82 @@ export function playChime() {
   } catch {
     /* no sound is better than an error */
   }
+}
+
+/* ---------- the real voice (ElevenLabs, through the server) ---------- */
+
+/** Women's and men's voice: a woman's character speaks with the woman's voice, a man's with the man's. Until a character has a gender of its own, it is guessed from the hair. */
+export type Speaker = { voiceId?: string; look?: Pick<Look, "hairStyle"> };
+const FEMININE_HAIR = ["largo", "coletas", "mono"];
+const genderOf = (s?: Speaker): "f" | "m" => (s?.look && FEMININE_HAIR.includes(s.look.hairStyle) ? "f" : "m");
+
+const LINES = ["¡Heyyy!", "¡Ey, oye!"];
+const clips = new Map<string, Promise<string | null>>(); // voice|text -> blob url
+let voices: Promise<{ f: string | null; m: string | null } | null> | null = null;
+
+function officeVoices() {
+  voices ??= (async () => {
+    try {
+      const st = (await (await fetch("/api/tts")).json()) as { data?: { enabled?: boolean; provider?: string } };
+      if (st.data?.provider !== "elevenlabs") return null;
+      const r = await fetch("/api/tts/office-voices");
+      if (!r.ok) return null;
+      const j = (await r.json()) as { data?: { female?: string | null; male?: string | null } };
+      return { f: j.data?.female ?? null, m: j.data?.male ?? null };
+    } catch {
+      return null;
+    }
+  })();
+  return voices;
+}
+
+async function voiceFor(s?: Speaker): Promise<string | null> {
+  const mine = s?.voiceId;
+  if (mine && !mine.startsWith("browser:")) return mine;
+  const v = await officeVoices();
+  if (!v) return null;
+  return genderOf(s) === "f" ? v.f : v.m;
+}
+
+function clip(voiceId: string, text: string): Promise<string | null> {
+  const k = `${voiceId}|${text}`;
+  let p = clips.get(k);
+  if (!p) {
+    p = fetch("/api/tts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, kind: "poke", tone: "divertido", voiceId }) })
+      .then(async (r) => (r.ok ? URL.createObjectURL(await r.blob()) : null))
+      .catch(() => null);
+    p.then((u) => !u && clips.delete(k));
+    clips.set(k, p);
+  }
+  return p;
+}
+
+/** Gets the voices ready (one short clip per line and voice), so the exclamation plays at once when it is needed. */
+export function warmOfficeVoices(speakers: Speaker[]) {
+  if (typeof window === "undefined" || !readOn()) return;
+  void (async () => {
+    const ids = new Set<string>();
+    for (const s of speakers) {
+      const v = await voiceFor(s);
+      if (v) ids.add(v);
+    }
+    for (const id of ids) LINES.forEach((l) => void clip(id, l));
+  })();
+}
+
+/** The character says something short ("¡Heyyy!") with its own voice; with no neural voice it uses the synthesized one. Silent when muted. */
+export function playChime(speaker?: Speaker) {
+  if (!readOn() || typeof window === "undefined") return;
+  void (async () => {
+    try {
+      const id = await voiceFor(speaker);
+      const url = id ? await Promise.race([clip(id, LINES[Math.floor(Math.random() * LINES.length)]), new Promise<null>((r) => setTimeout(() => r(null), 2500))]) : null;
+      if (!url) return playSynth();
+      const a = new Audio(url);
+      a.volume = 0.9;
+      await a.play().catch(() => playSynth());
+    } catch {
+      playSynth();
+    }
+  })();
 }

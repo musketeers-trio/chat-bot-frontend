@@ -658,6 +658,8 @@ function Labels({ anchors, layer, live }: { anchors: { id: string; pos: [number,
 }
 
 export type OfficeSceneProps = {
+  /** Each floor's logo (a picture), or "" */
+  logos?: string[];
   list: Assistant[];
   /** Assistants with an open order: they sit at their desk. The rest go to the common areas. */
   busyIds: Set<string>;
@@ -757,7 +759,7 @@ function Ground({ lay, night }: { lay: Layout; night: boolean }) {
   );
 }
 
-export default function OfficeScene({ list, busyIds, waitingIds, layout: lay, env, places, cfg, selectedId, freshId, onSelect, layer, anchors, cmd, keysOn, onNear, me, initial, accent, dark, reduced }: OfficeSceneProps) {
+export default function OfficeScene({ logos, list, busyIds, waitingIds, layout: lay, env, places, cfg, selectedId, freshId, onSelect, layer, anchors, cmd, keysOn, onNear, me, initial, accent, dark, reduced }: OfficeSceneProps) {
   const cam = useRef<Cam>(new Cam());
   const live = useRef<Live>(new Map());
   const px = useRef(new Scale());
@@ -799,7 +801,7 @@ export default function OfficeScene({ list, busyIds, waitingIds, layout: lay, en
         const o = lay.origin(f);
         return (
           <group key={f}>
-            <Floor env={envOf(cfg, f)} plan={plan} ox={o.x} oz={o.z} accent={accent} cam={cam} />
+            <Floor env={envOf(cfg, f)} plan={plan} ox={o.x} oz={o.z} accent={accent} cam={cam} logo={logos?.[f] ?? ""} name={cfg.floors[f]?.appId ? cfg.floors[f].name : ""} />
             {/* Double-click anywhere on the floor to walk there. */}
             <mesh position={[o.x, 0.12, o.z]} rotation={[-Math.PI / 2, 0, 0]} onDoubleClick={(e) => (e.stopPropagation(), nav.go(f, e.point.x - o.x, e.point.z - o.z))}>
               <planeGeometry args={[plan.w, plan.d]} />

@@ -1,7 +1,7 @@
 "use client";
 
 import { useFrame } from "@react-three/fiber";
-import { createContext, useContext, useMemo, useRef, type MutableRefObject } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 import * as THREE from "three";
 import type { Env, ZoneId } from "@/lib/assistants";
 import { B, Ba, Cy, Side, Studs, To, type Cam } from "./bricks";
@@ -944,7 +944,64 @@ function Zones({ plan }: { plan: FloorPlan }) {
   );
 }
 
-export function Floor({ env, plan, ox, oz, accent, cam }: { env: Env; plan: FloorPlan; ox: number; oz: number; accent: string; cam: MutableRefObject<Cam> }) {
+/* ---------- the app's sign: a screen at the back of its office with its logo (or its name) ---------- */
+
+function useImage(src: string) {
+  const [img, setImg] = useState<HTMLImageElement | null>(null);
+  useEffect(() => {
+    if (!src) return;
+    const i = new Image();
+    i.onload = () => setImg(i);
+    i.src = src;
+  }, [src]);
+  return src ? img : null;
+}
+
+function Sign({ logo, name }: { logo: string; name: string }) {
+  const { D } = useDims();
+  const img = useImage(logo);
+  const tex = useMemo(() => {
+    const c = document.createElement("canvas");
+    c.width = 1024;
+    c.height = 512;
+    const g = c.getContext("2d");
+    if (!g) return null;
+    g.fillStyle = "#0b1230";
+    g.fillRect(0, 0, 1024, 512);
+    if (img && img.width && img.height) {
+      const k = Math.min(820 / img.width, 360 / img.height);
+      g.drawImage(img, 512 - (img.width * k) / 2, 256 - (img.height * k) / 2, img.width * k, img.height * k);
+    } else {
+      g.fillStyle = "#ffffff";
+      g.font = "700 150px system-ui, sans-serif";
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.fillText(name.slice(0, 14), 512, 270, 900);
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
+    return t;
+  }, [img, name]);
+  useEffect(() => () => tex?.dispose(), [tex]);
+  const z = -D / 2 + 0.32;
+  return (
+    <group position={[0, 0, z]}>
+      {[-1.45, 1.45].map((x) => (
+        <B key={x} p={[x, 0.7, -0.02]} s={[0.12, 1.4, 0.12]} c="#1f2430" />
+      ))}
+      <B p={[0, 1.95, -0.06]} s={[3.5, 1.85, 0.14]} c="#1f2430" />
+      {tex && (
+        <mesh position={[0, 1.95, 0.02]}>
+          <planeGeometry args={[3.3, 1.65]} />
+          <meshBasicMaterial map={tex} toneMapped={false} />
+        </mesh>
+      )}
+    </group>
+  );
+}
+
+export function Floor({ env, plan, ox, oz, accent, cam, logo = "", name = "" }: { env: Env; plan: FloorPlan; ox: number; oz: number; accent: string; cam: MutableRefObject<Cam>; logo?: string; name?: string }) {
   const t = THEME[env];
   const { w: W, d: D } = plan;
   return (
@@ -959,6 +1016,7 @@ export function Floor({ env, plan, ox, oz, accent, cam }: { env: Env; plan: Floo
         <Pool t={t} env={env} />
         <Cafe t={t} cam={cam} />
         <Zones plan={plan} />
+        {(logo || name) && <Sign logo={logo} name={name} />}
       </group>
     </DimsCtx.Provider>
   );

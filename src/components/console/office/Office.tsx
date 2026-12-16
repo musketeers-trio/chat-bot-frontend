@@ -8,7 +8,7 @@ import { answerNotice, raiseNotice, sampleNotice, useInbox } from "@/lib/office-
 import { pendingByAssistant, setOrderStatus, useTrace } from "@/lib/office-trace";
 import { useSettings } from "@/lib/settings";
 import { appLogoId, useLogos } from "@/lib/company-logo";
-import { playChime, setSoundOn, useSoundOn } from "@/lib/office-sound";
+import { playChime, setSoundOn, useSoundOn, warmOfficeVoices } from "@/lib/office-sound";
 import { useTheme } from "../../ThemeToggle";
 import { Tabs } from "../ui";
 import { useMinWidth } from "../useWide";
@@ -46,9 +46,13 @@ export function Office({ companyId, companyName, actor, apps }: { companyId: str
   const heard = useRef<Set<string> | null>(null);
   useEffect(() => {
     const ids = new Set(open.map((n) => n.id));
-    if (heard.current && [...ids].some((id) => !heard.current!.has(id))) playChime();
+    const fresh = heard.current ? open.find((n) => !heard.current!.has(n.id)) : undefined;
+    if (fresh) playChime(list.find((a) => a.id === fresh.assistantId));
     heard.current = ids;
-  }, [open]);
+  }, [open, list]);
+  useEffect(() => {
+    warmOfficeVoices(list);
+  }, [list]);
   const waitingIds = useMemo(() => new Set(open.map((n) => n.assistantId)), [open]);
   const wide = useMinWidth(1280);
   const [settings] = useSettings();
@@ -67,6 +71,7 @@ export function Office({ companyId, companyName, actor, apps }: { companyId: str
   const myLook = useMyLook(companyId, settings.accent);
   const [inboxOpen, setInboxOpen] = useState(false);
   const soundOn = useSoundOn();
+  const [styleOpen, setStyleOpen] = useState(true);
   const [leftTab, setLeftTab] = useState<"asistentes" | "avisos">("asistentes");
   const [noticeId, setNoticeId] = useState<string | null>(null);
   const [near, setNear] = useState<string | null>(null);
@@ -79,7 +84,6 @@ export function Office({ companyId, companyName, actor, apps }: { companyId: str
   const lay = useMemo(() => buildLayout(config, view), [config, view]);
   // Each floor has its own scenery; seen from outside (all floors) the office's own applies.
   const viewEnv: Env = mode === "solo" ? envOf(config, view.focus) : config.env;
-  const focusName = config.floors[view.focus]?.name ?? "";
   const appsKey = apps ? JSON.stringify(apps) : "";
   useEffect(() => {
     if (apps) syncApps(apps);
@@ -193,7 +197,7 @@ export function Office({ companyId, companyName, actor, apps }: { companyId: str
   const sceneEl = showScene ? (
               <div className="office glass" data-env={viewEnv} onPointerDown={(e) => (e.target as HTMLElement).tagName === "CANVAS" && (document.activeElement as HTMLElement | null)?.blur?.()} role="group" aria-label="Tu oficina en 3D. Para usarla con teclado, cambia a la vista Lista.">
                 {(mode === "all" || viewEnv === "oficina") && <div className={`osky ${dark ? "osky--night" : ""}`} aria-hidden />}
-                <OfficeScene list={list} busyIds={busyIds} waitingIds={waitingIds} layout={lay} env={viewEnv} cfg={config} places={places} selectedId={selectedId} freshId={freshId} onSelect={select} layer={layer} anchors={anchors} cmd={cmd} keysOn={keysOn} onNear={setNear} me={myLook} initial={initial} accent={settings.accent} dark={dark} reduced={reduced} />
+                <OfficeScene logos={logos} list={list} busyIds={busyIds} waitingIds={waitingIds} layout={lay} env={viewEnv} cfg={config} places={places} selectedId={selectedId} freshId={freshId} onSelect={select} layer={layer} anchors={anchors} cmd={cmd} keysOn={keysOn} onNear={setNear} me={myLook} initial={initial} accent={settings.accent} dark={dark} reduced={reduced} />
                 <div className="office__labels" ref={setLayer}>
                   {visible.map((a) => (
                     <span key={a.id} data-anchor={a.id} className="otag olabel" data-on={a.active} data-sel={a.id === selectedId} aria-hidden>
@@ -254,6 +258,32 @@ export function Office({ companyId, companyName, actor, apps }: { companyId: str
                     </button>
                   )}
                 </div>
+                {mode === "solo" && tabNow === "oficina" && (
+                  <div className="ostyle glass">
+                    <button type="button" className="ostyle__tog" aria-expanded={styleOpen} aria-controls="ostyle-body" onClick={() => setStyleOpen((v) => !v)}>
+                      <i aria-hidden style={{ background: ENVS[viewEnv].dot }} />
+                      <span>Estilo · {ENVS[viewEnv].label}</span>
+                      <b aria-hidden>{styleOpen ? "Ocultar" : "Cambiar"}</b>
+                    </button>
+                    {styleOpen && (
+                      <div id="ostyle-body" className="ostyle__body">
+                        {ENV_GROUPS.map((g) => (
+                          <div key={g.label} role="group" aria-label={g.label}>
+                            <p>{g.label}</p>
+                            <div>
+                              {g.ids.map((e) => (
+                                <button key={e} type="button" aria-pressed={viewEnv === e} data-tip={ENVS[e].hint} data-tip-pos="left" onClick={() => setFloorEnv(view.focus, e)}>
+                                  <i aria-hidden style={{ background: ENVS[e].dot }} />
+                                  {ENVS[e].label}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
                 <p className="ohint glass" aria-live="polite">
                   {nearA ? (
                     <>
@@ -391,20 +421,7 @@ export function Office({ companyId, companyName, actor, apps }: { companyId: str
             <div className="otool__right">
               {tabNow !== "historial" && (
                 <>
-                  <label className="otool__env" hidden={!!apps && (mode === "all" || tabNow === "edificio") && floors > 1}>
-                    <span id="env-label">{mode === "all" && floors > 1 ? "Ambiente" : `Ambiente${floors > 1 ? ` de ${focusName}` : ""}`}</span>
-                    <select id="env-select" aria-labelledby="env-label" className="input" value={viewEnv} disabled={mode === "all" && floors > 1} onChange={(e) => setFloorEnv(view.focus, e.target.value as Env)}>
-                      {ENV_GROUPS.map((g) => (
-                        <optgroup key={g.label} label={g.label}>
-                          {g.ids.map((e) => (
-                            <option key={e} value={e}>
-                              {ENVS[e].label}
-                            </option>
-                          ))}
-                        </optgroup>
-                      ))}
-                    </select>
-                  </label>
+                  
                   <button type="button" className="cbtn" aria-pressed={soundOn} onClick={() => (setSoundOn(!soundOn), !soundOn && playChime())} data-tip={soundOn ? "Silenciar los avisos" : "Activar el sonido de los avisos"} data-tip-pos="bottom">
                     {soundOn ? "Sonido: sí" : "Sonido: no"}
                   </button>
@@ -525,21 +542,7 @@ export function Office({ companyId, companyName, actor, apps }: { companyId: str
         <div className="grid gap-2.5" role="group" aria-label="Cómo es tu oficina">
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm text-muted" id="env-label">
-                {mode === "all" && floors > 1 ? "Ambiente" : `Ambiente${floors > 1 ? ` de ${focusName}` : ""}`}
-              </span>
-              <select id="env-select" aria-labelledby="env-label" className="input !h-9 !w-auto !py-1.5 !pr-12" value={viewEnv} disabled={mode === "all" && floors > 1} onChange={(e) => setFloorEnv(view.focus, e.target.value as Env)}>
-                {ENV_GROUPS.map((g) => (
-                  <optgroup key={g.label} label={g.label}>
-                    {g.ids.map((e) => (
-                      <option key={e} value={e}>
-                        {ENVS[e].label}
-                      </option>
-                    ))}
-                  </optgroup>
-                ))}
-              </select>
-              <span className="hidden text-[13px] text-subtle sm:inline">{ENVS[viewEnv].hint}</span>
+              
             </div>
             <div className="flex items-center gap-2">
               <button type="button" className="cbtn" onClick={() => setOrganizing(true)}>

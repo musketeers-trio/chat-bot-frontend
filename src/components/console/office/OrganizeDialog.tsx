@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { countSkillRules, skillsOfApp, useGraph } from "@/lib/appgraph";
 import { listSkills, type Skill } from "@/lib/skills";
-import { ENVS, ENV_GROUPS, MAX_AREAS, MAX_DESKS, MAX_FLOORS, ZONES, ZONE_IDS, areaInfo, envOf, planVacate, seatLabel, type Assistant, type OfficeConfig, type Env, type OpResult, type Vacate, type ZoneId } from "@/lib/assistants";
+import { MAX_AREAS, MAX_DESKS, MAX_FLOORS, ZONES, ZONE_IDS, areaInfo, planVacate, seatLabel, type Assistant, type OfficeConfig, type Env, type OpResult, type Vacate, type ZoneId } from "@/lib/assistants";
 import { Modal } from "./Modal";
 import { DangerBtn } from "../ui";
 
@@ -75,7 +75,6 @@ function AppSkills({ companyId, appId }: { companyId: string; appId: string }) {
 export function OrganizeDialog({ companyId, cfg, list, ops, onClose, only, byApp }: { companyId?: string; byApp?: boolean; cfg: OfficeConfig; list: Assistant[]; ops: Ops; onClose: () => void; /** Edit just this floor (floors that follow an app are not added or removed here) */ only?: number }) {
   const [ask, setAsk] = useState<Vacate | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
-  const [styling, setStyling] = useState<number | null>(null);
   const plan = ask ? planVacate(cfg, list, ask) : null;
   const who = (floor: number) => list.filter((a) => areaInfo(cfg, a.areaId)?.floor === floor).length;
 
@@ -127,7 +126,7 @@ export function OrganizeDialog({ companyId, cfg, list, ops, onClose, only, byApp
   );
 
   return (
-    <Modal title={only !== undefined ? `Editar ${cfg.floors[only]?.name ?? "oficina"}` : "Organizar la oficina"} subtitle={only !== undefined ? "Estilo y puestos de esta oficina, y las zonas comunes de todos. Todo cambio queda en el historial." : "Estilo y puestos de cada oficina, y las zonas comunes de todos. Todo cambio queda en el historial."} onClose={onClose} wide labelId="org-title">
+    <Modal title={only !== undefined ? `Editar ${cfg.floors[only]?.name ?? "oficina"}` : "Organizar la oficina"} subtitle={only !== undefined ? "Puestos y áreas de esta oficina, y las zonas comunes de todos. El estilo se cambia dentro de la oficina. Todo cambio queda en el historial." : "Puestos y áreas de cada oficina, y las zonas comunes de todos. Todo cambio queda en el historial."} onClose={onClose} wide labelId="org-title">
       <div className="grid gap-4">
         {cfg.floors.map((f, fi) => only !== undefined && fi !== only ? null : (
           <section key={fi} className="grid gap-3 rounded-2xl border border-line bg-[var(--glass-solid)] p-3.5" aria-label={f.name}>
@@ -165,33 +164,6 @@ export function OrganizeDialog({ companyId, cfg, list, ops, onClose, only, byApp
                 );
               })}
             </ul>
-            <div>
-              <button type="button" className="flex w-full items-center gap-3 rounded-xl border border-line bg-[var(--glass-solid)] px-3 py-2 text-left transition hover:bg-[var(--glass-strong)]" aria-expanded={styling === fi} onClick={() => setStyling(styling === fi ? null : fi)}>
-                <i aria-hidden className="size-6 shrink-0 rounded-lg border border-black/10" style={{ background: ENVS[envOf(cfg, fi)].dot }} />
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-medium">Estilo: {ENVS[envOf(cfg, fi)].label}</span>
-                  <span className="block truncate text-[13px] text-subtle">{ENVS[envOf(cfg, fi)].hint}</span>
-                </span>
-                <span className="text-sm text-muted">{styling === fi ? "Cerrar" : "Cambiar"}</span>
-              </button>
-              {styling === fi && (
-                <div className="mt-2 grid gap-3 rounded-xl border border-line p-3">
-                  {ENV_GROUPS.map((g) => (
-                    <div key={g.label}>
-                      <p className="mb-1.5 text-[12px] font-semibold uppercase tracking-wide text-subtle">{g.label}</p>
-                      <div role="group" aria-label={g.label} className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
-                        {g.ids.map((id) => (
-                          <button key={id} type="button" aria-pressed={envOf(cfg, fi) === id} data-tip={ENVS[id].hint} data-tip-pos="top" onClick={() => ops.setFloorEnv(fi, id)} className="flex min-w-0 items-center gap-2 rounded-xl border border-line bg-[var(--glass-solid)] px-2.5 py-2 text-left text-sm transition hover:bg-[var(--glass-strong)] aria-pressed:border-[var(--accent)] aria-pressed:font-medium aria-pressed:shadow-[0_0_0_1px_var(--accent)]">
-                            <i aria-hidden className="size-4 shrink-0 rounded-md border border-black/10" style={{ background: ENVS[id].dot }} />
-                            <span className="min-w-0 truncate">{ENVS[id].label}</span>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
             <div>
               <button type="button" className="cbtn" disabled={f.areas.length >= MAX_AREAS} onClick={() => (setMsg(null), ops.addArea(fi, "", 6))}>
                 + Agregar área
