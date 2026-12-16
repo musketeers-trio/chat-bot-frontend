@@ -28,7 +28,7 @@ const EMPTY: SkillDraft = { slug: "", description: "", url: "", fields: [], time
 const NEW_FIELD: SkillField = { name: "", type: "string", description: "", required: true };
 
 /** Skills: capabilities of the company's own app that the assistant may call. */
-export function SkillsTab({ startNew = false }: { startNew?: boolean }) {
+export function SkillsTab({ startNew = false, editId }: { startNew?: boolean; editId?: string }) {
   const [skills, setSkills] = useState<Skill[] | null>(null);
   const [loadError, setLoadError] = useState("");
   const [editing, setEditing] = useState<{ id: string | null; draft: SkillDraft; keepSchema: boolean } | null>(
@@ -49,6 +49,7 @@ export function SkillsTab({ startNew = false }: { startNew?: boolean }) {
     void refresh();
   }, [refresh]);
 
+  const [jumped, setJumped] = useState(false);
   const edit = (s: Skill) => {
     const fields = schemaToFields(s.schema);
     setEditing({
@@ -57,6 +58,15 @@ export function SkillsTab({ startNew = false }: { startNew?: boolean }) {
       draft: { slug: s.slug, description: s.description, url: s.url, fields: fields ?? [], timeoutSeconds: s.timeoutMs / 1000, idempotent: s.idempotent },
     });
   };
+
+  // Opened on one skill (from the skills flow): go straight to its editor once the list is there
+  const target = editId && !jumped && skills ? skills.find((x) => x.id === editId) : undefined;
+  useEffect(() => {
+    if (!target) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time jump to the skill that was opened
+    setJumped(true);
+    edit(target);
+  }, [target]);
 
   return (
     <div className="grid gap-5">

@@ -187,7 +187,7 @@ export function Company() {
                 logs: "Logs",
                 seguimiento: "Clientes",
                 soporte: "Soporte",
-                conocimiento: "Conocimiento de marca",
+                conocimiento: "Contexto de marca",
               }[section]
       }
       subtitle="Mi panel"
@@ -305,7 +305,7 @@ export function Company() {
               },
               {
                 id: "conocimiento",
-                label: "Conocimiento",
+                label: "Contexto",
                 bare: true,
                 icon: <IconSparkle size={19} />,
                 badge: "Beta",
@@ -696,7 +696,7 @@ function Approved({
             facts={scopeFacts}
             flat
             onCreate={() => go("keys")}
-            summary={(id) => (kn.sources.length ? `Usa ${sourcesOf(id).length} de ${kn.sources.length} ${kn.sources.length === 1 ? "fuente" : "fuentes"}` : "Aún no hay fuentes de conocimiento")}
+            summary={(id) => (kn.sources.length ? `Usa ${sourcesOf(id).length} de ${kn.sources.length} ${kn.sources.length === 1 ? "fuente" : "fuentes"}` : "Aún no hay fuentes de contexto")}
             extra={(id) =>
               kn.sources.length > 0 && (
                 <div className="appscope__srcs" role="group" aria-label="Fuentes que usa esta app">

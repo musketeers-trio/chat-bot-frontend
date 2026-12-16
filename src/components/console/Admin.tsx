@@ -88,7 +88,7 @@ export function Admin() {
 
   return (
     <Shell
-      title={{ resumen: "Hoy", empresas: "Empresas", oficina: "Oficina", gestion: "Gestión por empresa", keys: "Keys", usuarios: "Usuarios", seguimiento: "Seguimiento", soporte: "Soporte", logs: "Logs", conocimiento: "Conocimiento de marca" }[section]}
+      title={{ resumen: "Hoy", empresas: "Empresas", oficina: "Oficina", gestion: "Gestión por empresa", keys: "Keys", usuarios: "Usuarios", seguimiento: "Seguimiento", soporte: "Soporte", logs: "Logs", conocimiento: "Contexto de marca" }[section]}
       hideTitle={section === "resumen"}
       subtitle="Administración"
       tour={session ? { id: `admin.${session.email}`, steps: ADMIN_TOUR } : undefined}
@@ -108,7 +108,7 @@ export function Admin() {
           { id: "seguimiento", label: "Seguimiento", icon: <IconChat size={19} />, tip: "Qué le pasa a cada cliente de cada empresa: lo que escribe y sus problemas de conexión" },
         ] : []),
         { id: "logs", label: "Logs", icon: <IconPulse size={19} />, tip: "Qué pasó en la plataforma y cada llamada que hacen las apps de las empresas" },
-        { id: "conocimiento", label: "Conocimiento", icon: <IconSparkle size={19} />, badge: askedBeta || "Beta", hot: askedBeta > 0, tip: "Beta: las empresas enseñan a Musk su marca. Actívala por empresa" },
+        { id: "conocimiento", label: "Contexto", icon: <IconSparkle size={19} />, badge: askedBeta || "Beta", hot: askedBeta > 0, tip: "Beta: las empresas enseñan a Musk su marca. Actívala por empresa" },
       ]}
     >
       {secret && <SecretBanner secret={secret.secret} label={secret.label} onDone={() => setSecret(null)} />}
@@ -358,8 +358,8 @@ function Today({ p, go, onSecret }: { p: Platform; go: (s: Section, f?: Filter) 
         id: `b-${c.id}`,
         kind: "beta",
         initial: c.name.charAt(0).toUpperCase(),
-        title: `${c.name} pide la beta de Conocimiento`,
-        sub: "Conocimiento de marca · aprender de su sitio, CRM y documentos",
+        title: `${c.name} pide la beta de Contexto`,
+        sub: "Contexto de marca · aprender de su sitio, CRM y documentos",
         when: fmtAgo(r.at),
         action: "Activar",
         run: () => setBeta(c.id, true),

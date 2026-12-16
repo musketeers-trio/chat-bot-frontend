@@ -21,7 +21,7 @@ export const PERM_LABEL: Record<Perm, string> = {
   avatares: "Avatares",
   keys: "Integraciones y keys",
   reglas: "Reglas y límites",
-  conocimiento: "Conocimiento de marca",
+  conocimiento: "Contexto de marca",
   logs: "Logs y actividad",
   soporte: "Soporte",
   equipo: "Equipo y permisos",
@@ -30,7 +30,7 @@ export const PERM_LABEL: Record<Perm, string> = {
 export type Role = "admin" | "gestor" | "lector";
 export const ROLES: Record<Role, { label: string; hint: string; perms: readonly Perm[] }> = {
   admin: { label: "Administrador", hint: "Hace todo, incluido el equipo y las keys", perms: PERMS },
-  gestor: { label: "Gestor", hint: "Construye: oficina, Dots, avatares, reglas y conocimiento", perms: ["oficina", "dots", "avatares", "reglas", "conocimiento", "logs", "soporte"] },
+  gestor: { label: "Gestor", hint: "Construye: oficina, Dots, avatares, reglas y contexto", perms: ["oficina", "dots", "avatares", "reglas", "conocimiento", "logs", "soporte"] },
   lector: { label: "Lector", hint: "Solo mira: logs y soporte", perms: ["logs", "soporte"] },
 };
 /** What a role brings by default. A person can have more or fewer modules than their role (see `Member.perms`). */

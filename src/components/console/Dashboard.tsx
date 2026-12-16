@@ -182,10 +182,10 @@ export function Dashboard({ c, p, kn, go }: { c: Company; p: Platform; kn: Compa
           </p>
         </section>
 
-        <section className="dash__card" aria-label="Conocimiento de marca">
+        <section className="dash__card" aria-label="Contexto de marca">
           <div className="dash__cardhead">
             <h3>
-              Conocimiento de marca <span className="beta !ml-1">Beta</span>
+              Contexto de marca <span className="beta !ml-1">Beta</span>
             </h3>
             <button type="button" className="dash__link" onClick={() => go("conocimiento")}>
               {kn.enabled ? "Abrir" : "Ver qué es"}

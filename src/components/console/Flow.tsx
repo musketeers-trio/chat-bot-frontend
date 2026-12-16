@@ -31,6 +31,8 @@ export type FlowNode = {
   badge?: string;
   /** Shows a connect handle: drag from it onto the piece it should connect to */
   port?: boolean;
+  /** Which side the connect handle sits on (where its line leaves). Default: left. */
+  portSide?: "left" | "right" | "top" | "bottom";
   onClick?: () => void;
   label?: string;
 };
@@ -146,8 +148,16 @@ export function FlowCanvas({
   onConnect,
   canConnect,
   onDropAt,
+  anim,
+  origin,
+  onOrigin,
 }: {
   layout: (narrow: boolean) => FlowLayout;
+  /** Zoom transition between views (the caller swaps the layout in between) */
+  anim?: "out" | "in" | "back-out" | "back-in" | null;
+  origin?: { x: number; y: number };
+  /** Where (in % of the canvas) the last piece was pressed: the zoom grows out of that point */
+  onOrigin?: (x: number, y: number) => void;
   /** Pieces can be dragged around (saved through onMove) */
   /** A control pinned to the top-left of the canvas (for example, an app picker) */
   corner?: React.ReactNode;
@@ -329,6 +339,16 @@ export function FlowCanvas({
   return (
     <div
       className="flow"
+      data-anim={anim || undefined}
+      style={origin ? ({ "--zx": `${origin.x}%`, "--zy": `${origin.y}%` } as React.CSSProperties) : undefined}
+      onClickCapture={(e) => {
+        const n = (e.target as HTMLElement).closest(".fnode");
+        const r = e.currentTarget.getBoundingClientRect();
+        if (n && onOrigin && r.width && r.height) {
+          const b = n.getBoundingClientRect();
+          onOrigin(Math.round(((b.left + b.width / 2 - r.left) / r.width) * 100), Math.round(((b.top + b.height / 2 - r.top) / r.height) * 100));
+        }
+      }}
       data-drop={over ? "true" : undefined}
       aria-label={label}
       role="group"
@@ -470,10 +490,13 @@ export function FlowCanvas({
               })}
               {link && byId.get(link.from) && (() => {
                 const a = byId.get(link.from)!;
-                const x1 = a.x + a.w;
-                const y1 = a.y + a.h / 2;
+                const side = a.portSide ?? "left";
+                const x1 = side === "left" ? a.x : side === "right" ? a.x + a.w : a.x + a.w / 2;
+                const y1 = side === "top" ? a.y : side === "bottom" ? a.y + a.h : a.y + a.h / 2;
+                const cx = side === "left" ? -60 : side === "right" ? 60 : 0;
+                const cy = side === "top" ? -60 : side === "bottom" ? 60 : 0;
                 const ok = link.hit ? (canConnect ? canConnect(link.from, link.hit) : true) : null;
-                return <path d={`M${x1} ${y1} C${x1 + 60} ${y1} ${link.x - 60} ${link.y} ${link.x} ${link.y}`} fill="none" stroke={ok === false ? "#e5484d" : "var(--accent)"} strokeWidth="2.2" strokeDasharray="6 5" strokeLinecap="round" />;
+                return <path d={`M${x1} ${y1} C${x1 + cx} ${y1 + cy} ${link.x - cx} ${link.y - cy} ${link.x} ${link.y}`} fill="none" stroke={ok === false ? "#e5484d" : "var(--accent)"} strokeWidth="2.2" strokeDasharray="6 5" strokeLinecap="round" />;
               })()}
             </svg>
             {L.edges.map((e, i) => {
@@ -545,6 +568,7 @@ export function FlowCanvas({
                   {n.port && !narrow && (
                     <span
                       className="fport"
+                      data-side={n.portSide && n.portSide !== "left" ? n.portSide : undefined}
                       role="presentation"
                       data-tip="Arrastra hasta la pieza a la que quieres conectarla"
                       data-tip-pos="top"

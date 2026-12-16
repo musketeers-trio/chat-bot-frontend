@@ -399,7 +399,7 @@ export function CompanyKnowledge({ c }: { c: Company }) {
         }
       : null;
     return (
-      <section className="kn wsroot" aria-label="Conocimiento de marca">
+      <section className="kn wsroot" aria-label="Contexto de marca">
         <div className="flowwrap">
           <FlowPanel tiles title="Agrega una fuente" groups={groups} />
           <div className="kmain">
@@ -508,7 +508,7 @@ export function CompanyKnowledge({ c }: { c: Company }) {
 
   return (
     <div className="wspage">
-    <section className="kn" aria-label="Conocimiento de marca">
+    <section className="kn" aria-label="Contexto de marca">
       <StartCards
         musk={
           <Character
@@ -663,7 +663,7 @@ function BetaPitch({
     },
   ];
   return (
-    <section className="kpitch" aria-label="Conocimiento de marca">
+    <section className="kpitch" aria-label="Contexto de marca">
       <div className="kpitch__lead card glass">
         <span className="kpitch__orb">
           <Character
@@ -1158,7 +1158,7 @@ export function AdminKnowledge({ p }: { p: Platform }) {
   const profiles = on.filter((r) => r.k.profile).length;
 
   return (
-    <section className="today" aria-label="Conocimiento de marca">
+    <section className="today" aria-label="Contexto de marca">
       <p className="kn__intro">
         Las empresas conectan su sitio, su CRM y sus documentos para que Musk
         aprenda su propuesta de valor y su voz. Activa la beta empresa por
@@ -1239,7 +1239,7 @@ export function AdminKnowledge({ p }: { p: Platform }) {
                       type="button"
                       role="switch"
                       aria-checked={k.enabled}
-                      aria-label={`Beta de conocimiento para ${c.name}`}
+                      aria-label={`Beta de contexto para ${c.name}`}
                       className="ktoggle"
                       onClick={() => setBeta(c.id, !k.enabled)}
                     >

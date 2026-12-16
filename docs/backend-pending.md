@@ -70,6 +70,16 @@ Todo vive hoy en `localStorage`, con una clave por empresa (`cb.<módulo>.v1.<co
 
 **Qué no hace todavía el frontend:** los asistentes de la Oficina y los Dots son cosas distintas. Los asistentes tienen su propio aspecto (`look`, en 3D) y los Dots usan los avatares de esta sección. Unificarlos es una decisión de producto pendiente.
 
+## Keys: copiar de nuevo (decisión de producto)
+
+La empresa quiere poder **copiar una key activa en cualquier momento**, no solo al crearla. El botón "Copiar" de Integraciones → Apps ya existe y llama a:
+
+| # | Endpoint sugerido | Para qué | Qué hace el frontend mientras no exista |
+| --- | --- | --- | --- |
+| 15 | `GET /api/v1/console/keys/:id/secret` → `{ data: { secret } }` | Devolver el secreto completo de **una key activa** de la empresa que lo pide | Muestra "Tu servidor aún no permite recuperar esta key. Si la perdiste, crea una nueva." |
+
+Ojo con la seguridad: para devolverla, el backend ya no puede guardar solo un hash; tiene que guardar el secreto **cifrado** (clave de cifrado fuera de la base de datos). Reglas mínimas: solo la empresa dueña y solo si la key está activa, 403/404 en cualquier otro caso, rate limit, y una línea en el log ("copió la key X"). Al revocar, borrar el secreto. En modo demo el secreto de las keys nuevas se guarda en este navegador (`cb.keysecrets.v1`) para que la prueba funcione.
+
 ## Una cosa más que conviene arreglar
 
 El registro usa **el correo como nombre de empresa** cuando la persona no escribe uno (en el panel de admin se ve un correo como título de empresa). Sugerencia: exigir `company` no vacío en `/auth/register` o mostrar un nombre derivado del dominio.
