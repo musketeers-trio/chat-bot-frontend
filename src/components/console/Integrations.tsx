@@ -19,6 +19,7 @@ import {
   revokeKey,
   saveByok,
   type Company as CompanyT,
+  type ApiKey,
   type Platform,
   type Provider,
 } from "@/lib/platform";
@@ -44,6 +45,11 @@ import {
   type PanelItem,
 } from "./Flow";
 import { SkillsTab } from "./Skills";
+import { McpServersTab } from "./McpServers";
+import { ApiKeysPanel } from "./ApiKeys";
+import { keysFromBackend, listKeys } from "@/lib/keys";
+import { getSkillSource, listMcpServers, type McpServer, type SkillSource } from "@/lib/mcp";
+import { SkillSourcePicker } from "./SkillSource";
 import { ProviderLogo } from "./ProviderLogo";
 import { setScopeApp } from "./AppScope";
 import { groupOf, linkError, NEEDS_APP, patchGroup, useGraph, type Engine, type Facts, type NodeKind, type SlotKind } from "@/lib/appgraph";
@@ -58,6 +64,7 @@ type Pane =
   | { kind: "ia"; provider?: Provider }
   | { kind: "code" }
   | { kind: "skills"; create?: boolean }
+  | { kind: "mcp"; create?: boolean }
   | null;
 
 const TONE = {
@@ -67,6 +74,7 @@ const TONE = {
   rules: "#10b981",
   logs: "#0ea5e9",
   skills: "#ec4899",
+  mcp: "#f97316",
 };
 const AI_TONE: Record<Provider, string> = {
   openai: "#10a37f",
@@ -101,6 +109,12 @@ const IconPlus = ({ size = 22 }: { size?: number }) => (
     aria-hidden
   >
     <path d="M12 5v14M5 12h14" />
+  </svg>
+);
+/** MCP server: a plug */
+const IconMcp = ({ size = 22 }: { size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0V8zM12 17v4" />
   </svg>
 );
 const IconSkill = ({ size = 22 }: { size?: number }) => (
@@ -147,7 +161,9 @@ export function Integrations({
   focus: "keys" | "ia";
   onSecret: (s: { secret: string; label: string }) => void;
 }) {
-  const keys = activeKeys(keysOf(p, c.id));
+  // With a real backend the keys come from it; the prototype keeps them in this browser.
+  const [realKeys, setRealKeys] = useState<ApiKey[] | null>(null);
+  const keys = keysFromBackend() && realKeys !== null ? realKeys : activeKeys(keysOf(p, c.id));
   const ai = c.byok;
   const rulesOn =
     Object.entries(c.rules).filter(([k, v]) => k !== "extra" && v === true)
@@ -161,6 +177,9 @@ export function Integrations({
 
   // Reloaded when a sheet closes, so the node reflects what was just created or paused
   const [skills, setSkills] = useState<Skill[]>([]);
+  const [mcpServers, setMcpServers] = useState<McpServer[]>([]);
+  // How the company gives Musk its tools; null without a backend (the prototype shows both).
+  const [source, setSource] = useState<SkillSource | null>(null);
   const paneOpen = pane !== null;
   useEffect(() => {
     if (paneOpen) return;
@@ -168,11 +187,30 @@ export function Integrations({
     void listSkills().then((r) => {
       if (alive && r.ok) setSkills(r.data);
     });
+    void listMcpServers().then((r) => {
+      if (alive && r.ok) setMcpServers(r.data);
+    });
+    if (keysFromBackend()) {
+      void getSkillSource().then((r) => {
+        if (alive && r.ok) setSource(r.data);
+      });
+      void listKeys().then((r) => {
+        if (!alive || !r.ok) return;
+        setRealKeys(
+          r.data
+            .filter((k) => k.revokedAt === null)
+            .map((k) => ({ id: k.id, companyId: c.id, label: k.label, prefix: k.prefix, last4: k.last4, createdAt: k.createdAt, createdBy: k.createdBy })),
+        );
+      });
+    }
     return () => {
       alive = false;
     };
-  }, [paneOpen]);
+  }, [paneOpen, c.id]);
   const skillsOn = skills.filter((s) => s.enabled).length;
+  const mcpTools = skills.filter((s) => s.mcp).length;
+  // On MCP the skills are the tools read from the servers; on the API there are no servers.
+  const showMcp = source !== "api";
 
   // "Probar conexión": the liquid runs along the lines while it checks
   const [test, setTest] = useState<{
@@ -347,7 +385,11 @@ export function Integrations({
           "skills",
           {
             title: "Skills",
-            sub: skillsOn ? `${skillsOn} ${skillsOn === 1 ? "activa" : "activas"}${skillsAreDemo() ? " · ejemplo" : ""}` : "Sin skills activas",
+            sub: skillsOn
+              ? `${skillsOn} ${skillsOn === 1 ? "activa" : "activas"}${source === "mcp" ? " · por MCP" : ""}${skillsAreDemo() ? " · ejemplo" : ""}`
+              : source === "mcp" && mcpTools > 0
+                ? "Activa las herramientas de tu servidor"
+                : "Sin skills activas",
             icon: <IconSkill />,
             tone: TONE.skills,
             ghost: !skillsOn,
@@ -440,7 +482,9 @@ export function Integrations({
           sub: "Con una key tu app le habla a Musk. Se muestra completa solo al crearla.",
           icon: <IconKey size={22} />,
           tone: TONE.app,
-          body: (
+          body: keysFromBackend() ? (
+            <ApiKeysPanel onSecret={(s) => (onSecret(s), close())} />
+          ) : (
             <KeysPanel c={c} p={p} onSecret={(s) => (onSecret(s), close())} />
           ),
         }
@@ -468,9 +512,17 @@ export function Integrations({
               sub: "Lo que Musk puede hacer en tu app cuando alguien se lo pide en el chat.",
               icon: <IconSkill />,
               tone: TONE.skills,
-              body: <SkillsTab startNew={pane.create} />,
+              body: <SkillsTab startNew={pane.create} canCreate={source !== "mcp"} />,
             }
-          : {
+          : pane.kind === "mcp"
+            ? {
+                title: "Servidores MCP",
+                sub: "Musk lee las herramientas de tu servidor MCP y las convierte en skills.",
+                icon: <IconMcp />,
+                tone: TONE.mcp,
+                body: <McpServersTab startNew={pane.create} onOpenSkills={() => setPane({ kind: "skills" })} />,
+              }
+            : {
               title: "Conecta tu app",
               sub: "Haz la llamada desde tu servidor, nunca desde el navegador de tus usuarios.",
               icon: <IconCode />,
@@ -623,15 +675,20 @@ export function Integrations({
               title: "Skills",
               icon: <IconSkill size={19} />,
               items: [
-                {
-                  id: "skill-new",
-                  add: true,
-                  title: "Nueva skill",
-                  sub: "Algo que tu app sabe hacer",
-                  icon: <IconPlus size={18} />,
-                  tone: TONE.skills,
-                  onPick: () => setPane({ kind: "skills", create: true }),
-                },
+                // On MCP the skills come from the servers: there is nothing to make by hand.
+                ...(source === "mcp"
+                  ? []
+                  : [
+                      {
+                        id: "skill-new",
+                        add: true,
+                        title: "Nueva skill",
+                        sub: "Algo que tu app sabe hacer",
+                        icon: <IconPlus size={18} />,
+                        tone: TONE.skills,
+                        onPick: () => setPane({ kind: "skills", create: true }),
+                      },
+                    ]),
                 ...skills.map((s) => ({
                   id: s.id,
                   title: s.slug,
@@ -644,6 +701,37 @@ export function Integrations({
                 })),
               ],
             },
+            ...(showMcp
+              ? [
+                  {
+                    id: "mcp",
+                    title: "Servidores MCP",
+                    short: "MCP",
+                    icon: <IconMcp size={19} />,
+                    items: [
+                      {
+                        id: "mcp-new",
+                        add: true,
+                        title: "Conectar servidor",
+                        sub: "Una dirección, todas sus herramientas",
+                        icon: <IconPlus size={18} />,
+                        tone: TONE.mcp,
+                        onPick: () => setPane({ kind: "mcp", create: true }),
+                      },
+                      ...mcpServers.map((m) => ({
+                        id: m.id,
+                        title: m.slug,
+                        sub: m.url,
+                        icon: <IconMcp size={18} />,
+                        tone: TONE.mcp,
+                        tag: "Conectado",
+                        drop: { kind: "skills" },
+                        onPick: () => setPane({ kind: "mcp" }),
+                      })),
+                    ],
+                  },
+                ]
+              : []),
             {
               id: "ctx",
               title: "Reglas y conocimiento",
@@ -729,6 +817,8 @@ export function Integrations({
           </aside>
         )}
       </div>
+
+      {source !== null && <SkillSourcePicker value={source} onChange={setSource} />}
 
       {!wide && view && (
         <SheetFrame
