@@ -10,14 +10,15 @@ import { useSettings } from "@/lib/settings";
 import { appLogoId, useLogos } from "@/lib/company-logo";
 import { playChime, setSoundOn, useSoundOn, warmOfficeVoices } from "@/lib/office-sound";
 import { useTheme } from "../../ThemeToggle";
-import { Tabs } from "../ui";
+import { IconTrash } from "../../icons";
+import { DangerBtn, Tabs } from "../ui";
 import { useMinWidth } from "../useWide";
 import { AssistantList } from "./AssistantList";
 import { AssistantPanel } from "./AssistantPanel";
 import { Avatar } from "./Avatar";
 import { FloorNav } from "./FloorNav";
 import { Hire } from "./Hire";
-import { Activity, Dock, InboxPanel, NoticeDialog } from "./Inbox";
+import { Dock, InboxPanel, NoticeDialog } from "./Inbox";
 import { Modal } from "./Modal";
 import { areaSpot, buildLayout, hireSpot, placements, zoneSpot, type View } from "./layout";
 import { MyLook } from "./MyLook";
@@ -75,6 +76,7 @@ export function Office({ companyId, companyName, actor, apps }: { companyId: str
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [freshId, setFreshId] = useState<string | null>(null);
   const [hiring, setHiring] = useState(false);
+  const [removing, setRemoving] = useState<string | null>(null);
   const [organizing, setOrganizing] = useState(false);
   const [editingMe, setEditingMe] = useState(false);
   const myLook = useMyLook(companyId, settings.accent);
@@ -213,7 +215,6 @@ export function Office({ companyId, companyName, actor, apps }: { companyId: str
                     <span key={a.id} data-anchor={a.id} className="otag olabel" data-on={a.active} data-sel={a.id === selectedId} aria-hidden>
                       <i />
                       {a.name}
-                      {a.active && busyIds.has(a.id) ? <Activity a={a} reduced={reduced} /> : <em>{stateOf(a)}</em>}
                     </span>
                   ))}
                   {visible
@@ -295,7 +296,7 @@ export function Office({ companyId, companyName, actor, apps }: { companyId: str
                     </>
                   ) : (
                     <>
-                      <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> caminar · doble clic para ir · arrastra para girar · clic derecho para mover · rueda para acercar
+                      <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> caminar · doble clic para ir · arrastra para mover · Shift o clic derecho para girar · rueda o pellizco para acercar
                     </>
                   )}
                 </p>
@@ -323,7 +324,7 @@ export function Office({ companyId, companyName, actor, apps }: { companyId: str
 
   const selEl = (
       selected && !inboxOpen && (
-        <Modal side title={selected.name} subtitle={[selected.role, seatLabel(config, selected)].filter(Boolean).join(" · ")} icon={<Avatar look={selected.look} initial={initial} size={56} label={selected.name} />} onClose={() => setSelectedId(null)} labelId="card-title">
+        <Modal side title={selected.name} subtitle={[selected.role, seatLabel(config, selected)].filter(Boolean).join(" · ")} icon={<Avatar look={selected.look} initial={initial} size={56} label={selected.name} />} onClose={() => setSelectedId(null)} labelId="card-title" action={<button type="button" className="tool tool--danger" aria-label={`Quitar a ${selected.name}`} data-tip={`Quitar a ${selected.name}|Libera su puesto y borra su configuración`} data-tip-pos="bottom" onClick={() => setRemoving(selected.id)}><IconTrash size={18} /></button>}>
           <AssistantPanel
             key={selected.id}
             a={selected}
@@ -341,12 +342,25 @@ export function Office({ companyId, companyName, actor, apps }: { companyId: str
             onCloseOrder={(id) => setOrderStatus(companyId, id, "hecha", actor)}
             onChange={(p) => update(selected.id, p)}
             onOrder={(t) => order(selected.id, t)}
-            onRemove={() => (remove(selected.id), setSelectedId(null))}
+            onRemove={() => setRemoving(selected.id)}
             onHistory={() => (setFilterId(selected.id), setSelectedId(null), setTab("historial"))}
           />
         </Modal>
       )
   );
+
+  const toRemove = removing ? list.find((x) => x.id === removing) : null;
+  const removeEl = toRemove ? (
+    <Modal title={`¿Quitar a ${toRemove.name}?`} subtitle="Esta acción no se puede deshacer" icon={<Avatar look={toRemove.look} initial={initial} size={56} label={toRemove.name} />} onClose={() => setRemoving(null)} labelId="remove-title">
+      <p className="text-sm text-muted">Se borra su configuración y su historial de avisos, y su puesto queda libre para otro asistente.</p>
+      <div className="mt-5 flex justify-end gap-2">
+        <button type="button" className="cbtn" autoFocus onClick={() => setRemoving(null)}>
+          Cancelar
+        </button>
+        <DangerBtn onClick={() => (remove(toRemove.id), setRemoving(null), setSelectedId(null))}>Sí, quitar a {toRemove.name}</DangerBtn>
+      </div>
+    </Modal>
+  ) : null;
 
   const wideEl = wide ? (
       <div className="owork">
@@ -503,7 +517,7 @@ export function Office({ companyId, companyName, actor, apps }: { companyId: str
 
 
         {selEl}
-        {selEl}
+        {removeEl}
       {hiring && <Hire list={list} cfg={config} preferred={free} initial={initial} onCancel={() => setHiring(false)} onHire={onHire} />}
         {editingMe && <MyLook look={myLook} initial={initial} onSave={(l) => (saveMyLook(companyId, l), setEditingMe(false))} onClose={() => setEditingMe(false)} />}
         {organizing && <OrganizeDialog companyId={companyId} byApp={!!apps} only={apps && mode === "solo" ? view.focus : undefined} cfg={config} list={list} ops={{ addFloor, renameFloor, setCommons, setFloorEnv, addArea, updateArea, removeArea, removeFloor }} onClose={() => setOrganizing(false)} />}
@@ -635,6 +649,8 @@ export function Office({ companyId, companyName, actor, apps }: { companyId: str
           <InboxPanel notices={notices} list={list} cfg={config} onOpen={setNoticeId} onGo={(id) => (setInboxOpen(false), select(id), goTo(id))} />
         </Modal>
       )}
+      {selEl}
+      {removeEl}
       {hiring && <Hire list={list} cfg={config} preferred={free} initial={initial} onCancel={() => setHiring(false)} onHire={onHire} />}
       {editingMe && <MyLook look={myLook} initial={initial} onSave={(l) => (saveMyLook(companyId, l), setEditingMe(false))} onClose={() => setEditingMe(false)} />}
       {organizing && <OrganizeDialog companyId={companyId} byApp={!!apps} only={apps && mode === "solo" ? view.focus : undefined} cfg={config} list={list} ops={{ addFloor, renameFloor, setCommons, setFloorEnv, addArea, updateArea, removeArea, removeFloor }} onClose={() => setOrganizing(false)} />}

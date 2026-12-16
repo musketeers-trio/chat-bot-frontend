@@ -181,7 +181,7 @@ function Rig({ lay, cam, reduced, cmd, live, px }: { lay: Layout; cam: MutableRe
         const dy = e.clientY - p.y;
         if (mode === "turn") {
           c.spin(-dx * 0.008);
-          c.polar = Math.min(1.25, Math.max(0.5, c.polar + dy * 0.004));
+          c.polar = Math.min(1.25, Math.max(0.5, c.polar - dy * 0.004));
         } else panBy(dx, dy);
         invalidate();
       }
@@ -201,7 +201,7 @@ function Rig({ lay, cam, reduced, cmd, live, px }: { lay: Layout; cam: MutableRe
         c.moved = false;
         sx = e.clientX;
         sy = e.clientY;
-        mode = e.button === 2 || e.button === 1 || e.shiftKey ? "pan" : "turn";
+        mode = e.button === 2 || e.button === 1 || e.shiftKey || e.altKey ? "turn" : "pan";
         window.addEventListener("pointermove", move);
         window.addEventListener("pointerup", up);
         window.addEventListener("pointercancel", up);
@@ -215,7 +215,13 @@ function Rig({ lay, cam, reduced, cmd, live, px }: { lay: Layout; cam: MutableRe
     };
     const wheel = (e: WheelEvent) => {
       e.preventDefault();
-      c.zoomBy(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0016)));
+      // Pinch on a trackpad (or Ctrl + wheel) zooms; two fingers sliding on a trackpad move the scene; a mouse wheel zooms.
+      const trackpad = !e.ctrlKey && (e.deltaX !== 0 || !Number.isInteger(e.deltaY));
+      if (trackpad) {
+        panBy(-e.deltaX, -e.deltaY);
+      } else {
+        c.zoomBy(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0016)));
+      }
       invalidate();
     };
     const menu = (e: Event) => e.preventDefault();

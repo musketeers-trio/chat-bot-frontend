@@ -7,7 +7,7 @@ import { IconX } from "../../icons";
 const FOCUSABLE = 'button:not(:disabled), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
 
 /** A dialog: closes with Esc or a click outside, keeps Tab inside, and gives focus back to what opened it. */
-export function Modal({ title, subtitle, onClose, children, wide = false, labelId, icon, side = false }: { side?: boolean; icon?: ReactNode; title: string; subtitle?: string; onClose: () => void; children: ReactNode; wide?: boolean; labelId: string }) {
+export function Modal({ title, subtitle, onClose, children, wide = false, labelId, icon, side = false, action }: { action?: ReactNode; side?: boolean; icon?: ReactNode; title: string; subtitle?: string; onClose: () => void; children: ReactNode; wide?: boolean; labelId: string }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
@@ -43,6 +43,7 @@ export function Modal({ title, subtitle, onClose, children, wide = false, labelI
             </h2>
             {subtitle && <p className="text-sm text-muted">{subtitle}</p>}
           </div>
+          {action}
           <button type="button" onClick={onClose} className="tool" aria-label="Cerrar" data-tip="Cerrar" data-tip-pos="left">
             <IconX size={18} />
           </button>

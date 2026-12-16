@@ -457,3 +457,11 @@
 /* El hover de un tooltip dentro de la oficina no debe subir el slab completo (tapaba los controles flotantes) */
 .office.glass:has([data-tip]:hover),
 .office.glass:has([data-tip]:focus-visible) { z-index: auto; }
+
+/* trash in the drawer header: quiet until you reach for it */
+.tool--danger {
+  color: var(--danger, #e5484d);
+}
+.tool--danger:hover {
+  background: color-mix(in oklab, var(--danger, #e5484d) 14%, transparent);
+}

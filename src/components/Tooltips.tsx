@@ -106,13 +106,25 @@ export function Tooltips() {
     x = Math.min(Math.max(x, EDGE), Math.max(EDGE, vw - w - EDGE));
     y = Math.min(Math.max(y, EDGE), Math.max(EDGE, vh - h - EDGE));
     b.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+    // The arrow points at the middle of what the tip is about.
+    b.dataset.pos = p;
+    b.style.setProperty("--ax", `${Math.round(Math.min(Math.max(r.left + r.width / 2 - x, 14), w - 14))}px`);
+    b.style.setProperty("--ay", `${Math.round(Math.min(Math.max(r.top + r.height / 2 - y, 12), h - 12))}px`);
     b.style.visibility = "visible";
   }, [tip]);
 
   if (!tip) return null;
+  // "Title|what it does": the first line stands out, the second is the quiet explanation.
+  const [title, hint] = tip.text.split("|");
   return createPortal(
     <div ref={box} role="tooltip" className="tip-pop" style={{ visibility: "hidden" }}>
-      {tip.text}
+      <div className="tip-pop__in">
+        <i aria-hidden />
+        <span>
+          <b>{title}</b>
+          {hint && <small>{hint}</small>}
+        </span>
+      </div>
     </div>,
     document.body,
   );

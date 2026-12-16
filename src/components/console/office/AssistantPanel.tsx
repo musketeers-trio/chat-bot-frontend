@@ -24,7 +24,6 @@ const Block = ({ title, children }: { title: string; children: React.ReactNode }
 export function AssistantPanel({ a, cfg, list, notice, onOpenNotice, onSimulate, onMove, onFind, env, initial, events, pending, onCloseOrder, onChange, onOrder, onRemove, onHistory }: { a: Assistant; cfg: OfficeConfig; list: Assistant[]; notice: Notice | null; onOpenNotice: () => void; onSimulate: () => void; onMove: (s: Seat) => void; onFind: () => void; env: Env; initial: string; events: TraceEvent[]; pending: number; onCloseOrder: (id: string) => void; onChange: (p: Patch) => void; onOrder: (text: string) => void; onRemove: () => void; onHistory: () => void }) {
   const [name, setName] = useState(a.name);
   const [voiceOpen, setVoiceOpen] = useState(false);
-  const [confirm, setConfirm] = useState(false);
   const [order, setOrder] = useState("");
   const [moving, setMoving] = useState(false);
   const [view, setView] = useState<"actividad" | "ajustes">("actividad");
@@ -207,25 +206,9 @@ export function AssistantPanel({ a, cfg, list, notice, onOpenNotice, onSimulate,
       </Block>
 
       <Block title="Quitar de la oficina">
-        {!confirm ? (
-          <DangerBtn className="self-start" onClick={() => setConfirm(true)}>
-            Quitar a {a.name}
-          </DangerBtn>
-        ) : (
-          <div className="rounded-2xl border border-[var(--danger,#e5484d)] p-3.5" role="alert">
-            <p className="text-sm">
-              Se borra su configuración y su puesto queda libre. <b>No se puede deshacer.</b>
-            </p>
-            <div className="mt-3 flex gap-2">
-              <button type="button" className="cbtn" onClick={() => setConfirm(false)}>
-                Cancelar
-              </button>
-              <button type="button" className="cbtn !bg-[var(--danger,#e5484d)] !text-white" onClick={onRemove}>
-                Sí, quitar a {a.name}
-              </button>
-            </div>
-          </div>
-        )}
+        <DangerBtn className="self-start" onClick={onRemove}>
+          Quitar a {a.name}
+        </DangerBtn>
       </Block>
         </>
       )}
