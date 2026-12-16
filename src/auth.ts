@@ -44,7 +44,9 @@ const demoLogin = process.env.NEXT_PUBLIC_DEMO_LOGIN === "1" && process.env.NODE
 async function backendLogin(email: string, password: string): Promise<Identity | null> {
   if (demoLogin) {
     if (!email.includes("@") || password.length < 8) return null;
-    return { id: `demo-${email.toLowerCase()}`, email, company: "Demo", role: "company" };
+    // Design-only: the team's addresses open the super admin panel, everybody else is a company.
+    const team = /@musk\.ai$/i.test(email);
+    return { id: `demo-${email.toLowerCase()}`, email, company: team ? "" : "Demo", role: team ? "super" : "company" };
   }
   try {
     const { user, company } = await backendCall<BackendAccount>("/auth/login", { body: { email, password } });
