@@ -192,7 +192,7 @@ function Person({ a, seed }: { a: Assistant; seed: number }) {
   );
 }
 
-function Desk({ x, z, t, person, seed, lit }: { x: number; z: number; t: Theme; person?: Assistant; seed: number; lit: boolean }) {
+function Desk({ x, z, t, person, seed, lit }: { x: number; z: number; t: Theme; person?: boolean; seed: number; lit: boolean }) {
   return (
     <group position={[x, 0, z]}>
       <Bx p={[0, 0.72, 0]} s={[1.3, 0.07, 0.65]} c={t.desk} />
@@ -204,7 +204,45 @@ function Desk({ x, z, t, person, seed, lit }: { x: number; z: number; t: Theme; 
       {/* chair */}
       <Bx p={[0, 0.34, 0.62]} s={[0.46, 0.08, 0.46]} c={t.chair} />
       <Bx p={[0, 0.68, 0.84]} s={[0.46, 0.5, 0.06]} c={t.chair} />
-      <group position={[0, 0, 0.62]}>{person ? <Person a={person} seed={seed} /> : <Ghost seed={seed} />}</group>
+      {!person && (
+        <group position={[0, 0, 0.62]}>
+          <Ghost seed={seed} />
+        </group>
+      )}
+    </group>
+  );
+}
+
+/** Works at the desk for a while, then walks to the lounge next door, wanders, and comes back. */
+function Walker({ a, from, to, seed }: { a: Assistant; from: V3; to: V3; seed: number }) {
+  const ref = useRef<THREE.Group>(null);
+  useFrame(({ clock }) => {
+    const g = ref.current;
+    if (!g) return;
+    const ph = (clock.elapsedTime * 0.055 + seed * 0.37) % 1;
+    const sm = (k: number) => k * k * (3 - 2 * k);
+    let x: number, z: number, sit = 0, face = Math.PI;
+    if (ph < 0.4) {
+      [x, z, sit] = [from[0], from[2], 1];
+    } else if (ph < 0.5) {
+      const k = sm((ph - 0.4) / 0.1);
+      [x, z] = [from[0] + (to[0] - from[0]) * k, from[2] + (to[2] - from[2]) * k];
+      face = Math.atan2(to[0] - from[0], to[2] - from[2]);
+    } else if (ph < 0.9) {
+      const s = clock.elapsedTime * 0.5 + seed;
+      [x, z] = [to[0] + Math.sin(s) * 1.1, to[2] + Math.sin(s * 0.7 + 1) * 0.6];
+      face = Math.atan2(Math.cos(s) * 1.1, Math.cos(s * 0.7 + 1) * 0.42);
+    } else {
+      const k = sm((ph - 0.9) / 0.1);
+      [x, z] = [to[0] + (from[0] - to[0]) * k, to[2] + (from[2] - to[2]) * k];
+      face = Math.atan2(from[0] - to[0], from[2] - to[2]);
+    }
+    g.position.set(x, from[1] - sit * 0.14 + (sit ? 0 : Math.abs(Math.sin(clock.elapsedTime * 7 + seed)) * 0.05), z);
+    g.rotation.y = face;
+  });
+  return (
+    <group ref={ref}>
+      <Person a={a} seed={seed} />
     </group>
   );
 }
@@ -349,7 +387,7 @@ function Room({ x, wall, t, env, workspace, desks, people, lit, i, stripes }: { 
           {Array.from({ length: shown }, (_, k) => {
             const col = k % 2;
             const row = Math.floor(k / 2);
-            return <Desk key={k} x={(col ? 1 : -1) * 1.05} z={-1.3 + row * 1.9} t={t} person={people[k]} seed={i * 7 + k} lit={lit} />;
+            return <Desk key={k} x={(col ? 1 : -1) * 1.05} z={-1.3 + row * 1.9} t={t} person={!!people[k]} seed={i * 7 + k} lit={lit} />;
           })}
           <Lamp p={[RW / 2 - 0.4, 0, -D / 2 + 0.6]} />
           <Plant p={[-RW / 2 + 0.4, 0, -D / 2 + 0.55]} />
@@ -411,6 +449,13 @@ function Floor({ i, cfg, list, focus, onPick, tex }: { i: number; cfg: OfficeCon
           </mesh>
         </group>
       ))}
+      {people.slice(0, 4).map((a, k) => {
+        const col = k % 2;
+        const row = Math.floor(k / 2);
+        const from: V3 = [xA + (col ? 1 : -1) * 1.05, SLAB, -1.3 + row * 1.9 + 0.62];
+        const to: V3 = [xB + (k % 2 ? 0.3 : -0.3), SLAB, 0.9 + (k % 3) * 0.2];
+        return <Walker key={a.id} a={a} from={from} to={to} seed={i * 5 + k} />;
+      })}
       <Label text={f.name} sub={`${people.length}/${desks}`} w={3.2} h={0.36} position={[xA + 0.5, SLAB / 2, D / 2 + 0.17]} on={lit} />
     </group>
   );

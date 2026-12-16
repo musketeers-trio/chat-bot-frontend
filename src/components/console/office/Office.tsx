@@ -48,7 +48,7 @@ export function Office({ companyId, companyName, actor, apps }: { companyId: str
   const reduced = useReducedMotion();
   const [gl] = useState(() => canWebGL());
   const [tab, setTab] = useState<Tab>(() => (gl && !window.matchMedia("(max-width: 767px)").matches ? "oficina" : "lista"));
-  const [mode, setMode] = useState<View["mode"]>("solo");
+  const [mode, setMode] = useState<View["mode"]>(apps && apps.length > 1 ? "all" : "solo");
   const [focus, setFocus] = useState(0);
   const [cmd, setCmd] = useState<SceneCmd>({ n: 0, kind: "fit" });
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -294,7 +294,7 @@ export function Office({ companyId, companyName, actor, apps }: { companyId: str
                 {list.length} de {capacity} puestos
               </p>
             </div>
-            <button type="button" className="cbtn cbtn--primary" disabled={full} onClick={() => setHiring(true)} data-tip={full ? "Todos los puestos están ocupados: agrega puestos en «Editar piso»" : undefined} data-tip-pos="bottom" data-tip-align="end">
+            <button type="button" className="cbtn cbtn--primary" disabled={full} onClick={() => setHiring(true)} data-tip={full ? "Todos los puestos están ocupados: agrega puestos en «Editar oficina»" : undefined} data-tip-pos="bottom" data-tip-align="end">
               + Contratar
             </button>
           </div>
@@ -334,13 +334,13 @@ export function Office({ companyId, companyName, actor, apps }: { companyId: str
 
         <section className="omain" aria-label="Tu oficina">
           <div className="otool">
-            <Tabs<Tab> label="Cómo ver tu oficina" value={tabNow} onChange={setTab} tabs={[...(gl ? [{ id: "oficina" as const, label: "Piso" }, ...(apps ? [{ id: "edificio" as const, label: "Edificio" }] : [])] : [{ id: "lista" as const, label: "Lista" }]), { id: "historial", label: "Historial" }]} />
+            <Tabs<Tab> label="Cómo ver tu oficina" value={tabNow} onChange={setTab} tabs={[...(gl ? [{ id: "oficina" as const, label: "Oficinas" }, ...(apps ? [{ id: "edificio" as const, label: "Edificio" }] : [])] : [{ id: "lista" as const, label: "Lista" }]), { id: "historial", label: "Historial" }]} />
             <div className="otool__right">
               {tabNow !== "historial" && (
                 <>
                   <label className="otool__env">
-                    <span id="env-label">Ambiente{floors > 1 && mode === "solo" ? ` de ${focusName}` : ""}</span>
-                    <select id="env-select" aria-labelledby="env-label" className="input" value={viewEnv} onChange={(e) => setFloorEnv(view.focus, e.target.value as Env)}>
+                    <span id="env-label">{mode === "all" && floors > 1 ? "Ambiente" : `Ambiente${floors > 1 ? ` de ${focusName}` : ""}`}</span>
+                    <select id="env-select" aria-labelledby="env-label" className="input" value={viewEnv} disabled={mode === "all" && floors > 1} onChange={(e) => setFloorEnv(view.focus, e.target.value as Env)}>
                       {ENV_GROUPS.map((g) => (
                         <optgroup key={g.label} label={g.label}>
                           {g.ids.map((e) => (
@@ -352,8 +352,8 @@ export function Office({ companyId, companyName, actor, apps }: { companyId: str
                       ))}
                     </select>
                   </label>
-                  <button type="button" className="cbtn" onClick={() => setOrganizing(true)} data-tip="Puestos, áreas y zonas de este piso" data-tip-pos="bottom" data-tip-align="end">
-                    {apps ? "Editar piso" : "Organizar"}
+                  <button type="button" className="cbtn" onClick={() => setOrganizing(true)} data-tip="Puestos, áreas y zonas de esta oficina" data-tip-pos="bottom" data-tip-align="end">
+                    {apps ? "Editar oficina" : "Organizar"}
                   </button>
                 </>
               )}
@@ -452,7 +452,7 @@ export function Office({ companyId, companyName, actor, apps }: { companyId: str
 
         {hiring && <Hire list={list} cfg={config} preferred={free} initial={initial} onCancel={() => setHiring(false)} onHire={onHire} />}
         {editingMe && <MyLook look={myLook} initial={initial} onSave={(l) => (saveMyLook(companyId, l), setEditingMe(false))} onClose={() => setEditingMe(false)} />}
-        {organizing && <OrganizeDialog only={apps ? view.focus : undefined} cfg={config} list={list} ops={{ addFloor, renameFloor, setZones, addArea, updateArea, removeArea, removeFloor }} onClose={() => setOrganizing(false)} />}
+        {organizing && <OrganizeDialog byApp={!!apps} only={apps && mode === "solo" ? view.focus : undefined} cfg={config} list={list} ops={{ addFloor, renameFloor, setZones, addArea, updateArea, removeArea, removeFloor }} onClose={() => setOrganizing(false)} />}
         {noticeOpen && <NoticeDialog notice={noticeOpen} a={list.find((a) => a.id === noticeOpen.assistantId)} initial={initial} onAnswer={answer} onClose={() => setNoticeId(null)} onGo={() => (setNoticeId(null), select(noticeOpen.assistantId), goTo(noticeOpen.assistantId))} />}
       </div>
   ) : null;
@@ -469,7 +469,7 @@ export function Office({ companyId, companyName, actor, apps }: { companyId: str
             value={tab}
             onChange={setTab}
             tabs={[
-              ...(gl ? [{ id: "oficina" as const, label: "Piso" }, ...(apps ? [{ id: "edificio" as const, label: "Edificio" }] : [])] : []),
+              ...(gl ? [{ id: "oficina" as const, label: "Oficinas" }, ...(apps ? [{ id: "edificio" as const, label: "Edificio" }] : [])] : []),
               { id: "lista", label: "Lista", badge: list.length || undefined },
               { id: "historial", label: "Historial" },
             ]}
@@ -482,7 +482,7 @@ export function Office({ companyId, companyName, actor, apps }: { companyId: str
           <button type="button" className="cbtn" onClick={() => setInboxOpen((o) => !o)} aria-pressed={inboxOpen}>
             Te toca{open.length > 0 && <b className="ml-1.5 rounded-full bg-[#ef4444] px-1.5 text-[12px] text-white">{open.length}</b>}
           </button>
-          <button type="button" className="cbtn cbtn--primary glass-pill" disabled={full} onClick={() => setHiring(true)} data-tip={full ? "Todos los puestos están ocupados: agrega puestos en «Editar piso»" : undefined} data-tip-pos="bottom" data-tip-align="end">
+          <button type="button" className="cbtn cbtn--primary glass-pill" disabled={full} onClick={() => setHiring(true)} data-tip={full ? "Todos los puestos están ocupados: agrega puestos en «Editar oficina»" : undefined} data-tip-pos="bottom" data-tip-align="end">
             Contratar
           </button>
         </div>
@@ -493,9 +493,9 @@ export function Office({ companyId, companyName, actor, apps }: { companyId: str
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-sm text-muted" id="env-label">
-                Ambiente{floors > 1 && mode === "solo" ? ` de ${focusName}` : ""}
+                {mode === "all" && floors > 1 ? "Ambiente" : `Ambiente${floors > 1 ? ` de ${focusName}` : ""}`}
               </span>
-              <select id="env-select" aria-labelledby="env-label" className="input !h-9 !w-auto !py-1.5 !pr-12" value={viewEnv} onChange={(e) => setFloorEnv(view.focus, e.target.value as Env)}>
+              <select id="env-select" aria-labelledby="env-label" className="input !h-9 !w-auto !py-1.5 !pr-12" value={viewEnv} disabled={mode === "all" && floors > 1} onChange={(e) => setFloorEnv(view.focus, e.target.value as Env)}>
                 {ENV_GROUPS.map((g) => (
                   <optgroup key={g.label} label={g.label}>
                     {g.ids.map((e) => (
@@ -510,7 +510,7 @@ export function Office({ companyId, companyName, actor, apps }: { companyId: str
             </div>
             <div className="flex items-center gap-2">
               <button type="button" className="cbtn" onClick={() => setOrganizing(true)}>
-                {apps ? "Editar piso" : "Organizar pisos y áreas"}
+                {apps ? "Editar oficina" : "Organizar pisos y áreas"}
               </button>
               <span className="text-[13px] text-subtle">
                 {floors} {floors === 1 ? "piso" : "pisos"} · {totalDesks(config)} puestos
@@ -612,7 +612,7 @@ export function Office({ companyId, companyName, actor, apps }: { companyId: str
       )}
       {hiring && <Hire list={list} cfg={config} preferred={free} initial={initial} onCancel={() => setHiring(false)} onHire={onHire} />}
       {editingMe && <MyLook look={myLook} initial={initial} onSave={(l) => (saveMyLook(companyId, l), setEditingMe(false))} onClose={() => setEditingMe(false)} />}
-      {organizing && <OrganizeDialog only={apps ? view.focus : undefined} cfg={config} list={list} ops={{ addFloor, renameFloor, setZones, addArea, updateArea, removeArea, removeFloor }} onClose={() => setOrganizing(false)} />}
+      {organizing && <OrganizeDialog byApp={!!apps} only={apps && mode === "solo" ? view.focus : undefined} cfg={config} list={list} ops={{ addFloor, renameFloor, setZones, addArea, updateArea, removeArea, removeFloor }} onClose={() => setOrganizing(false)} />}
       {noticeOpen && <NoticeDialog notice={noticeOpen} a={list.find((a) => a.id === noticeOpen.assistantId)} initial={initial} onAnswer={answer} onClose={() => setNoticeId(null)} onGo={() => (setNoticeId(null), select(noticeOpen.assistantId), goTo(noticeOpen.assistantId))} />}
     </div>
   );

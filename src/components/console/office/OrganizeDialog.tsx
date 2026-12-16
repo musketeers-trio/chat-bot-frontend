@@ -27,7 +27,7 @@ const round = "grid size-8 place-items-center rounded-full border border-line bg
  * Floors, areas and desks. Nothing here deletes a person: whatever would leave someone without a desk
  * first shows who moves where and asks, and if there is no room it says so and does nothing.
  */
-export function OrganizeDialog({ cfg, list, ops, onClose, only }: { cfg: OfficeConfig; list: Assistant[]; ops: Ops; onClose: () => void; /** Edit just this floor (floors that follow an app are not added or removed here) */ only?: number }) {
+export function OrganizeDialog({ cfg, list, ops, onClose, only, byApp }: { byApp?: boolean; cfg: OfficeConfig; list: Assistant[]; ops: Ops; onClose: () => void; /** Edit just this floor (floors that follow an app are not added or removed here) */ only?: number }) {
   const [ask, setAsk] = useState<Vacate | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const plan = ask ? planVacate(cfg, list, ask) : null;
@@ -81,7 +81,7 @@ export function OrganizeDialog({ cfg, list, ops, onClose, only }: { cfg: OfficeC
   );
 
   return (
-    <Modal title={only !== undefined ? `Editar ${cfg.floors[only]?.name ?? "piso"}` : "Organizar la oficina"} subtitle={only !== undefined ? "Puestos, áreas y zonas de este piso. Todo cambio queda en el historial." : "Pisos, áreas y puestos. Todo cambio queda en el historial."} onClose={onClose} wide labelId="org-title">
+    <Modal title={only !== undefined ? `Editar ${cfg.floors[only]?.name ?? "oficina"}` : "Organizar la oficina"} subtitle={only !== undefined ? "Puestos, áreas y zonas de esta oficina. Todo cambio queda en el historial." : "Pisos, áreas y puestos. Todo cambio queda en el historial."} onClose={onClose} wide labelId="org-title">
       <div className="grid gap-4">
         {cfg.floors.map((f, fi) => only !== undefined && fi !== only ? null : (
           <section key={fi} className="grid gap-3 rounded-2xl border border-line bg-[var(--glass-solid)] p-3.5" aria-label={f.name}>
@@ -148,10 +148,10 @@ export function OrganizeDialog({ cfg, list, ops, onClose, only }: { cfg: OfficeC
         )}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            {only === undefined && <button type="button" className="cbtn" disabled={cfg.floors.length >= MAX_FLOORS} onClick={() => (setMsg(null), ops.addFloor())}>
+            {only === undefined && !byApp && <button type="button" className="cbtn" disabled={cfg.floors.length >= MAX_FLOORS} onClick={() => (setMsg(null), ops.addFloor())}>
               + Agregar piso
             </button>}
-            {only === undefined && cfg.floors.length >= MAX_FLOORS && <span className="ml-2 text-[13px] text-subtle">Hasta {MAX_FLOORS} pisos</span>}
+            {only === undefined && !byApp && cfg.floors.length >= MAX_FLOORS && <span className="ml-2 text-[13px] text-subtle">Hasta {MAX_FLOORS} pisos</span>}
           </div>
           <button type="button" className="cbtn cbtn--primary glass-pill" onClick={onClose}>
             Listo

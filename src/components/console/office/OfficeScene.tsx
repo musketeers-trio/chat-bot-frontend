@@ -4,7 +4,7 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { OrthographicCamera } from "@react-three/drei";
 import { useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 import * as THREE from "three";
-import { areaInfo, seatKey, type Assistant, type Env } from "@/lib/assistants";
+import { areaInfo, envOf, seatKey, type Assistant, type Env } from "@/lib/assistants";
 import { B, Cam, Studs, To, type Live } from "./bricks";
 import { PERSON, SEAT, SINK, blocked, deskAt, findPath, obstacles, slide, type FloorPlan, type Layout, type Place, type Rect, type Spot } from "./layout";
 import { ArmsSit, ArmsStand, Cup, Face, LegsSit, LegsStand, Scarf, Torso, turnTo, useBadge } from "./Minifig";
@@ -711,7 +711,7 @@ export default function OfficeScene({ list, busyIds, waitingIds, layout: lay, en
         const o = lay.origin(f);
         return (
           <group key={f}>
-            <Floor env={env} plan={plan} ox={o.x} oz={o.z} accent={accent} cam={cam} />
+            <Floor env={envOf(cfg, f)} plan={plan} ox={o.x} oz={o.z} accent={accent} cam={cam} />
             {/* Double-click anywhere on the floor to walk there. */}
             <mesh position={[o.x, 0.12, o.z]} rotation={[-Math.PI / 2, 0, 0]} onDoubleClick={(e) => (e.stopPropagation(), nav.go(f, e.point.x - o.x, e.point.z - o.z))}>
               <planeGeometry args={[plan.w, plan.d]} />
@@ -721,7 +721,7 @@ export default function OfficeScene({ list, busyIds, waitingIds, layout: lay, en
               Array.from({ length: ap.desks }, (_, slot) => {
                 const d = deskAt(ap, slot);
                 const a = bySeat.get(seatKey({ areaId: ap.id, slot }));
-                return <Desk key={`${ap.id}:${slot}`} x={o.x + d.x} z={o.z + d.z} tint={a && busyIds.has(a.id) && a.active ? a.look.shirt : null} t={t} />;
+                return <Desk key={`${ap.id}:${slot}`} x={o.x + d.x} z={o.z + d.z} tint={a && busyIds.has(a.id) && a.active ? a.look.shirt : null} t={THEME[envOf(cfg, f)]} />;
               }),
             )}
           </group>
