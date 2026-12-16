@@ -35,6 +35,11 @@ export function Hire({ list, cfg, preferred, initial, onCancel, onHire }: { list
   const [instructions, setInstructions] = useState("");
   const [voice, setVoice] = useState<"f" | "m" | null>(null);
   const box = useRef<HTMLDivElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+  // Every step starts at its top.
+  useEffect(() => {
+    body.current?.scrollTo({ top: 0 });
+  }, [step]);
 
   // Focus goes in when it opens and back to whatever opened it when it closes.
   useEffect(() => {
@@ -75,7 +80,7 @@ export function Hire({ list, cfg, preferred, initial, onCancel, onHire }: { list
         }
       }}
     >
-      <div ref={box} role="dialog" aria-modal="true" aria-labelledby="hire-title" className="glass panel max-h-[92vh] w-full max-w-2xl overflow-y-auto">
+      <div ref={box} role="dialog" aria-modal="true" aria-labelledby="hire-title" className="glass panel flex max-h-[92vh] min-h-[min(640px,92vh)] w-full max-w-2xl flex-col">
         <header className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
             <div>
@@ -92,12 +97,32 @@ export function Hire({ list, cfg, preferred, initial, onCancel, onHire }: { list
           </button>
         </header>
 
-        <div className="mt-5 grid gap-4">
+        <div ref={body} className="mt-5 grid min-h-0 flex-1 content-start gap-4 overflow-y-auto pr-1">
           {step === 0 && (
             <>
               {cfg.floors.length > 1 && (
                 <div role="radiogroup" aria-label="Oficina del asistente" className="grid gap-1.5">
                   <p className="text-sm font-medium">¿Para qué oficina?</p>
+                  {cfg.floors.length > 4 ? (
+                    <select
+                      aria-label="Oficina del asistente"
+                      className="input !py-2.5"
+                      value={seat ? (areaInfo(cfg, seat.areaId)?.floor ?? 0) : 0}
+                      onChange={(e) => {
+                        const s = freeSeats(cfg, list).find((x) => x.floor === Number(e.target.value));
+                        if (s) setSeat(s);
+                      }}
+                    >
+                      {cfg.floors.map((f, i) => {
+                        const n = freeSeats(cfg, list).filter((s) => s.floor === i).length;
+                        return (
+                          <option key={i} value={i} disabled={!n}>
+                            {f.name} · {n ? `${n} libres` : "llena"}
+                          </option>
+                        );
+                      })}
+                    </select>
+                  ) : (
                   <div className="flex flex-wrap gap-2">
                     {cfg.floors.map((f, i) => {
                       const spots = freeSeats(cfg, list).filter((s) => s.floor === i);
@@ -118,6 +143,7 @@ export function Hire({ list, cfg, preferred, initial, onCancel, onHire }: { list
                       );
                     })}
                   </div>
+                  )}
                 </div>
               )}
               <div role="radiogroup" aria-label="Puestos sugeridos" className="flex flex-wrap gap-2">
@@ -224,7 +250,7 @@ export function Hire({ list, cfg, preferred, initial, onCancel, onHire }: { list
           )}
         </div>
 
-        <footer className="mt-6 flex items-center justify-between gap-3">
+        <footer className="mt-4 flex items-center justify-between gap-3 border-t border-line pt-4">
           <button type="button" className="cbtn" onClick={() => (step === 0 ? onCancel() : setStep(step - 1))}>
             {step === 0 ? "Cancelar" : "Atrás"}
           </button>
