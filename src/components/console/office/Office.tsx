@@ -8,10 +8,10 @@ import { answerNotice, raiseNotice, sampleNotice, useInbox } from "@/lib/office-
 import { pendingByAssistant, setOrderStatus, useTrace } from "@/lib/office-trace";
 import { useSettings } from "@/lib/settings";
 import { appLogoId, useLogos } from "@/lib/company-logo";
+import { playChime, setSoundOn, useSoundOn } from "@/lib/office-sound";
 import { useTheme } from "../../ThemeToggle";
 import { Tabs } from "../ui";
 import { useMinWidth } from "../useWide";
-import { IconX } from "../../icons";
 import { AssistantList } from "./AssistantList";
 import { AssistantPanel } from "./AssistantPanel";
 import { Avatar } from "./Avatar";
@@ -42,6 +42,13 @@ export function Office({ companyId, companyName, actor, apps }: { companyId: str
   // Whoever has an open order is at work; everyone else has nothing to do and goes to the common areas by themselves.
   const busyIds = useMemo(() => new Set(list.filter((a) => a.active && pending.has(a.id)).map((a) => a.id)), [list, pending]);
   const open = useMemo(() => notices.filter((n) => n.status === "abierto" && list.some((a) => a.id === n.assistantId)), [notices, list]);
+  // A new notice: a short chime (the hand goes up in the scene). The ones already there on load stay quiet.
+  const heard = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    const ids = new Set(open.map((n) => n.id));
+    if (heard.current && [...ids].some((id) => !heard.current!.has(id))) playChime();
+    heard.current = ids;
+  }, [open]);
   const waitingIds = useMemo(() => new Set(open.map((n) => n.assistantId)), [open]);
   const wide = useMinWidth(1280);
   const [settings] = useSettings();
@@ -59,6 +66,8 @@ export function Office({ companyId, companyName, actor, apps }: { companyId: str
   const [editingMe, setEditingMe] = useState(false);
   const myLook = useMyLook(companyId, settings.accent);
   const [inboxOpen, setInboxOpen] = useState(false);
+  const soundOn = useSoundOn();
+  const [leftTab, setLeftTab] = useState<"asistentes" | "avisos">("asistentes");
   const [noticeId, setNoticeId] = useState<string | null>(null);
   const [near, setNear] = useState<string | null>(null);
   const [filterId, setFilterId] = useState("");
@@ -260,28 +269,6 @@ export function Office({ companyId, companyName, actor, apps }: { companyId: str
               </div>
   ) : null;
 
-  const panelEl = selected ? (
-    <AssistantPanel
-      key={selected.id}
-      a={selected}
-      cfg={config}
-      list={list}
-      notice={open.find((n) => n.assistantId === selected.id) ?? null}
-      onOpenNotice={() => setNoticeId(open.find((n) => n.assistantId === selected.id)?.id ?? null)}
-      onSimulate={() => simulate([selected.id])}
-      onMove={(s) => moveTo(selected.id, s)}
-      onFind={() => (setSelectedId(null), goTo(selected.id))}
-      env={viewEnv}
-      initial={initial}
-      events={events}
-      pending={pending.get(selected.id) ?? 0}
-      onCloseOrder={(id) => setOrderStatus(companyId, id, "hecha", actor)}
-      onChange={(p) => update(selected.id, p)}
-      onOrder={(t) => order(selected.id, t)}
-      onRemove={() => (remove(selected.id), setSelectedId(null))}
-      onHistory={() => (setFilterId(selected.id), setSelectedId(null), setTab("historial"))}
-    />
-  ) : null;
 
   const matches = (a: { name: string; role?: string }) => !q.trim() || `${a.name} ${a.role ?? ""}`.toLowerCase().includes(q.trim().toLowerCase());
   const rows = list.filter(matches);
@@ -290,6 +277,33 @@ export function Office({ companyId, companyName, actor, apps }: { companyId: str
     if (tabNow === "oficina") goTo(id);
   };
   const sub = (a: (typeof list)[number]) => [a.role, seatLabel(config, a)].filter(Boolean).join(" · ");
+
+  const selEl = (
+      selected && !inboxOpen && (
+        <Modal side title={selected.name} subtitle={[selected.role, seatLabel(config, selected)].filter(Boolean).join(" · ")} icon={<Avatar look={selected.look} initial={initial} size={56} label={selected.name} />} onClose={() => setSelectedId(null)} labelId="card-title">
+          <AssistantPanel
+            key={selected.id}
+            a={selected}
+            cfg={config}
+            list={list}
+            notice={open.find((n) => n.assistantId === selected.id) ?? null}
+            onOpenNotice={() => setNoticeId(open.find((n) => n.assistantId === selected.id)?.id ?? null)}
+            onSimulate={() => simulate([selected.id])}
+            onMove={(s) => moveTo(selected.id, s)}
+            onFind={() => (setSelectedId(null), goTo(selected.id))}
+            env={viewEnv}
+            initial={initial}
+            events={events}
+            pending={pending.get(selected.id) ?? 0}
+            onCloseOrder={(id) => setOrderStatus(companyId, id, "hecha", actor)}
+            onChange={(p) => update(selected.id, p)}
+            onOrder={(t) => order(selected.id, t)}
+            onRemove={() => (remove(selected.id), setSelectedId(null))}
+            onHistory={() => (setFilterId(selected.id), setSelectedId(null), setTab("historial"))}
+          />
+        </Modal>
+      )
+  );
 
   const wideEl = wide ? (
       <div className="owork">
@@ -306,6 +320,26 @@ export function Office({ companyId, companyName, actor, apps }: { companyId: str
               + Contratar
             </button>
           </div>
+          <div className="olist__tabs" role="tablist" aria-label="Asistentes o avisos">
+            <button type="button" role="tab" aria-selected={leftTab === "asistentes"} onClick={() => setLeftTab("asistentes")}>
+              Asistentes
+            </button>
+            <button type="button" role="tab" aria-selected={leftTab === "avisos"} onClick={() => setLeftTab("avisos")}>
+              Te toca
+              {open.length > 0 && <span className="olist__count">{open.length}</span>}
+            </button>
+          </div>
+          {leftTab === "avisos" ? (
+            <>
+              <div className="olist__scroll">
+                <InboxPanel notices={notices} list={list} cfg={config} onOpen={setNoticeId} onGo={(id) => (select(id), goTo(id))} />
+              </div>
+              <button type="button" className="cbtn" onClick={simulateSome} disabled={list.length === 0} data-tip="Simula que algunos asistentes quieren decirte algo. Los avisos reales llegan cuando el servidor esté conectado." data-tip-pos="top">
+                Simular avisos
+              </button>
+            </>
+          ) : (
+            <>
           <label className="olist__search">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
               <circle cx="11" cy="11" r="7" />
@@ -338,6 +372,8 @@ export function Office({ companyId, companyName, actor, apps }: { companyId: str
               ))}
             </ul>
           )}
+            </>
+          )}
         </aside>
 
         <section className="omain" aria-label="Tu oficina">
@@ -360,6 +396,9 @@ export function Office({ companyId, companyName, actor, apps }: { companyId: str
                       ))}
                     </select>
                   </label>
+                  <button type="button" className="cbtn" aria-pressed={soundOn} onClick={() => (setSoundOn(!soundOn), !soundOn && playChime())} data-tip={soundOn ? "Silenciar los avisos" : "Activar el sonido de los avisos"} data-tip-pos="bottom">
+                    {soundOn ? "Sonido: sí" : "Sonido: no"}
+                  </button>
                   <button type="button" className="cbtn" onClick={() => setOrganizing(true)} data-tip="Puestos, áreas y zonas de esta oficina" data-tip-pos="bottom" data-tip-align="end">
                     {apps ? "Editar oficina" : "Organizar"}
                   </button>
@@ -432,42 +471,10 @@ export function Office({ companyId, companyName, actor, apps }: { companyId: str
           </div>
         </section>
 
-        <aside className="odockr" aria-label={selected ? `Ficha de ${selected.name}` : "Te toca"}>
-          {selected ? (
-            <>
-              <header className="odockr__head">
-                <Avatar look={selected.look} initial={initial} size={44} label={selected.name} />
-                <div className="min-w-0 flex-1">
-                  <h2>{selected.name}</h2>
-                  <p>{sub(selected)}</p>
-                </div>
-                <button type="button" className="tool" onClick={() => setSelectedId(null)} aria-label="Cerrar ficha" data-tip="Cerrar" data-tip-pos="left">
-                  <IconX size={18} />
-                </button>
-              </header>
-              <div className="odockr__body">{panelEl}</div>
-            </>
-          ) : (
-            <>
-              <header className="odockr__head">
-                <div className="min-w-0 flex-1">
-                  <h2>Te toca</h2>
-                  <p>{open.length === 0 ? "Nadie espera nada de ti." : `${open.length} ${open.length === 1 ? "aviso" : "avisos"} de tus asistentes`}</p>
-                </div>
-              </header>
-              <div className="odockr__body">
-                <InboxPanel notices={notices} list={list} cfg={config} onOpen={setNoticeId} onGo={(id) => (select(id), goTo(id))} />
-              </div>
-              <footer className="odockr__foot">
-                <button type="button" className="cbtn" onClick={simulateSome} disabled={list.length === 0} data-tip="Simula que algunos asistentes quieren decirte algo. Los avisos reales llegan cuando el servidor lo permita." data-tip-pos="top">
-                  Simular avisos
-                </button>
-              </footer>
-            </>
-          )}
-        </aside>
 
-        {hiring && <Hire list={list} cfg={config} preferred={free} initial={initial} onCancel={() => setHiring(false)} onHire={onHire} />}
+        {selEl}
+        {selEl}
+      {hiring && <Hire list={list} cfg={config} preferred={free} initial={initial} onCancel={() => setHiring(false)} onHire={onHire} />}
         {editingMe && <MyLook look={myLook} initial={initial} onSave={(l) => (saveMyLook(companyId, l), setEditingMe(false))} onClose={() => setEditingMe(false)} />}
         {organizing && <OrganizeDialog companyId={companyId} byApp={!!apps} only={apps && mode === "solo" ? view.focus : undefined} cfg={config} list={list} ops={{ addFloor, renameFloor, setZones, addArea, updateArea, removeArea, removeFloor }} onClose={() => setOrganizing(false)} />}
         {noticeOpen && <NoticeDialog notice={noticeOpen} a={list.find((a) => a.id === noticeOpen.assistantId)} initial={initial} onAnswer={answer} onClose={() => setNoticeId(null)} onGo={() => (setNoticeId(null), select(noticeOpen.assistantId), goTo(noticeOpen.assistantId))} />}
@@ -610,30 +617,6 @@ export function Office({ companyId, companyName, actor, apps }: { companyId: str
       {inboxOpen && (
         <Modal title="Te toca" subtitle={open.length === 0 ? "Nadie espera nada de ti." : `${open.length} ${open.length === 1 ? "aviso" : "avisos"} de tus asistentes`} onClose={() => setInboxOpen(false)} labelId="inbox-title">
           <InboxPanel notices={notices} list={list} cfg={config} onOpen={setNoticeId} onGo={(id) => (setInboxOpen(false), select(id), goTo(id))} />
-        </Modal>
-      )}
-      {selected && !inboxOpen && (
-        <Modal title={selected.name} subtitle={[selected.role, seatLabel(config, selected)].filter(Boolean).join(" · ")} icon={<Avatar look={selected.look} initial={initial} size={56} label={selected.name} />} onClose={() => setSelectedId(null)} labelId="card-title">
-          <AssistantPanel
-            key={selected.id}
-            a={selected}
-            cfg={config}
-            list={list}
-            notice={open.find((n) => n.assistantId === selected.id) ?? null}
-            onOpenNotice={() => setNoticeId(open.find((n) => n.assistantId === selected.id)?.id ?? null)}
-            onSimulate={() => simulate([selected.id])}
-            onMove={(s) => moveTo(selected.id, s)}
-            onFind={() => (setSelectedId(null), goTo(selected.id))}
-            env={viewEnv}
-            initial={initial}
-            events={events}
-            pending={pending.get(selected.id) ?? 0}
-            onCloseOrder={(id) => setOrderStatus(companyId, id, "hecha", actor)}
-            onChange={(p) => update(selected.id, p)}
-            onOrder={(t) => order(selected.id, t)}
-            onRemove={() => (remove(selected.id), setSelectedId(null))}
-            onHistory={() => (setFilterId(selected.id), setSelectedId(null), setTab("historial"))}
-          />
         </Modal>
       )}
       {hiring && <Hire list={list} cfg={config} preferred={free} initial={initial} onCancel={() => setHiring(false)} onHire={onHire} />}

@@ -5838,7 +5838,7 @@ button.fnode:focus-visible {
     height: 100%;
     min-height: 0;
     gap: 0;
-    grid-template-columns: 288px minmax(0, 1fr) 372px;
+    grid-template-columns: 340px minmax(0, 1fr);
   }
   .wsroot .fpanel,
   .wsroot .flow,
@@ -6183,7 +6183,7 @@ button.fnode:focus-visible {
 @media (min-width: 1280px) {
   .owork {
     display: grid;
-    grid-template-columns: 288px minmax(0, 1fr) 372px;
+    grid-template-columns: 340px minmax(0, 1fr);
     height: 100%;
     min-height: 0;
   }
@@ -7054,4 +7054,12 @@ body:has(.console[data-section="chat"]) .cpsay {
 .flow__viewport .fnode,
 .flow__viewport button {
   cursor: pointer;
+}
+
+@media (min-width: 1280px) {
+  .olist__tabs { display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: color-mix(in oklab, var(--fg) 6%, transparent); flex: none; }
+  .olist__tabs button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; border-radius: 999px; font-size: 14px; font-weight: 500; color: var(--fg-muted); }
+  .olist__tabs button[aria-selected="true"] { background: var(--glass-solid); color: var(--fg); box-shadow: 0 2px 8px -4px rgba(20, 24, 60, 0.35); }
+  .olist__count { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: #ef4444; color: #fff; font-size: 12px; font-weight: 600; display: inline-grid; place-items: center; }
+  .olist__scroll { flex: 1; min-height: 0; overflow-y: auto; }
 }

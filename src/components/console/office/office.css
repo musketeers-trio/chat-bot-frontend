@@ -377,3 +377,7 @@
 .osky { position: absolute; inset: 0; z-index: 0; pointer-events: none; background: radial-gradient(ellipse 60% 18% at 22% 14%, rgba(255,255,255,.95), transparent 70%), radial-gradient(ellipse 50% 14% at 78% 8%, rgba(255,255,255,.85), transparent 70%), linear-gradient(180deg, #5aaaf0 0%, #8cc9f7 45%, #d9efff 100%); }
 .osky--night { background: radial-gradient(ellipse 60% 40% at 50% 0%, #2a3478, transparent 70%), linear-gradient(180deg, #0f1638 0%, #1d2858 60%, #2e3a74 100%); }
 .osky ~ canvas, .osky + div { position: relative; z-index: 1; }
+
+@keyframes mside-in { from { transform: translateX(32px); opacity: 0; } to { transform: none; opacity: 1; } }
+.mside { animation: mside-in 0.22s ease-out; }
+@media (prefers-reduced-motion: reduce) { .mside { animation: none; } }

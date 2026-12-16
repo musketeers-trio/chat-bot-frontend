@@ -5,9 +5,9 @@ import { OrthographicCamera } from "@react-three/drei";
 import { useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 import * as THREE from "three";
 import { areaInfo, envOf, seatKey, type Assistant, type Env } from "@/lib/assistants";
-import { B, Cam, Studs, To, type Live } from "./bricks";
+import { B, Cam, Cy, Studs, To, type Live } from "./bricks";
 import { PERSON, SEAT, SINK, blocked, deskAt, findPath, obstacles, slide, type FloorPlan, type Layout, type Place, type Rect, type Spot } from "./layout";
-import { ArmsSit, ArmsStand, Cup, Face, LegsSit, LegsStand, Scarf, Torso, turnTo, useBadge } from "./Minifig";
+import { ArmsSit, ArmsStand, Cup, Face, LegsSit, LegsStand, Scarf, Torso, sleeveOf, turnTo, useBadge } from "./Minifig";
 import { Floor, Tower } from "./Scenery";
 import { THEME, type Theme } from "./themes";
 import type { Look } from "@/lib/assistants";
@@ -310,6 +310,7 @@ function Person({ a, place, busy, waiting, initial, selected, fresh, reduced, ac
   const legsStand = useRef<THREE.Group>(null);
   const armsSit = useRef<THREE.Group>(null);
   const armsStand = useRef<THREE.Group>(null);
+  const wave = useRef<THREE.Group>(null);
   const cup = useRef<THREE.Group>(null);
   const float = useRef<THREE.Group>(null);
   const ring = useRef<THREE.Mesh>(null);
@@ -405,12 +406,17 @@ function Person({ a, place, busy, waiting, initial, selected, fresh, reduced, ac
 
     if (legsSit.current) legsSit.current.visible = sitting;
     if (armsSit.current) {
-      armsSit.current.visible = sitting;
+      armsSit.current.visible = sitting && !waiting;
       // Typing: the hands go up and down a little, out of step with each other.
       armsSit.current.rotation.x = sitting && !reduced ? Math.sin(t * 13 + p.x) * 0.06 : 0;
     }
     if (legsStand.current) legsStand.current.visible = !sitting && !swim;
-    if (armsStand.current) armsStand.current.visible = !sitting;
+    if (armsStand.current) armsStand.current.visible = !sitting && !waiting;
+    if (wave.current) {
+      wave.current.visible = waiting;
+      // Hand up, waving side to side.
+      wave.current.rotation.z = reduced ? 0 : Math.sin(t * 7) * 0.28;
+    }
     if (cup.current) cup.current.visible = !working && m.zone === "cafe";
     if (float.current) float.current.visible = swim;
     if (ring.current) ring.current.position.y = swim ? 0.62 : 0.03;
@@ -488,6 +494,16 @@ function Person({ a, place, busy, waiting, initial, selected, fresh, reduced, ac
         <group ref={cup} visible={false}>
           <Cup />
         </group>
+      </group>
+
+      {/* "I need you": one arm goes up and waves; the other rests */}
+      <group visible={waiting}>
+        <B p={[-0.265, 0.78, 0]} s={[0.11, 0.38, 0.11]} c={sleeveOf(L)} />
+        <Cy p={[-0.265, 0.55, 0.01]} r={0.05} h={0.1} c={L.skin} seg={12} rough={0.5} />
+      </group>
+      <group ref={wave} position={[0.265, 0.95, 0]} visible={false}>
+        <B p={[0.03, 0.2, 0]} s={[0.11, 0.42, 0.11]} c={sleeveOf(L)} />
+        <Cy p={[0.03, 0.47, 0]} r={0.065} h={0.12} c={L.skin} seg={12} rough={0.5} />
       </group>
 
       {L.scarf && <Scarf />}
