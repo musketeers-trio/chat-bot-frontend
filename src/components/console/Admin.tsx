@@ -40,6 +40,7 @@ import { Team } from "./Team";
 import { Dots } from "./Dots";
 import { Avatars } from "./Avatars";
 import { Shell, type Experience } from "./Shell";
+import { activationFunnel, atRisk, exampleUsage, platformAlerts, reviewTime } from "@/lib/admin-metrics";
 import { DangerBtn, Field, fmtAgo, fmtDate, fmtNum, fmtShort, SecretBanner, Sheet, StatusPill, Switch, Tabs } from "./ui";
 
 type Section = "resumen" | "empresas" | "oficina" | "gestion" | "keys" | "usuarios" | "logs" | "seguimiento" | "soporte" | "conocimiento";
@@ -376,6 +377,9 @@ function Today({ p, go, onSecret }: { p: Platform; go: (s: Section, f?: Filter) 
         action: "Activar",
         run: () => setBeta(c.id, true),
       })),
+    ...platformAlerts(p)
+      .filter((a) => a.id.startsWith("cap-"))
+      .map<QItem>((a) => ({ id: a.id, kind: "config", initial: "!", title: a.title, sub: a.sub, when: "", action: "Ver", run: () => go("empresas") })),
     ...todosOf(p)
       .filter((t) => !t.id.startsWith("p-"))
       .map<QItem>((t) => ({
@@ -420,6 +424,9 @@ function Today({ p, go, onSecret }: { p: Platform; go: (s: Section, f?: Filter) 
     return { label: label.charAt(0).toUpperCase() + label.slice(1), n: p.log.filter((l) => l.at >= from && l.at < from + DAY).length };
   });
   const name = firstName(session?.email);
+  const review = reviewTime(p);
+  const funnel = activationFunnel(p);
+  const risks = atRisk(p);
 
   return (
     <section className="today" aria-label="Hoy">
@@ -466,6 +473,11 @@ function Today({ p, go, onSecret }: { p: Platform; go: (s: Section, f?: Filter) 
           <p className="tile__label">Empresas activas</p>
           <p className="tile__n">{fmtNum(count("approved"))}</p>
           <p className="tile__hint">de {p.companies.length} registradas</p>
+        </div>
+        <div className="kpi" data-tip="Mediana entre que una empresa pide acceso y tú decides. Cuanto menos, menos se enfrían" data-tip-pos="bottom">
+          <p className="tile__label">Tiempo de revisión</p>
+          <p className="tile__n">{review.medianMs === null ? "—" : fmtSpan(review.medianMs)}</p>
+          <p className="tile__hint">{review.decided === 0 ? "Aún sin decisiones" : `mediana de ${review.decided} ${review.decided === 1 ? "decisión" : "decisiones"}`}</p>
         </div>
         <div className="kpi" data-tip="Keys vigentes (no revocadas) entre todas las empresas" data-tip-pos="bottom" data-tip-align="end">
           <p className="tile__label">Keys activas</p>
@@ -552,6 +564,64 @@ function Today({ p, go, onSecret }: { p: Platform; go: (s: Section, f?: Filter) 
         </div>
       </div>
 
+      <div className="grid gap-[18px] lg:grid-cols-3" data-tour="metrics">
+        <div className="card glass">
+          <div className="tile__head">
+            <h2 className="tile__title">Activación</h2>
+            <span className="text-xs text-subtle">de las que pidieron acceso</span>
+          </div>
+          {p.companies.length === 0 ? (
+            <p className="card__note">Aún no hay solicitudes.</p>
+          ) : (
+            <>
+              <HBars items={funnel.map((f) => ({ label: `${f.label} · ${f.n}`, pct: f.pct, value: `${f.pct}%`, tip: f.hint }))} />
+              <p className="card__note">{funnelNote(funnel)}</p>
+            </>
+          )}
+        </div>
+        <div className="card glass">
+          <div className="tile__head">
+            <h2 className="tile__title">Consumo del mes</h2>
+            <ExampleTag />
+          </div>
+          {approved.length === 0 ? (
+            <p className="card__note">Aún no hay empresas activas.</p>
+          ) : (
+            <HBars
+              items={approved.slice(0, 5).map((c) => {
+                const u = exampleUsage(c);
+                return { label: c.name, pct: Math.min(100, u.usedPct), value: `${u.usedPct}%`, warn: u.usedPct >= 80, tip: `${c.name}: ${fmtNum(u.tokens)} de ${fmtNum(c.limits.monthlyTokens)} tokens este mes` };
+              })}
+            />
+          )}
+          <p className="card__note">En naranja: usó más del 80% de su cupo.</p>
+        </div>
+        <div className="card glass">
+          <div className="tile__head">
+            <h2 className="tile__title">Cuentas a cuidar</h2>
+            <ExampleTag />
+          </div>
+          {risks.length === 0 ? (
+            <p className="card__note">Ninguna cuenta necesita atención. Buen momento para pedir opiniones.</p>
+          ) : (
+            <ul className="grid gap-2">
+              {risks.map((r) => (
+                <li key={r.c.id} className="flex min-w-0 items-start gap-3 text-sm">
+                  <span className="qrow__av" aria-hidden>
+                    {r.c.name.charAt(0).toUpperCase()}
+                  </span>
+                  <span className="min-w-0">
+                    <b className="block truncate">{r.c.name}</b>
+                    <span className="block text-xs text-subtle">{r.reason}</span>
+                    <span className="block text-xs">Siguiente paso: {r.next}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+
       {reviewing && (
         <Sheet label={`Revisar a ${reviewing.name}`} onClose={closeReview}>
           <ReviewSheetBody
@@ -569,6 +639,36 @@ function Today({ p, go, onSecret }: { p: Platform; go: (s: Section, f?: Filter) 
 }
 
 const onCopilotAsk = () => openCopilotNow();
+
+/** "3 h", "2 d": the span the way people say it. */
+const fmtSpan = (ms: number) => {
+  const h = ms / 3_600_000;
+  return h < 1 ? `${Math.max(1, Math.round(h * 60))} min` : h < 48 ? `${Math.round(h)} h` : `${Math.round(h / 24)} d`;
+};
+
+/** The one thing worth reading in the funnel: where most companies stop. */
+function funnelNote(f: ReturnType<typeof activationFunnel>) {
+  let worst = 1;
+  let drop = -1;
+  for (let i = 1; i < f.length; i++) {
+    const d = f[i - 1].n - f[i].n;
+    if (d > drop) {
+      drop = d;
+      worst = i;
+    }
+  }
+  return drop <= 0 ? "Nadie se queda en el camino por ahora." : `Donde más se quedan: entre «${f[worst - 1].label.toLowerCase()}» y «${f[worst].label.toLowerCase()}» (${drop}).`;
+}
+
+/** Usage numbers come from the backend; until then they are made up. Never show them without this label. */
+function ExampleTag() {
+  return (
+    <span className="rounded-full border border-current/20 px-2 py-0.5 text-[11px] text-subtle" data-tip="Datos de ejemplo: el consumo real llegará con el backend" data-tip-pos="top">
+      Ejemplo
+    </span>
+  );
+}
+
 
 /** The detail of a request, in the side sheet: Maker's read first, then the decision. */
 function ReviewSheetBody({ c, onClose, onSecret }: { c: Company; onClose: () => void; onSecret: (s: Secret) => void }) {
@@ -925,14 +1025,49 @@ function Companies({ p, filter, onSecret }: { p: Platform; filter: Filter; onSec
   const [open, setOpen] = useState<string | null>(null);
   const [asking, setAsking] = useState<{ id: string; kind: "suspend" | "approve"; from: CompanyStatus } | null>(null);
   const [reason, setReason] = useState("");
+  // several at once: pick rows, then suspend, reactivate or raise the ceiling for all of them
+  const [select, setSelect] = useState(false);
+  const [sel, setSel] = useState<Set<string>>(new Set());
+  const [bulk, setBulk] = useState<"suspend" | null>(null);
+  const [bulkReason, setBulkReason] = useState("");
+  const [done, setDone] = useState("");
   const list = [...p.companies].filter((c) => filter === "todas" || c.status === filter).sort((a, b) => b.createdAt - a.createdAt);
+  const picked = list.filter((c) => sel.has(c.id));
+  const toggle = (id: string) => setSel((s0) => (s0.has(id) ? new Set([...s0].filter((x) => x !== id)) : new Set(s0).add(id)));
+  const stopSelect = () => {
+    setSelect(false);
+    setSel(new Set());
+    setBulk(null);
+    setBulkReason("");
+  };
+  const runBulk = async (label: string, targets: Company[], fn: (c: Company) => Promise<boolean>) => {
+    const res = await Promise.all(targets.map(fn));
+    const n = res.filter(Boolean).length;
+    setDone(`${label}: ${n} de ${picked.length} ${picked.length === 1 ? "empresa" : "empresas"}${n < picked.length ? " (las demás no aplican a su estado)" : ""}.`);
+    stopSelect();
+  };
   // a sheet belongs to the company state it was opened in: close it once that state changed
   const askedCompany = asking && p.companies.find((c) => c.id === asking.id);
   if (asking && askedCompany && askedCompany.status !== asking.from) setAsking(null);
 
   return (
     <section aria-label="Empresas" className="grid gap-4">
-      <div className="ctable" role="table" aria-label="Empresas">
+      <div className="flex min-h-9 flex-wrap items-center justify-between gap-2">
+        <p className="text-sm text-subtle" role="status" aria-live="polite">
+          {done}
+        </p>
+        <button
+          className="cbtn !h-9 !px-4 !text-sm"
+          aria-pressed={select}
+          onClick={() => (select ? stopSelect() : (setSelect(true), setDone("")))}
+          data-tip={select ? "Salir de la selección" : "Elige varias empresas para suspenderlas, reactivarlas o subir su tope de una vez"}
+          data-tip-pos="top"
+          data-tip-align="end"
+        >
+          {select ? "Cancelar selección" : "Seleccionar varias"}
+        </button>
+      </div>
+      <div className="ctable" role="table" aria-label="Empresas" data-select={select || undefined}>
         <div className="ctable__head" role="row">
           <span role="columnheader">Empresa</span>
           <span role="columnheader">Estado</span>
@@ -965,6 +1100,11 @@ function Companies({ p, filter, onSecret }: { p: Platform; filter: Filter; onSec
                   : { label: "Reactivar", tip: "Devuelve el acceso a la empresa", primary: false, run: () => reactivateCompany(c.id) };
           return (
             <div key={c.id} className="crow-wrap" data-open={expanded} role="rowgroup">
+              {select && (
+                <label className="crow__sel" data-tip={`Elegir a ${c.name}`} data-tip-pos="right">
+                  <input type="checkbox" checked={sel.has(c.id)} onChange={() => toggle(c.id)} aria-label={`Elegir a ${c.name}`} />
+                </label>
+              )}
               <div className="crow" role="row">
                 <button className="crow__who" onClick={() => setOpen(expanded ? null : c.id)} aria-expanded={expanded} aria-controls={`co-${c.id}`} data-tip="Ver detalle de la empresa" data-tip-pos="top">
                   <span className="blob" style={{ ["--h" as string]: hue(c.name) }}>
@@ -1052,6 +1192,50 @@ function Companies({ p, filter, onSecret }: { p: Platform; filter: Filter; onSec
           );
         })}
       </div>
+      {select && (
+        <div className="bulkbar glass" role="region" aria-label="Acciones sobre las empresas elegidas">
+          {bulk === "suspend" ? (
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+              <input className="input !h-9 min-w-0 flex-1 !py-1.5 !text-sm" autoFocus placeholder="Motivo: las empresas lo verán" aria-label="Motivo de la suspensión" value={bulkReason} onChange={(e) => setBulkReason(e.target.value)} />
+              <button
+                className="cbtn cbtn--danger !h-9 !px-4 !text-sm"
+                disabled={!bulkReason.trim()}
+                onClick={() => void runBulk("Suspendidas", picked.filter((c) => c.status === "approved"), (c) => suspendCompany(c.id, bulkReason))}
+              >
+                Suspender {picked.filter((c) => c.status === "approved").length}
+              </button>
+              <button className="cbtn !h-9 !px-4 !text-sm" onClick={() => setBulk(null)}>
+                Atrás
+              </button>
+            </div>
+          ) : (
+            <>
+              <b className="text-sm">{picked.length === 0 ? "Elige empresas de la lista" : `${picked.length} ${picked.length === 1 ? "elegida" : "elegidas"}`}</b>
+              <div className="flex flex-wrap gap-2">
+                <button className="cbtn !h-9 !px-4 !text-sm" disabled={!picked.some((c) => c.status === "approved")} onClick={() => setBulk("suspend")}>
+                  Suspender
+                </button>
+                <button className="cbtn !h-9 !px-4 !text-sm" disabled={!picked.some((c) => c.status === "suspended")} onClick={() => void runBulk("Reactivadas", picked.filter((c) => c.status === "suspended"), (c) => reactivateCompany(c.id))}>
+                  Reactivar
+                </button>
+                <button
+                  className="cbtn !h-9 !px-4 !text-sm"
+                  disabled={!picked.some((c) => c.status === "approved")}
+                  data-tip="Sube un 50% el tope de req/min y de tokens de cada empresa elegida"
+                  data-tip-pos="top"
+                  onClick={() =>
+                    void runBulk("Tope subido", picked.filter((c) => c.status === "approved"), (c) =>
+                      setCap(c.id, { rpm: Math.ceil(c.cap.rpm * 1.5), monthlyTokens: Math.ceil(c.cap.monthlyTokens * 1.5) }),
+                    )
+                  }
+                >
+                  Subir tope 50%
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      )}
     </section>
   );
 }
