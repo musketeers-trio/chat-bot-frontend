@@ -161,7 +161,7 @@ export function buildLayout(cfg: OfficeConfig, v: View): Layout {
   const cols = n <= 3 ? n : Math.ceil(Math.sqrt(n));
   const rows = Math.ceil(n / cols);
   const origin = (floor: number): Spot => (v.mode === "all" ? { x: ((floor % cols) - (cols - 1) / 2) * cw, z: (Math.floor(floor / cols) - (rows - 1) / 2) * ch } : { x: 0, z: 0 });
-  const bounds = v.mode === "all" ? { cx: 0, cz: 0, w: cols * cw - GAP + 7, d: rows * ch - GAP + 7 } : { cx: 0, cz: 0, w: plans[focus].w, d: plans[focus].d };
+  const bounds = v.mode === "all" ? { cx: 0, cz: 0, w: cols * cw - GAP + 7, d: rows * ch - GAP + 7 } : { cx: 0, cz: 0, w: plans[focus].w + 6, d: plans[focus].d + 6 };
   return { view, plans, shown: v.mode === "all" ? plans.map((p) => p.index) : [focus], focus, origin, bounds };
 }
 

@@ -182,8 +182,8 @@ export function Office({ companyId, companyName, actor, apps }: { companyId: str
   
 
   const sceneEl = showScene ? (
-              <div className="office glass" data-sky={mode === "all" ? (dark ? "night" : "day") : undefined} data-env={viewEnv} onPointerDown={(e) => (e.target as HTMLElement).tagName === "CANVAS" && (document.activeElement as HTMLElement | null)?.blur?.()} role="group" aria-label="Tu oficina en 3D. Para usarla con teclado, cambia a la vista Lista.">
-                {mode === "all" && <div className={`osky ${dark ? "osky--night" : ""}`} aria-hidden />}
+              <div className="office glass" data-env={viewEnv} onPointerDown={(e) => (e.target as HTMLElement).tagName === "CANVAS" && (document.activeElement as HTMLElement | null)?.blur?.()} role="group" aria-label="Tu oficina en 3D. Para usarla con teclado, cambia a la vista Lista.">
+                {(mode === "all" || viewEnv === "oficina") && <div className={`osky ${dark ? "osky--night" : ""}`} aria-hidden />}
                 <OfficeScene list={list} busyIds={busyIds} waitingIds={waitingIds} layout={lay} env={viewEnv} cfg={config} places={places} selectedId={selectedId} freshId={freshId} onSelect={select} layer={layer} anchors={anchors} cmd={cmd} keysOn={keysOn} onNear={setNear} me={myLook} initial={initial} accent={settings.accent} dark={dark} reduced={reduced} />
                 <div className="office__labels" ref={setLayer}>
                   {visible.map((a) => (

@@ -776,7 +776,7 @@ export default function OfficeScene({ list, busyIds, waitingIds, layout: lay, en
       <Labels anchors={anchors} layer={layer} live={live} />
       <ambientLight intensity={night ? 0.85 : 1.1} />
       <directionalLight position={[8, 18, 6]} intensity={night ? 1.2 : 1.6} castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-26} shadow-camera-right={26} shadow-camera-top={26} shadow-camera-bottom={-26} shadow-bias={-0.0004} />
-      {lay.view.mode === "all" && <Ground lay={lay} night={night} />}
+      {(lay.view.mode === "all" || (below.length === 0 && env === "oficina")) && <Ground lay={lay} night={night} />}
       {lay.view.mode === "solo" && below.length > 0 && <Tower below={below} t={t} />}
       {lay.shown.map((f) => {
         const plan = lay.plans[f];

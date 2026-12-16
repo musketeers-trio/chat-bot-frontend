@@ -16,7 +16,7 @@ const PW = 1.1; // stone column on each side
 const TW = PW * 2 + RW * 2 + SW;
 const D = 5;
 const SLAB = 0.45;
-const RH = 2.85;
+const RH = 3.75;
 const FH = SLAB + RH;
 const WARM = "#ffd9a0";
 
@@ -388,13 +388,13 @@ function Room({ x, wall, t, env, workspace, desks, people, lit, i, stripes, wood
       <Bx p={[0, 0.55, -D / 2 + 0.14]} s={[RW, 1.1, 0.06]} c={trim} />
       <Bx p={[0, 1.12, -D / 2 + 0.16]} s={[RW, 0.05, 0.08]} c="#e9dfc6" />
       {/* window, curtains, picture */}
-      <Bx p={[-0.2, 1.75, -D / 2 + 0.14]} s={[1.3, 1.1, 0.04]} c={dusk ? "#16204f" : "#9fd0f0"} e={dusk ? "#3b4fb0" : "#bfe6ff"} ei={dusk ? 0.8 : 0.5} />
-      <Bx p={[-0.2, 1.75, -D / 2 + 0.17]} s={[0.05, 1.1, 0.04]} c="#e9dfc6" />
-      <Bx p={[-0.2, 1.75, -D / 2 + 0.17]} s={[1.3, 0.05, 0.04]} c="#e9dfc6" />
-      <Bx p={[-1.05, 1.75, -D / 2 + 0.2]} s={[0.28, 1.5, 0.08]} c={t.awning} />
-      <Bx p={[0.65, 1.75, -D / 2 + 0.2]} s={[0.28, 1.5, 0.08]} c={t.awning} />
-      <Bx p={[1.55, 1.9, -D / 2 + 0.15]} s={[0.6, 0.78, 0.05]} c="#8a6a2b" />
-      <Bx p={[1.55, 1.9, -D / 2 + 0.18]} s={[0.5, 0.68, 0.03]} c={t.pool} />
+      <Bx p={[-0.2, 2.15, -D / 2 + 0.14]} s={[1.3, 1.1, 0.04]} c={dusk ? "#16204f" : "#9fd0f0"} e={dusk ? "#3b4fb0" : "#bfe6ff"} ei={dusk ? 0.8 : 0.5} />
+      <Bx p={[-0.2, 2.15, -D / 2 + 0.17]} s={[0.05, 1.1, 0.04]} c="#e9dfc6" />
+      <Bx p={[-0.2, 2.15, -D / 2 + 0.17]} s={[1.3, 0.05, 0.04]} c="#e9dfc6" />
+      <Bx p={[-1.05, 2.15, -D / 2 + 0.2]} s={[0.28, 1.5, 0.08]} c={t.awning} />
+      <Bx p={[0.65, 2.15, -D / 2 + 0.2]} s={[0.28, 1.5, 0.08]} c={t.awning} />
+      <Bx p={[1.55, 2.35, -D / 2 + 0.15]} s={[0.6, 0.78, 0.05]} c="#8a6a2b" />
+      <Bx p={[1.55, 2.35, -D / 2 + 0.18]} s={[0.5, 0.68, 0.03]} c={t.pool} />
       <mesh position={[0, RH - 0.7, 0.4]}>
         <coneGeometry args={[0.28, 0.24, 14, 1, true]} />
         <meshStandardMaterial color={warm} emissive={warm} emissiveIntensity={2} side={THREE.DoubleSide} />

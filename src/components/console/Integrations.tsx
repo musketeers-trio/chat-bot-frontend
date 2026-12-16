@@ -48,6 +48,7 @@ import {
   type PanelItem,
 } from "./Flow";
 import { SkillsTab } from "./Skills";
+import { Modal } from "./office/Modal";
 import { ProviderLogo } from "./ProviderLogo";
 import { setScopeApp } from "./AppScope";
 import { countSkillRules, EMPTY_SKILL_RULES, groupOf, linkError, NEEDS_APP, patchGroup, skillsOfApp, useGraph, type Engine, type Facts, type NodeKind, type SkillRules, type SlotKind } from "@/lib/appgraph";
@@ -920,7 +921,7 @@ export function Integrations({
         />
         {wide && (
           <aside className="fdock sheet glass" aria-label="Inspector">
-            {view ? (
+            {view && pane?.kind !== "keys" ? (
               <DockFrame
                 key={pane?.kind}
                 title={view.title}
@@ -944,7 +945,12 @@ export function Integrations({
         )}
       </div>
 
-      {!wide && view && (
+      {pane?.kind === "keys" && (
+        <Modal title="Tus apps" subtitle="Crea una app nueva y copia o elimina las keys de las que ya tienes." onClose={close} labelId="apps-title">
+          <KeysPanel c={c} p={p} onSecret={(s) => (onSecret(s), close())} bare />
+        </Modal>
+      )}
+      {!wide && view && pane?.kind !== "keys" && (
         <SheetFrame
           title={view.title}
           sub={view.sub}
@@ -1021,9 +1027,11 @@ function KeysPanel({
   c,
   p,
   onSecret,
+  bare,
 }: {
   c: CompanyT;
   p: Platform;
+  bare?: boolean;
   onSecret: (s: { secret: string; label: string }) => void;
 }) {
   const ks = keysOf(p, c.id);
@@ -1039,11 +1047,15 @@ function KeysPanel({
   const shown = ks.filter((k) => (show === "all" ? true : show === "active" ? !k.revokedAt : !!k.revokedAt)).sort((a, b) => Number(!!a.revokedAt) - Number(!!b.revokedAt));
 
   return (
-    <section className="glass panel" aria-label="API keys">
-      <h2 className="text-lg font-semibold">API keys</h2>
-      <p className="mt-1 text-sm text-muted">
-        Con una key tu app le habla a Maker. Se muestra completa solo al crearla.
-      </p>
+    <section className={bare ? undefined : "glass panel"} aria-label="API keys">
+      {!bare && (
+        <>
+          <h2 className="text-lg font-semibold">API keys</h2>
+          <p className="mt-1 text-sm text-muted">
+            Con una key tu app le habla a Maker. Se muestra completa solo al crearla.
+          </p>
+        </>
+      )}
       <form
         className="mt-4 flex flex-col gap-3"
         onSubmit={(e) => {
