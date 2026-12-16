@@ -670,6 +670,77 @@ export type OfficeSceneProps = {
   reduced: boolean;
 };
 
+/** The land the offices stand on, so they don't float on an empty background: grass with a soil edge, a stone path around each office, and trees. */
+function Ground({ lay, night }: { lay: Layout; night: boolean }) {
+  const M = 0;
+  const b = lay.bounds;
+  const w = b.w + M * 2;
+  const d = b.d + M * 2;
+  const grass = night ? "#3f6b46" : "#7fc46a";
+  const grass2 = night ? "#37603e" : "#72b85d";
+  const soil = night ? "#5a4636" : "#9a7650";
+  const stone = night ? "#8d93a3" : "#d6d8de";
+  const trees = useMemo(() => {
+    const out: { x: number; z: number; s: number; k: number }[] = [];
+    const nx = Math.max(3, Math.round(w / 4.2));
+    const nz = Math.max(3, Math.round(d / 4.2));
+    for (let i = 0; i <= nx; i++) {
+      const x = b.cx - w / 2 + 1.1 + ((w - 2.2) * i) / nx;
+      out.push({ x, z: b.cz - d / 2 + 1.1, s: 0.8 + ((i * 7) % 3) * 0.18, k: i }, { x, z: b.cz + d / 2 - 1.1, s: 0.8 + ((i * 5) % 3) * 0.18, k: i + 40 });
+    }
+    for (let i = 1; i < nz; i++) {
+      const z = b.cz - d / 2 + 1.1 + ((d - 2.2) * i) / nz;
+      out.push({ x: b.cx - w / 2 + 1.1, z, s: 0.8 + ((i * 3) % 3) * 0.18, k: i + 80 }, { x: b.cx + w / 2 - 1.1, z, s: 0.8 + ((i * 11) % 3) * 0.18, k: i + 120 });
+    }
+    return out;
+  }, [b.cx, b.cz, w, d]);
+  return (
+    <group>
+      <mesh position={[b.cx, -0.62, b.cz]} receiveShadow>
+        <boxGeometry args={[w + 0.5, 1, d + 0.5]} />
+        <meshStandardMaterial color={soil} roughness={1} />
+      </mesh>
+      <mesh position={[b.cx, -0.1, b.cz]} receiveShadow>
+        <boxGeometry args={[w, 0.2, d]} />
+        <meshStandardMaterial color={grass} roughness={1} />
+      </mesh>
+      {/* lighter mowing stripes */}
+      {Array.from({ length: Math.floor(w / 2.4) }, (_, i) => (
+        <mesh key={i} position={[b.cx - w / 2 + 1.2 + i * 2.4, 0.005, b.cz]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[1.2, d]} />
+          <meshStandardMaterial color={grass2} roughness={1} />
+        </mesh>
+      ))}
+      {lay.shown.map((f) => {
+        const o = lay.origin(f);
+        const p = lay.plans[f];
+        return (
+          <mesh key={f} position={[o.x, 0.012, o.z]} receiveShadow>
+            <boxGeometry args={[p.w + 1.6, 0.03, p.d + 1.6]} />
+            <meshStandardMaterial color={stone} roughness={0.9} />
+          </mesh>
+        );
+      })}
+      {trees.map((tr) => (
+        <group key={tr.k} position={[tr.x, 0, tr.z]} scale={tr.s}>
+          <mesh position={[0, 0.45, 0]} castShadow>
+            <cylinderGeometry args={[0.13, 0.17, 0.9, 6]} />
+            <meshStandardMaterial color="#7a5233" roughness={1} />
+          </mesh>
+          <mesh position={[0, 1.3, 0]} castShadow>
+            <icosahedronGeometry args={[0.72, 0]} />
+            <meshStandardMaterial color={night ? "#2f8a4d" : "#3f9d4f"} roughness={0.9} flatShading />
+          </mesh>
+          <mesh position={[0.25, 1.85, 0.05]} castShadow>
+            <icosahedronGeometry args={[0.45, 0]} />
+            <meshStandardMaterial color={night ? "#37a05a" : "#52b45f"} roughness={0.9} flatShading />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+}
+
 export default function OfficeScene({ list, busyIds, waitingIds, layout: lay, env, places, cfg, selectedId, freshId, onSelect, layer, anchors, cmd, keysOn, onNear, me, initial, accent, dark, reduced }: OfficeSceneProps) {
   const cam = useRef<Cam>(new Cam());
   const live = useRef<Live>(new Map());
@@ -705,6 +776,7 @@ export default function OfficeScene({ list, busyIds, waitingIds, layout: lay, en
       <Labels anchors={anchors} layer={layer} live={live} />
       <ambientLight intensity={night ? 0.85 : 1.1} />
       <directionalLight position={[8, 18, 6]} intensity={night ? 1.2 : 1.6} castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-26} shadow-camera-right={26} shadow-camera-top={26} shadow-camera-bottom={-26} shadow-bias={-0.0004} />
+      {lay.view.mode === "all" && <Ground lay={lay} night={night} />}
       {lay.view.mode === "solo" && below.length > 0 && <Tower below={below} t={t} />}
       {lay.shown.map((f) => {
         const plan = lay.plans[f];

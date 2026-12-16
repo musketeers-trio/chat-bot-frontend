@@ -1,8 +1,9 @@
 "use client";
 
 import { Canvas, useFrame } from "@react-three/fiber";
-import { OrbitControls } from "@react-three/drei";
-import { useMemo, useRef, useState } from "react";
+import { OrbitControls, Stars, useGLTF } from "@react-three/drei";
+import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
+import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { areaInfo, envOf, type Assistant, type Env, type OfficeConfig } from "@/lib/assistants";
 import { THEME, type Theme } from "./themes";
@@ -61,7 +62,7 @@ function paint(w: number, h: number, draw: (g: CanvasRenderingContext2D, w: numb
 }
 
 /** Text on a plate. neon = lit roof sign; otherwise a floor plaque. */
-function Label({ text, sub, w, h, position, neon, on }: { text: string; sub?: string; w: number; h: number; position: V3; neon?: boolean; on?: boolean }) {
+function Label({ text, sub, w, h, position, neon, on, img }: { img?: HTMLImageElement | null; text: string; sub?: string; w: number; h: number; position: V3; neon?: boolean; on?: boolean }) {
   const tex = useMemo(
     () =>
       paint(1024, Math.round((1024 * h) / w), (g, cw, ch) => {
@@ -71,16 +72,24 @@ function Label({ text, sub, w, h, position, neon, on }: { text: string; sub?: st
           g.fillRect(0, 0, cw, ch);
           g.textAlign = "center";
           const word = text.toUpperCase();
+          let left = 0;
+          if (img && img.width) {
+            const k = Math.min((ch * 0.8) / img.height, (cw * 0.28) / img.width);
+            const iw = img.width * k;
+            const ih = img.height * k;
+            left = iw + ch * 0.12;
+            g.drawImage(img, cw / 2 - (left + cw * 0.5) / 2 - 0, (ch - ih) / 2, iw, ih);
+          }
           let size = ch * 0.56;
           g.font = `700 ${size}px system-ui, sans-serif`;
-          while (g.measureText(word).width > cw * 0.9 && size > 20) {
+          while (g.measureText(word).width > (cw - left) * 0.9 && size > 20) {
             size -= 4;
             g.font = `700 ${size}px system-ui, sans-serif`;
           }
           g.shadowColor = "#ff6a3d";
           g.shadowBlur = 34;
           g.fillStyle = "#ffe9dc";
-          for (let i = 0; i < 3; i++) g.fillText(word, cw / 2, ch / 2);
+          for (let i = 0; i < 3; i++) g.fillText(word, cw / 2 + left / 2, ch / 2);
         } else {
           g.fillStyle = on ? "#c9962f" : "#2a2418";
           g.fillRect(0, 0, cw, ch);
@@ -89,8 +98,14 @@ function Label({ text, sub, w, h, position, neon, on }: { text: string; sub?: st
           g.strokeRect(8, 8, cw - 16, ch - 16);
           g.fillStyle = on ? "#2a1d05" : "#f1dca4";
           g.textAlign = "left";
+          let x0 = ch * 0.5;
+          if (img && img.width) {
+            const k = Math.min((ch * 0.74) / img.height, (ch * 1.4) / img.width);
+            g.drawImage(img, x0, (ch - img.height * k) / 2, img.width * k, img.height * k);
+            x0 += img.width * k + ch * 0.25;
+          }
           g.font = `700 ${ch * 0.5}px system-ui, sans-serif`;
-          g.fillText(text.slice(0, 16), ch * 0.5, ch / 2 + 2);
+          g.fillText(text.slice(0, 14), x0, ch / 2 + 2);
           if (sub) {
             g.textAlign = "right";
             g.font = `600 ${ch * 0.42}px system-ui, sans-serif`;
@@ -98,7 +113,7 @@ function Label({ text, sub, w, h, position, neon, on }: { text: string; sub?: st
           }
         }
       }),
-    [text, sub, w, h, neon, on],
+    [text, sub, w, h, neon, on, img],
   );
   return (
     <mesh position={position}>
@@ -154,61 +169,80 @@ function useTextures() {
       g.fillStyle = "rgba(255,255,255,.35)";
       g.fillRect(w / 2 - 3, 0, 3, h);
     }, [10, 1]);
-    return { stone, lattice, checker, stripes };
+    const wood = paint(256, 256, (g, w, h) => {
+      for (let i = 0; i < 8; i++) {
+        g.fillStyle = i % 2 ? "#e6cfa6" : "#f1dcb6";
+        g.fillRect(0, (i * h) / 8, w, h / 8);
+        g.fillStyle = "rgba(90,55,20,.35)";
+        g.fillRect(0, (i * h) / 8, w, 3);
+        g.fillRect(((i * 97) % w), (i * h) / 8, 3, h / 8);
+      }
+    }, [3, 3]);
+    return { stone, lattice, checker, stripes, wood };
   }, []);
 }
 
 /* ---------- people, furniture ---------- */
 
-function Ghost({ seed }: { seed: number }) {
-  const ref = useRef<THREE.Group>(null);
-  useFrame(({ clock }) => {
-    if (ref.current) ref.current.position.y = Math.sin(clock.elapsedTime * 1.2 + seed) * 0.02;
-  });
-  const m = <meshStandardMaterial color="#ffffff" transparent opacity={0.45} emissive="#9ec5ff" emissiveIntensity={0.5} />;
+
+/* ---------- real models (Kenney, CC0): furniture and Lego-style people ---------- */
+
+const MODELS = "/models/office/";
+const S = 1.7; // the furniture kit is small; this brings it to the size of the rooms
+const CHARS = "abcdefghijklmnopqr".split("");
+const charOf = (id: string) => CHARS[[...id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % CHARS.length];
+
+/** A piece of furniture, put down by the middle of its base. */
+function M({ n, p, r = 0, s = S }: { n: string; p: V3; r?: number; s?: number }) {
+  const gltf = useGLTF(`${MODELS}${n}.glb`);
+  const { obj, off } = useMemo(() => {
+    const o = gltf.scene.clone(true);
+    const b = new THREE.Box3().setFromObject(o);
+    const c = b.getCenter(new THREE.Vector3());
+    return { obj: o, off: [-c.x, -b.min.y, -c.z] as V3 };
+  }, [gltf]);
   return (
-    <group ref={ref}>
-      <mesh position={[0, 0.78, 0]}><capsuleGeometry args={[0.2, 0.42, 4, 10]} />{m}</mesh>
-      <mesh position={[0, 1.34, 0]}><sphereGeometry args={[0.2, 16, 12]} />{m}</mesh>
+    <group position={p} rotation={[0, (r * Math.PI) / 180, 0]} scale={s}>
+      <group position={off}>
+        <primitive object={obj} />
+      </group>
     </group>
   );
 }
 
-function Person({ a, seed }: { a: Assistant; seed: number }) {
-  const ref = useRef<THREE.Group>(null);
-  useFrame(({ clock }) => {
-    if (ref.current) ref.current.position.y = Math.sin(clock.elapsedTime * 1.6 + seed) * 0.02 + (a.active ? 0 : -0.04);
+type Pose = "sit" | "walk" | "idle";
+const CH = 0.95; // how tall a person is in the scene
+
+/** One of the Lego-style characters, with its own animations (sit, walk, idle). */
+function Kid({ letter, pose, ghost, seed }: { letter: string; pose: Pose; ghost?: boolean; seed: number }) {
+  const gltf = useGLTF(`${MODELS}character-${letter}.glb`);
+  const { obj, mixer, actions } = useMemo(() => {
+    const o = SkeletonUtils.clone(gltf.scene);
+    if (ghost)
+      o.traverse((m) => {
+        const mesh = m as THREE.Mesh;
+        if (mesh.isMesh) mesh.material = new THREE.MeshStandardMaterial({ color: "#ffffff", transparent: true, opacity: 0.42, emissive: "#9ec5ff", emissiveIntensity: 0.6 });
+      });
+    const mx = new THREE.AnimationMixer(o);
+    const acts: Record<string, THREE.AnimationAction> = {};
+    for (const c of gltf.animations) acts[c.name] = mx.clipAction(c);
+    return { obj: o, mixer: mx, actions: acts };
+  }, [gltf, ghost]);
+  const cur = useRef<string>("");
+  useFrame((_, dt) => {
+    const want = ghost ? "idle" : pose;
+    if (cur.current !== want && actions[want]) {
+      const prev = actions[cur.current];
+      const next = actions[want].reset().fadeIn(0.25).play();
+      next.time = (seed % 7) * 0.2;
+      prev?.fadeOut(0.25);
+      cur.current = want;
+    }
+    mixer.update(dt);
   });
   return (
-    <group ref={ref}>
-      <mesh position={[0, 0.78, 0]}>
-        <capsuleGeometry args={[0.2, 0.42, 4, 10]} />
-        <meshStandardMaterial color={a.look.shirt} roughness={0.8} />
-      </mesh>
-      <Ball p={[0, 1.34, 0]} r={0.2} c={a.look.skin} />
-      <Ball p={[0, 1.42, -0.03]} r={0.21} c={a.look.hair} s={[1, 0.7, 1]} />
-      {a.look.headset && <Bx p={[0, 1.36, 0]} s={[0.46, 0.04, 0.05]} c="#222" />}
-    </group>
-  );
-}
-
-function Desk({ x, z, t, person, seed, lit }: { x: number; z: number; t: Theme; person?: boolean; seed: number; lit: boolean }) {
-  return (
-    <group position={[x, 0, z]}>
-      <Bx p={[0, 0.72, 0]} s={[1.3, 0.07, 0.65]} c={t.desk} />
-      <Bx p={[-0.58, 0.36, 0]} s={[0.07, 0.72, 0.6]} c={t.leg} />
-      <Bx p={[0.58, 0.36, 0]} s={[0.07, 0.72, 0.6]} c={t.leg} />
-      <Bx p={[0, 1.05, -0.12]} s={[0.55, 0.34, 0.04]} c="#10131c" e={person || lit ? "#7fd0ff" : "#1b2a44"} ei={person ? 0.9 : 0.25} />
-      <Bx p={[0, 0.9, -0.12]} s={[0.06, 0.2, 0.06]} c="#2a2f3a" />
-      <Bx p={[0.4, 0.78, 0.05]} s={[0.12, 0.06, 0.12]} c="#e8d9a8" e="#ffd27a" />
-      {/* chair */}
-      <Bx p={[0, 0.34, 0.62]} s={[0.46, 0.08, 0.46]} c={t.chair} />
-      <Bx p={[0, 0.68, 0.84]} s={[0.46, 0.5, 0.06]} c={t.chair} />
-      {!person && (
-        <group position={[0, 0, 0.62]}>
-          <Ghost seed={seed} />
-        </group>
-      )}
+    <group scale={CH}>
+      <primitive object={obj} />
     </group>
   );
 }
@@ -216,14 +250,16 @@ function Desk({ x, z, t, person, seed, lit }: { x: number; z: number; t: Theme; 
 /** Works at the desk for a while, then walks to the lounge next door, wanders, and comes back. */
 function Walker({ a, from, to, seed }: { a: Assistant; from: V3; to: V3; seed: number }) {
   const ref = useRef<THREE.Group>(null);
+  const [pose, setPose] = useState<Pose>("sit");
+  const last = useRef<Pose>("sit");
   useFrame(({ clock }) => {
     const g = ref.current;
     if (!g) return;
     const ph = (clock.elapsedTime * 0.055 + seed * 0.37) % 1;
     const sm = (k: number) => k * k * (3 - 2 * k);
-    let x: number, z: number, sit = 0, face = Math.PI;
+    let x: number, z: number, face = Math.PI, now: Pose = "walk";
     if (ph < 0.4) {
-      [x, z, sit] = [from[0], from[2], 1];
+      [x, z, now] = [from[0], from[2], "sit"];
     } else if (ph < 0.5) {
       const k = sm((ph - 0.4) / 0.1);
       [x, z] = [from[0] + (to[0] - from[0]) * k, from[2] + (to[2] - from[2]) * k];
@@ -237,12 +273,33 @@ function Walker({ a, from, to, seed }: { a: Assistant; from: V3; to: V3; seed: n
       [x, z] = [to[0] + (from[0] - to[0]) * k, to[2] + (from[2] - to[2]) * k];
       face = Math.atan2(from[0] - to[0], from[2] - to[2]);
     }
-    g.position.set(x, from[1] - sit * 0.14 + (sit ? 0 : Math.abs(Math.sin(clock.elapsedTime * 7 + seed)) * 0.05), z);
+    g.position.set(x, from[1], z);
     g.rotation.y = face;
+    if (last.current !== now) {
+      last.current = now;
+      setPose(now);
+    }
   });
   return (
     <group ref={ref}>
-      <Person a={a} seed={seed} />
+      <Kid letter={charOf(a.id)} pose={pose} seed={seed} />
+    </group>
+  );
+}
+
+/** A desk with its screen, keyboard and chair. An empty seat shows a see-through figure. */
+function Workstation({ x, z, occupied, seed }: { x: number; z: number; occupied: boolean; seed: number }) {
+  return (
+    <group position={[x, 0, z]}>
+      <M n="desk" p={[0, 0, 0]} />
+      <M n="computerScreen" p={[0, 0.8, -0.12]} r={0} />
+      <M n="computerKeyboard" p={[0, 0.8, 0.18]} />
+      <M n="chairDesk" p={[0, 0, 0.85]} r={180} />
+      {!occupied && (
+        <group position={[0, 0, 0.85]} rotation={[0, Math.PI, 0]}>
+          <Kid letter="a" pose="sit" ghost seed={seed} />
+        </group>
+      )}
     </group>
   );
 }
@@ -258,47 +315,6 @@ function Plant({ p, c = "#2f8a45", s = 1 }: { p: V3; c?: string; s?: number }) {
   );
 }
 
-function Lamp({ p, c = WARM }: { p: V3; c?: string }) {
-  return (
-    <group position={p}>
-      <Cyl p={[0, 0.7, 0]} r={0.03} h={1.4} c="#3a3226" />
-      <Cyl p={[0, 0.03, 0]} r={0.16} h={0.06} c="#3a3226" />
-      <mesh position={[0, 1.45, 0]}>
-        <cylinderGeometry args={[0.1, 0.26, 0.3, 14]} />
-        <meshStandardMaterial color={c} emissive={c} emissiveIntensity={1.4} />
-      </mesh>
-    </group>
-  );
-}
-
-function Sofa({ p, c }: { p: V3; c: string }) {
-  return (
-    <group position={p}>
-      <Bx p={[0, 0.25, 0]} s={[1.7, 0.4, 0.75]} c={c} />
-      <Bx p={[0, 0.62, -0.32]} s={[1.7, 0.5, 0.18]} c={c} />
-      <Bx p={[-0.85, 0.42, 0]} s={[0.16, 0.5, 0.75]} c={c} />
-      <Bx p={[0.85, 0.42, 0]} s={[0.16, 0.5, 0.75]} c={c} />
-      <Bx p={[-0.4, 0.52, 0.05]} s={[0.35, 0.3, 0.12]} c="#f0c85a" />
-    </group>
-  );
-}
-
-function Shelf({ p, accent }: { p: V3; accent: string }) {
-  const cols = ["#c0392b", "#2e86c1", "#f1c40f", "#27ae60", "#8e44ad", accent];
-  return (
-    <group position={p}>
-      <Bx p={[0, 1.05, 0]} s={[1.5, 2.1, 0.34]} c="#4a2f1c" />
-      {[0, 1, 2].map((r) => (
-        <group key={r}>
-          <Bx p={[0, 0.5 + r * 0.62, 0.02]} s={[1.38, 0.5, 0.3]} c="#2a190d" />
-          {Array.from({ length: 9 }, (_, k) => (
-            <Bx key={k} p={[-0.58 + k * 0.145, 0.5 + r * 0.62, 0.18]} s={[0.09, 0.4 + ((k * 7 + r) % 3) * 0.03, 0.06]} c={cols[(k + r * 2) % cols.length]} />
-          ))}
-        </group>
-      ))}
-    </group>
-  );
-}
 
 /** A little thing that tells you what the floor is dressed as. */
 function Deco({ env, p, t }: { env: Env; p: V3; t: Theme }) {
@@ -347,16 +363,21 @@ function Deco({ env, p, t }: { env: Env; p: V3; t: Theme }) {
   return <Plant p={p} s={1.3} />;
 }
 
+
 /* ---------- one floor ---------- */
 
-function Room({ x, wall, t, env, workspace, desks, people, lit, i, stripes }: { stripes: THREE.Texture; x: number; wall: string; t: Theme; env: Env; workspace: boolean; desks: number; people: Assistant[]; lit: boolean; i: number }) {
-  const night = !!t.glow;
+
+function Room({ x, wall, t, env, workspace, desks, people, lit, i, stripes, wood, night: dusk }: { night: boolean; stripes: THREE.Texture; wood: THREE.Texture; x: number; wall: string; t: Theme; env: Env; workspace: boolean; desks: number; people: Assistant[]; lit: boolean; i: number }) {
+  const warm = dusk ? (i % 2 ? "#ffb15c" : t.glow ? t.chair : "#ffc98a") : WARM;
   const trim = new THREE.Color(wall).multiplyScalar(0.62).getStyle();
   const shown = Math.min(desks, 4);
   return (
     <group position={[x, SLAB, 0]}>
-      {/* floor, wall, wainscot */}
-      <Bx p={[0, 0.02, 0]} s={[RW, 0.04, D]} c={t.base} />
+      {/* floor boards, wall, wainscot */}
+      <mesh position={[0, 0.02, 0]}>
+        <boxGeometry args={[RW, 0.04, D]} />
+        <meshStandardMaterial map={wood} color={new THREE.Color(t.desk).lerp(new THREE.Color("#c99a62"), 0.6)} roughness={0.8} />
+      </mesh>
       <mesh position={[0, RH / 2, -D / 2 + 0.06]}>
         <boxGeometry args={[RW, RH, 0.12]} />
         <meshStandardMaterial color={wall} map={stripes} roughness={0.9} />
@@ -364,51 +385,70 @@ function Room({ x, wall, t, env, workspace, desks, people, lit, i, stripes }: { 
       <Bx p={[-RW / 2 + 0.03, RH / 2, 0]} s={[0.06, RH, D]} c={trim} />
       <Bx p={[RW / 2 - 0.03, RH / 2, 0]} s={[0.06, RH, D]} c={trim} />
       <Bx p={[0, RH - 0.03, 0]} s={[RW, 0.06, D]} c="#2b2230" />
-      {/* hanging lamp */}
-      <Cyl p={[0, RH - 0.35, 0.4]} r={0.015} h={0.6} c="#222" />
-      <mesh position={[0, RH - 0.7, 0.4]}><coneGeometry args={[0.28, 0.24, 14, 1, true]} /><meshStandardMaterial color={WARM} emissive={WARM} emissiveIntensity={1.6} side={THREE.DoubleSide} /></mesh>
       <Bx p={[0, 0.55, -D / 2 + 0.14]} s={[RW, 1.1, 0.06]} c={trim} />
       <Bx p={[0, 1.12, -D / 2 + 0.16]} s={[RW, 0.05, 0.08]} c="#e9dfc6" />
-      {/* window with moon */}
-      <Bx p={[-0.2, 1.75, -D / 2 + 0.14]} s={[1.3, 1.1, 0.04]} c="#9fd0f0" e={night ? t.chair : "#bfe6ff"} ei={0.5} />
+      {/* window, curtains, picture */}
+      <Bx p={[-0.2, 1.75, -D / 2 + 0.14]} s={[1.3, 1.1, 0.04]} c={dusk ? "#16204f" : "#9fd0f0"} e={dusk ? "#3b4fb0" : "#bfe6ff"} ei={dusk ? 0.8 : 0.5} />
       <Bx p={[-0.2, 1.75, -D / 2 + 0.17]} s={[0.05, 1.1, 0.04]} c="#e9dfc6" />
       <Bx p={[-0.2, 1.75, -D / 2 + 0.17]} s={[1.3, 0.05, 0.04]} c="#e9dfc6" />
-      
       <Bx p={[-1.05, 1.75, -D / 2 + 0.2]} s={[0.28, 1.5, 0.08]} c={t.awning} />
       <Bx p={[0.65, 1.75, -D / 2 + 0.2]} s={[0.28, 1.5, 0.08]} c={t.awning} />
-      {/* picture */}
-      <Bx p={[1.55, 1.8, -D / 2 + 0.15]} s={[0.6, 0.78, 0.05]} c="#8a6a2b" />
-      <Bx p={[1.55, 1.8, -D / 2 + 0.18]} s={[0.5, 0.68, 0.03]} c={t.pool} />
-      {/* rug */}
-      <Bx p={[0, 0.06, 0.2]} s={[RW - 1, 0.04, 2.6]} c={t.chair} />
-      <Bx p={[0, 0.085, 0.2]} s={[RW - 1.3, 0.02, 2.3]} c={t.awning} r={0.9} />
+      <Bx p={[1.55, 1.9, -D / 2 + 0.15]} s={[0.6, 0.78, 0.05]} c="#8a6a2b" />
+      <Bx p={[1.55, 1.9, -D / 2 + 0.18]} s={[0.5, 0.68, 0.03]} c={t.pool} />
+      <mesh position={[0, RH - 0.7, 0.4]}>
+        <coneGeometry args={[0.28, 0.24, 14, 1, true]} />
+        <meshStandardMaterial color={warm} emissive={warm} emissiveIntensity={2} side={THREE.DoubleSide} />
+      </mesh>
       {workspace ? (
         <>
+          <M n="rugRectangle" p={[0, 0.05, 0.3]} s={S * 2.2} />
           {Array.from({ length: shown }, (_, k) => {
             const col = k % 2;
             const row = Math.floor(k / 2);
-            return <Desk key={k} x={(col ? 1 : -1) * 1.05} z={-1.3 + row * 1.9} t={t} person={!!people[k]} seed={i * 7 + k} lit={lit} />;
+            return <Workstation key={k} x={(col ? 1 : -1) * 1.0} z={-1.55 + row * 1.85} occupied={!!people[k]} seed={i * 7 + k} />;
           })}
-          <Lamp p={[RW / 2 - 0.4, 0, -D / 2 + 0.6]} />
-          <Plant p={[-RW / 2 + 0.4, 0, -D / 2 + 0.55]} />
+          <M n="bookcaseClosed" p={[RW / 2 - 0.45, 0, -D / 2 + 0.4]} />
+          <M n="lampRoundFloor" p={[-RW / 2 + 0.35, 0, -D / 2 + 0.4]} />
+          <M n="pottedPlant" p={[-RW / 2 + 0.4, 0, 1.9]} s={S * 1.3} />
+          <M n="coatRack" p={[RW / 2 - 0.35, 0, 1.9]} />
         </>
       ) : (
         <>
-          <Shelf p={[-1.3, 0, -D / 2 + 0.35]} accent={t.awning} />
-          <Sofa p={[1.0, 0.04, -0.9]} c={t.chair} />
-          <Bx p={[1.0, 0.2, 0.2]} s={[0.9, 0.08, 0.5]} c={t.desk} />
-          <Lamp p={[2.0, 0, -D / 2 + 0.6]} />
-          <Deco env={env} p={[-1.9, 0, 0.9]} t={t} />
+          <M n="rugRound" p={[0.1, 0.05, 0.4]} s={S * 1.8} />
+          <M n="cabinetTelevision" p={[1.3, 0, -D / 2 + 0.4]} />
+          <M n="televisionModern" p={[1.3, 0.62, -D / 2 + 0.4]} />
+          <M n="loungeSofa" p={[0.7, 0, 1.4]} r={180} />
+          <M n="bear" p={[0.2, 0.5, 1.35]} s={S * 0.8} r={180} />
+          <M n="tableCoffee" p={[0.7, 0, 0.5]} />
+          <M n="loungeChair" p={[-1.2, 0, 0.5]} r={90} />
+          <M n="bookcaseOpen" p={[-RW / 2 + 0.45, 0, -D / 2 + 0.4]} />
+          <M n="books" p={[-RW / 2 + 0.45, 1.3, -D / 2 + 0.4]} />
+          <M n="lampSquareFloor" p={[RW / 2 - 0.4, 0, -D / 2 + 0.5]} />
+          <M n="kitchenCoffeeMachine" p={[-1.5, 0.6, 1.9]} />
+          <M n="speaker" p={[RW / 2 - 0.35, 0, 1.0]} />
+          <Deco env={env} p={[-1.6, 0, 1.6]} t={t} />
         </>
       )}
-      <pointLight position={[0, RH - 0.5, 0.4]} intensity={lit ? 5 : 2.5} distance={8} decay={1.6} color={night ? t.chair : WARM} />
+      <pointLight position={[0, RH - 0.5, 0.4]} intensity={dusk ? (lit ? 9 : 6) : lit ? 2.5 : 1.2} distance={dusk ? 7 : 8} decay={1.5} color={warm} />
     </group>
   );
 }
 
-function Floor({ i, cfg, list, focus, onPick, tex }: { i: number; cfg: OfficeConfig; list: Assistant[]; focus: number; onPick: (f: number) => void; tex: ReturnType<typeof useTextures> }) {
+function useImg(src: string) {
+  const [img, setImg] = useState<HTMLImageElement | null>(null);
+  useEffect(() => {
+    if (!src) return;
+    const i = new Image();
+    i.onload = () => setImg(i);
+    i.src = src;
+  }, [src]);
+  return src ? img : null;
+}
+
+function Floor({ logo, night, i, cfg, list, focus, onPick, tex }: { logo: string; night: boolean; i: number; cfg: OfficeConfig; list: Assistant[]; focus: number; onPick: (f: number) => void; tex: ReturnType<typeof useTextures> }) {
   const [hover, setHover] = useState(false);
   const f = cfg.floors[i];
+  const logoImg = useImg(logo);
   const env = envOf(cfg, i);
   const t = THEME[env];
   const desks = f.areas.reduce((n, a) => n + a.desks, 0);
@@ -423,8 +463,8 @@ function Floor({ i, cfg, list, focus, onPick, tex }: { i: number; cfg: OfficeCon
       {/* slab with a trim line */}
       <Bx p={[0, SLAB / 2, 0]} s={[TW, SLAB, D + 0.2]} c="#d8d0bc" />
       <Bx p={[0, SLAB - 0.03, D / 2 + 0.12]} s={[TW + 0.1, 0.06, 0.08]} c="#b8923f" />
-      <Room stripes={tex.stripes} x={xA} wall={wall} t={t} env={env} workspace desks={desks} people={people} lit={lit} i={i} />
-      <Room stripes={tex.stripes} x={xB} wall={wall2} t={t} env={env} workspace={false} desks={desks} people={[]} lit={lit} i={i + 3} />
+      <Room night={night} wood={tex.wood} stripes={tex.stripes} x={xA} wall={wall} t={t} env={env} workspace desks={desks} people={people} lit={lit} i={i} />
+      <Room night={night} wood={tex.wood} stripes={tex.stripes} x={xB} wall={wall2} t={t} env={env} workspace={false} desks={desks} people={[]} lit={lit} i={i + 3} />
       {/* frames between rooms and the shaft */}
       {[-(SW / 2), SW / 2].map((x, k) => (
         <Bx key={k} p={[x, SLAB + RH / 2, D / 2 - 0.05]} s={[0.16, RH, 0.2]} c="#e6dfcc" />
@@ -456,7 +496,7 @@ function Floor({ i, cfg, list, focus, onPick, tex }: { i: number; cfg: OfficeCon
         const to: V3 = [xB + (k % 2 ? 0.3 : -0.3), SLAB, 0.9 + (k % 3) * 0.2];
         return <Walker key={a.id} a={a} from={from} to={to} seed={i * 5 + k} />;
       })}
-      <Label text={f.name} sub={`${people.length}/${desks}`} w={3.2} h={0.36} position={[xA + 0.5, SLAB / 2, D / 2 + 0.17]} on={lit} />
+      <Label img={logoImg} text={f.name} sub={`${people.length}/${desks}`} w={3.2} h={0.36} position={[xA + 0.5, SLAB / 2, D / 2 + 0.17]} on={lit} />
     </group>
   );
 }
@@ -562,20 +602,30 @@ function Street({ tex }: { tex: ReturnType<typeof useTextures> }) {
   );
 }
 
-type Props = { cfg: OfficeConfig; list: Assistant[]; companyName: string; focus: number; onPick: (floor: number) => void; dark: boolean };
+type Props = { cfg: OfficeConfig; list: Assistant[]; companyName: string; focus: number; onPick: (floor: number) => void; dark: boolean; night: boolean; logos: string[] };
 
-export default function BuildingScene({ cfg, list, companyName, focus, onPick }: Props) {
+export default function BuildingScene({ cfg, list, companyName, focus, onPick, night, logos }: Props) {
   const tex = useTextures();
   const n = cfg.floors.length;
   const top = n * FH;
   const mid = top / 2 + 1;
-  const dist = Math.max(22, top * 1.15 + 15);
+  const dist = Math.max(19, top * 1.0 + 12);
   return (
     <Canvas camera={{ position: [dist * 0.22, mid + 0.5, dist], fov: 34 }} gl={{ antialias: true, alpha: true }} style={{ touchAction: "none" }}>
-      <ambientLight intensity={1.35} color="#ffffff" />
-      <directionalLight position={[10, 22, 18]} intensity={2.1} color="#fff1d6" />
-      <hemisphereLight args={["#bfe3ff", "#c9b99a", 0.6]} />
-      {[[-0.9, 0.5, 0], [0.5, 0.75, 1], [1.5, 0.45, 0]].map(([x, , s], k) => (
+      {night ? (
+        <>
+          <ambientLight intensity={0.5} color="#7f8cff" />
+          <directionalLight position={[-8, 16, 18]} intensity={0.7} color="#aab6ff" />
+          <Stars radius={70} depth={40} count={1500} factor={4} fade speed={0.4} />
+        </>
+      ) : (
+        <>
+          <ambientLight intensity={0.55} color="#ffffff" />
+          <directionalLight position={[10, 22, 18]} intensity={1.1} color="#fff1d6" />
+          <hemisphereLight args={["#bfe3ff", "#c9b99a", 0.35]} />
+        </>
+      )}
+      {!night && [[-0.9, 0.5, 0], [0.5, 0.75, 1], [1.5, 0.45, 0]].map(([x, , s], k) => (
         <group key={k} position={[dist * (x as number) * 0.9, top * 0.8 + 4 + (k % 2) * 4, -34 - k * 4]} scale={1 + (s as number)}>
           <Ball p={[0, 0, 0]} r={2.2} c="#fff" s={[1.6, 0.8, 0.8]} />
           <Ball p={[1.8, -0.2, 0]} r={1.6} c="#fff" s={[1.5, 0.8, 0.8]} />
@@ -584,12 +634,12 @@ export default function BuildingScene({ cfg, list, companyName, focus, onPick }:
       ))}
       <mesh position={[-dist * 0.7, top * 0.9 + 8, -45]}>
         <sphereGeometry args={[2.4, 24, 18]} />
-        <meshBasicMaterial color="#fff4b8" toneMapped={false} />
+        <meshBasicMaterial color={night ? "#fff6dc" : "#fff4b8"} toneMapped={false} />
       </mesh>
       <OrbitControls target={[0, mid, 0]} enablePan={false} minDistance={12} maxDistance={dist * 1.8} minPolarAngle={0.6} maxPolarAngle={1.55} minAzimuthAngle={-1.0} maxAzimuthAngle={1.0} />
       <Street tex={tex} />
       {cfg.floors.map((_, i) => (
-        <Floor key={i} i={i} cfg={cfg} list={list} focus={focus} onPick={onPick} tex={tex} />
+        <Floor key={i} logo={logos[i] ?? ""} i={i} cfg={cfg} list={list} focus={focus} onPick={onPick} tex={tex} night={night} />
       ))}
       <LiftCar floors={n} />
       <Roof y={top} name={companyName} />

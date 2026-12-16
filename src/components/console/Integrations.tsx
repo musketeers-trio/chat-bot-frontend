@@ -1,5 +1,6 @@
 "use client";
 
+import { MAX_LOGO_BYTES, appLogoId, saveCompanyLogo } from "@/lib/company-logo";
 import {
   useCallback,
   useEffect,
@@ -1027,6 +1028,10 @@ function KeysPanel({
 }) {
   const ks = keysOf(p, c.id);
   const [label, setLabel] = useState("");
+  const [logoFile, setLogoFile] = useState<File | null>(null);
+  const [logoPrev, setLogoPrev] = useState("");
+  const [logoErr, setLogoErr] = useState<string | null>(null);
+  const logoRef = useRef<HTMLInputElement>(null);
   const [sureId, setSureId] = useState<string | null>(null);
   const [show, setShow] = useState<"all" | "active" | "revoked">("all");
   const nActive = ks.filter((k) => !k.revokedAt).length;
@@ -1044,13 +1049,49 @@ function KeysPanel({
         onSubmit={(e) => {
           e.preventDefault();
           if (!label.trim()) return;
+          const file = logoFile;
           void createKey(c.id, label, "company").then((r) => {
             if (!r) return;
+            if (file) void saveCompanyLogo(appLogoId(c.id, r.key.id), file);
             onSecret({ secret: r.secret, label: r.key.label });
             setLabel("");
+            setLogoFile(null);
+            setLogoPrev("");
           });
         }}
       >
+        <input
+          ref={logoRef}
+          type="file"
+          accept="image/png,image/jpeg,image/webp,image/svg+xml"
+          className="sr-only"
+          aria-label="Logo de la app (opcional)"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            e.target.value = "";
+            if (!f) return;
+            const url = URL.createObjectURL(f);
+            const im = new Image();
+            im.onload = () => {
+              setLogoFile(f);
+              setLogoPrev(url);
+              setLogoErr(null);
+            };
+            im.onerror = () => {
+              URL.revokeObjectURL(url);
+              setLogoErr("Usa una imagen PNG, JPG, WebP o SVG de menos de 4 MB.");
+            };
+            if (f.size > MAX_LOGO_BYTES) return setLogoErr("Usa una imagen PNG, JPG, WebP o SVG de menos de 4 MB.");
+            im.src = url;
+          }}
+        />
+        <button type="button" className="cbtn glass-pill flex items-center gap-2" onClick={() => logoRef.current?.click()} data-tip="Aparece en la oficina de esta app" data-tip-pos="top">
+          {logoPrev ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={logoPrev} alt="" width={20} height={20} style={{ objectFit: "contain" }} />
+          ) : null}
+          {logoPrev ? "Cambiar logo" : "Logo (opcional)"}
+        </button>
         <input
           aria-label="Nombre de la nueva app"
           placeholder="Nombre de la app, ej. Producción"
@@ -1066,6 +1107,11 @@ function KeysPanel({
           Crear app
         </button>
       </form>
+      {logoErr && (
+        <p role="alert" className="mt-2 text-sm" style={{ color: "var(--danger, #e5484d)" }}>
+          {logoErr}
+        </p>
+      )}
       {ks.length > 0 && (
         <div className="kfilter" role="tablist" aria-label="Filtrar keys">
           {(

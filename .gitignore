@@ -45,3 +45,9 @@ env.local
 *.tsbuildinfo
 next-env.d.ts
 !.env.example
+
+# Packs descargados a mano (los usados están en public/models/office)
+public/models/muebles
+public/models/personajes
+public/models/*.zip
+.DS_Store

@@ -7,6 +7,7 @@ import { useMyLook, saveMyLook } from "@/lib/office-me";
 import { answerNotice, raiseNotice, sampleNotice, useInbox } from "@/lib/office-inbox";
 import { pendingByAssistant, setOrderStatus, useTrace } from "@/lib/office-trace";
 import { useSettings } from "@/lib/settings";
+import { appLogoId, useLogos } from "@/lib/company-logo";
 import { useTheme } from "../../ThemeToggle";
 import { Tabs } from "../ui";
 import { useMinWidth } from "../useWide";
@@ -107,6 +108,8 @@ export function Office({ companyId, companyName, actor, apps }: { companyId: str
   const tabNow: Tab = wide && gl && tab === "lista" ? "oficina" : tab;
   const showScene = gl && tabNow === "oficina";
   const [q, setQ] = useState("");
+  const [bnight, setBnight] = useState(true);
+  const logos = useLogos(config.floors.map((f) => (f.appId ? appLogoId(companyId, f.appId) : "")));
   const stateOf = (a: { id: string; active: boolean }) => (!a.active ? "en pausa" : busyIds.has(a.id) ? "trabajando" : "descansando");
   const send = (kind: SceneCmd["kind"], id?: string) => setCmd((c) => ({ n: c.n + 1, kind, id }));
 
@@ -179,7 +182,8 @@ export function Office({ companyId, companyName, actor, apps }: { companyId: str
   
 
   const sceneEl = showScene ? (
-              <div className="office glass" data-env={viewEnv} onPointerDown={(e) => (e.target as HTMLElement).tagName === "CANVAS" && (document.activeElement as HTMLElement | null)?.blur?.()} role="group" aria-label="Tu oficina en 3D. Para usarla con teclado, cambia a la vista Lista.">
+              <div className="office glass" data-sky={mode === "all" ? (dark ? "night" : "day") : undefined} data-env={viewEnv} onPointerDown={(e) => (e.target as HTMLElement).tagName === "CANVAS" && (document.activeElement as HTMLElement | null)?.blur?.()} role="group" aria-label="Tu oficina en 3D. Para usarla con teclado, cambia a la vista Lista.">
+                {mode === "all" && <div className={`osky ${dark ? "osky--night" : ""}`} aria-hidden />}
                 <OfficeScene list={list} busyIds={busyIds} waitingIds={waitingIds} layout={lay} env={viewEnv} cfg={config} places={places} selectedId={selectedId} freshId={freshId} onSelect={select} layer={layer} anchors={anchors} cmd={cmd} keysOn={keysOn} onNear={setNear} me={myLook} initial={initial} accent={settings.accent} dark={dark} reduced={reduced} />
                 <div className="office__labels" ref={setLayer}>
                   {visible.map((a) => (
@@ -218,9 +222,13 @@ export function Office({ companyId, companyName, actor, apps }: { companyId: str
                     )) : []),
                   ])}
                   {mode === "all" && lay.shown.map((f) => (
-                    <span key={`f${f}`} data-anchor={`floor:${f}`} className="olabel oarea" aria-hidden>
-                      {config.floors[f].name}
-                    </span>
+                    <button type="button" key={`f${f}`} data-anchor={`floor:${f}`} className="olabel oarea ofloorbtn" onClick={() => (setMode("solo"), setFocus(f))} aria-label={`Entrar a la oficina ${config.floors[f].name}`}>
+                      {logos[f] && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={logos[f]} alt="" width={16} height={16} style={{ objectFit: "contain", marginRight: 6, verticalAlign: "-3px", display: "inline-block" }} />
+                      )}
+                      {config.floors[f].name} →
+                    </button>
                   ))}
                   {hireAt && !full && list.length > 0 && (
                     <button type="button" data-anchor="hire" className="ohire olabel" onClick={() => setHiring(true)}>
@@ -338,7 +346,7 @@ export function Office({ companyId, companyName, actor, apps }: { companyId: str
             <div className="otool__right">
               {tabNow !== "historial" && (
                 <>
-                  <label className="otool__env">
+                  <label className="otool__env" hidden={!!apps && (mode === "all" || tabNow === "edificio") && floors > 1}>
                     <span id="env-label">{mode === "all" && floors > 1 ? "Ambiente" : `Ambiente${floors > 1 ? ` de ${focusName}` : ""}`}</span>
                     <select id="env-select" aria-labelledby="env-label" className="input" value={viewEnv} disabled={mode === "all" && floors > 1} onChange={(e) => setFloorEnv(view.focus, e.target.value as Env)}>
                       {ENV_GROUPS.map((g) => (
@@ -365,14 +373,23 @@ export function Office({ companyId, companyName, actor, apps }: { companyId: str
                 <TraceView events={events} onClose={(id) => setOrderStatus(companyId, id, "hecha", actor)} assistants={list.map((a) => ({ id: a.id, name: a.name }))} filterId={filterId} onFilter={setFilterId} />
               </div>
             ) : gl && tabNow === "edificio" ? (
-              <div className="obuilding" role="group" aria-label="Tu edificio en 3D: un piso por app. Arrastra para girarlo y toca un piso para entrar.">
-                <BuildingScene cfg={config} list={list} companyName={companyName} focus={view.focus} dark={dark} onPick={(f) => (setMode("solo"), setFocus(f), setTab("oficina"))} />
+              <div className={`obuilding ${bnight ? "obuilding--night" : ""}`} role="group" aria-label="Tu edificio en 3D: un piso por app. Arrastra para girarlo y toca un piso para entrar.">
+                <button type="button" className="obuilding__tog" aria-pressed={bnight} onClick={() => setBnight((v) => !v)}>{bnight ? "Noche" : "Día"}</button>
+                <BuildingScene logos={logos} night={bnight} cfg={config} list={list} companyName={companyName} focus={view.focus} dark={dark} onPick={(f) => (setMode("solo"), setFocus(f), setTab("oficina"))} />
               </div>
             ) : showScene ? (
               <>
                 {sceneEl}
                 <div className="ofloat ofloat--tl">
-                  <FloorNav cfg={config} counts={counts} waiting={waitingByFloor} view={view} onPick={(v) => (setMode(v.mode), setFocus(v.focus))} />
+                  {apps ? (
+                    mode === "solo" && floors > 1 && (
+                      <button type="button" className="cbtn glass-pill" onClick={() => setMode("all")}>
+                        ← Toda la empresa
+                      </button>
+                    )
+                  ) : (
+                    <FloorNav cfg={config} counts={counts} waiting={waitingByFloor} view={view} onPick={(v) => (setMode(v.mode), setFocus(v.focus))} />
+                  )}
                 </div>
                 <div className="ofloat ofloat--br glass" role="group" aria-label="Mover la cámara">
                   <button type="button" className="otbtn" onClick={() => send("out")} aria-label="Alejar" data-tip="Alejar" data-tip-pos="top">
@@ -521,7 +538,15 @@ export function Office({ companyId, companyName, actor, apps }: { companyId: str
 
           {showScene && (
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <FloorNav cfg={config} counts={counts} waiting={waitingByFloor} view={view} onPick={(v) => (setMode(v.mode), setFocus(v.focus))} />
+              {apps ? (
+                mode === "solo" && floors > 1 && (
+                  <button type="button" className="cbtn" onClick={() => setMode("all")}>
+                    ← Toda la empresa
+                  </button>
+                )
+              ) : (
+                <FloorNav cfg={config} counts={counts} waiting={waitingByFloor} view={view} onPick={(v) => (setMode(v.mode), setFocus(v.focus))} />
+              )}
               <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Mover la cámara">
                 <button type="button" className={tool} onClick={() => send("out")} aria-label="Alejar" data-tip="Alejar" data-tip-pos="bottom">
                   −
@@ -559,8 +584,9 @@ export function Office({ companyId, companyName, actor, apps }: { companyId: str
         <div className="grid gap-4">
           <div className="min-w-0">
             {gl && tabNow === "edificio" ? (
-              <div className="obuilding" role="group" aria-label="Tu edificio en 3D: un piso por app. Arrastra para girarlo y toca un piso para entrar.">
-                <BuildingScene cfg={config} list={list} companyName={companyName} focus={view.focus} dark={dark} onPick={(f) => (setMode("solo"), setFocus(f), setTab("oficina"))} />
+              <div className={`obuilding ${bnight ? "obuilding--night" : ""}`} role="group" aria-label="Tu edificio en 3D: un piso por app. Arrastra para girarlo y toca un piso para entrar.">
+                <button type="button" className="obuilding__tog" aria-pressed={bnight} onClick={() => setBnight((v) => !v)}>{bnight ? "Noche" : "Día"}</button>
+                <BuildingScene logos={logos} night={bnight} cfg={config} list={list} companyName={companyName} focus={view.focus} dark={dark} onPick={(f) => (setMode("solo"), setFocus(f), setTab("oficina"))} />
               </div>
             ) : showScene ? (
               sceneEl
