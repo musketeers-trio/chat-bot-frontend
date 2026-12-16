@@ -84,7 +84,7 @@ export const MAX_FLOORS = 12;
 export const MAX_AREAS = 6;
 export const MAX_DESKS = 24;
 export type Area = { id: string; name: string; desks: number };
-export type FloorCfg = { name: string; areas: Area[]; zones?: ZoneId[] };
+export type FloorCfg = { name: string; areas: Area[]; zones?: ZoneId[]; /** The app (key) this floor belongs to */ appId?: string; /** This floor's own scenery (missing: the office's) */ env?: Env };
 export type Seat = { areaId: string; slot: number };
 
 export const ENV_IDS = ["oficina", "campo", "playa", "selva", "desierto", "nieve", "navidad", "mar", "espacio", "dulces", "castillo", "neon"] as const;
@@ -158,6 +158,8 @@ export function lookFor(seed: string, shirt?: string): Look {
 
 /* ---------- where things are: pure helpers over the config and the list ---------- */
 
+/** The scenery of a floor: its own, or the office's */
+export const envOf = (cfg: OfficeConfig, floor: number): Env => cfg.floors[floor]?.env ?? cfg.env;
 export const seatKey = (s: Seat) => `${s.areaId}:${s.slot}`;
 export const totalDesks = (cfg: OfficeConfig) => cfg.floors.reduce((n, f) => n + f.areas.reduce((m, a) => m + a.desks, 0), 0);
 
@@ -273,7 +275,9 @@ function parseConfig(raw: unknown): OfficeConfig {
         return [{ id, name: str(ao.name, 40).trim() || `Área ${j + 1}`, desks: clamp(ao.desks, 1, MAX_DESKS, 6) }];
       });
       const zones = ZONE_IDS.filter((z) => Array.isArray(fo.zones) && fo.zones.includes(z));
-      return { name: str(fo.name, 40).trim() || `Piso ${i + 1}`, areas: areas.length ? areas : [{ id: newAreaId(), name: "Oficina", desks: 6 }], ...(zones.length ? { zones } : {}) };
+      const appId = typeof fo.appId === "string" && /^[\w-]{1,64}$/.test(fo.appId) ? fo.appId : undefined;
+      const fenv = typeof fo.env === "string" && (ENV_IDS as readonly string[]).includes(fo.env) ? (fo.env as Env) : undefined;
+      return { name: str(fo.name, 40).trim() || `Piso ${i + 1}`, areas: areas.length ? areas : [{ id: newAreaId(), name: "Oficina", desks: 6 }], ...(zones.length ? { zones } : {}), ...(appId ? { appId } : {}), ...(fenv ? { env: fenv } : {}) };
     });
   } else if (typeof o.floors === "number") {
     floors = Array.from({ length: clamp(o.floors, 1, 3, 1) }, (_, i) => ({ name: `Piso ${i + 1}`, areas: [{ id: `m${i}`, name: "Oficina", desks: 6 }] }));
@@ -529,6 +533,45 @@ export function useOffice(companyId: string, actor: string) {
     [companyId, actor],
   );
 
+  const setFloorEnv = useCallback(
+    (index: number, env: Env) => {
+      const cfg = readCfg(companyId);
+      const f = cfg.floors[index];
+      if (!f || envOf(cfg, index) === env) return;
+      commit(companyId, { cfg: { ...cfg, floors: cfg.floors.map((x, i) => (i === index ? { ...x, env } : x)) } });
+      log(companyId, actor, `${f.name}: cambió el ambiente a ${ENVS[env].label}`, 0);
+    },
+    [companyId, actor],
+  );
+
+  /** One floor per app: a new app gets its own floor (one desk, empty), a renamed app renames its floor, an app that is gone loses its floor if nobody works there. */
+  const syncApps = useCallback(
+    (apps: { id: string; name: string }[]) => {
+      const { list: cur, cfg } = load(companyId);
+      if (!apps.length) return;
+      const byApp = new Map(apps.map((a) => [a.id, a]));
+      const busy = (f: FloorCfg) => cur.some((x) => f.areas.some((a) => a.id === x.areaId));
+      let floors = cfg.floors.filter((f) => (f.appId ? byApp.has(f.appId) || busy(f) : true));
+      // the starter floor goes away once the first app floor exists and nobody sits in it
+      const hasAppFloor = apps.some((a) => floors.some((f) => f.appId === a.id)) || apps.length > 0;
+      if (hasAppFloor) floors = floors.filter((f) => f.appId || busy(f) || !(/^Piso \d+$/.test(f.name) && f.areas.length === 1 && f.areas[0].desks === 6));
+      floors = floors.map((f) => (f.appId && byApp.get(f.appId) && byApp.get(f.appId)!.name.slice(0, 40) !== f.name ? { ...f, name: byApp.get(f.appId)!.name.slice(0, 40) } : f));
+      const made: string[] = [];
+      for (const a of apps) {
+        if (floors.length >= MAX_FLOORS) break;
+        if (!floors.some((f) => f.appId === a.id)) {
+          floors = [...floors, { name: a.name.slice(0, 40), appId: a.id, areas: [{ id: newAreaId(), name: "Oficina", desks: 1 }] }];
+          made.push(a.name);
+        }
+      }
+      if (!floors.length) floors = DEFAULT_CONFIG.floors;
+      if (JSON.stringify(floors) === JSON.stringify(cfg.floors)) return;
+      commit(companyId, { cfg: { ...cfg, floors } });
+      if (made.length) log(companyId, actor, `Creó ${made.length === 1 ? "el piso" : "los pisos"} ${made.map((m) => `«${m}»`).join(", ")} para ${made.length === 1 ? "tu app" : "tus apps"}`);
+    },
+    [companyId, actor],
+  );
+
   /* floors and areas. Anything that would empty desks first moves the people to free desks and says so in the history. */
 
   const addFloor = useCallback((): number => {
@@ -635,7 +678,7 @@ export function useOffice(companyId: string, actor: string) {
 
   const capacity = totalDesks(config);
   return useMemo(
-    () => ({ list, config, capacity, full: list.length >= capacity, hire, update, moveTo, remove, order, setEnv, addFloor, renameFloor, setZones, addArea, updateArea, removeArea, removeFloor }),
-    [list, config, capacity, hire, update, moveTo, remove, order, setEnv, addFloor, renameFloor, setZones, addArea, updateArea, removeArea, removeFloor],
+    () => ({ list, config, capacity, full: list.length >= capacity, hire, update, moveTo, remove, order, setEnv, setFloorEnv, syncApps, addFloor, renameFloor, setZones, addArea, updateArea, removeArea, removeFloor }),
+    [list, config, capacity, hire, update, moveTo, remove, order, setEnv, setFloorEnv, syncApps, addFloor, renameFloor, setZones, addArea, updateArea, removeArea, removeFloor],
   );
 }

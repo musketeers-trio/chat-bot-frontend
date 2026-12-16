@@ -27,7 +27,7 @@ const round = "grid size-8 place-items-center rounded-full border border-line bg
  * Floors, areas and desks. Nothing here deletes a person: whatever would leave someone without a desk
  * first shows who moves where and asks, and if there is no room it says so and does nothing.
  */
-export function OrganizeDialog({ cfg, list, ops, onClose }: { cfg: OfficeConfig; list: Assistant[]; ops: Ops; onClose: () => void }) {
+export function OrganizeDialog({ cfg, list, ops, onClose, only }: { cfg: OfficeConfig; list: Assistant[]; ops: Ops; onClose: () => void; /** Edit just this floor (floors that follow an app are not added or removed here) */ only?: number }) {
   const [ask, setAsk] = useState<Vacate | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const plan = ask ? planVacate(cfg, list, ask) : null;
@@ -81,18 +81,18 @@ export function OrganizeDialog({ cfg, list, ops, onClose }: { cfg: OfficeConfig;
   );
 
   return (
-    <Modal title="Organizar la oficina" subtitle="Pisos, áreas y puestos. Todo cambio queda en el historial." onClose={onClose} wide labelId="org-title">
+    <Modal title={only !== undefined ? `Editar ${cfg.floors[only]?.name ?? "piso"}` : "Organizar la oficina"} subtitle={only !== undefined ? "Puestos, áreas y zonas de este piso. Todo cambio queda en el historial." : "Pisos, áreas y puestos. Todo cambio queda en el historial."} onClose={onClose} wide labelId="org-title">
       <div className="grid gap-4">
-        {cfg.floors.map((f, fi) => (
+        {cfg.floors.map((f, fi) => only !== undefined && fi !== only ? null : (
           <section key={fi} className="grid gap-3 rounded-2xl border border-line bg-[var(--glass-solid)] p-3.5" aria-label={f.name}>
             <div className="flex flex-wrap items-center gap-2">
-              <NameField key={f.name} value={f.name} label={`Nombre del piso ${fi + 1}`} onCommit={(v) => ops.renameFloor(fi, v)} />
+              {f.appId ? <b className="min-w-0 flex-1 truncate" title="El piso lleva el nombre de su app">{f.name}</b> : <NameField key={f.name} value={f.name} label={`Nombre del piso ${fi + 1}`} onCommit={(v) => ops.renameFloor(fi, v)} />}
               <span className="text-[13px] text-subtle">
                 {who(fi)} {who(fi) === 1 ? "persona" : "personas"} · {f.areas.reduce((n, a) => n + a.desks, 0)} puestos
               </span>
-              <DangerBtn disabled={cfg.floors.length <= 1} onClick={() => (setMsg(null), who(fi) ? setAsk({ kind: "floor", index: fi }) : done(ops.removeFloor(fi)))} data-tip={cfg.floors.length <= 1 ? "La oficina necesita al menos un piso" : undefined} data-tip-pos="top">
+              {!f.appId && <DangerBtn disabled={cfg.floors.length <= 1} onClick={() => (setMsg(null), who(fi) ? setAsk({ kind: "floor", index: fi }) : done(ops.removeFloor(fi)))} data-tip={cfg.floors.length <= 1 ? "La oficina necesita al menos un piso" : undefined} data-tip-pos="top">
                 Quitar piso
-              </DangerBtn>
+              </DangerBtn>}
             </div>
             <ul className="grid gap-2">
               {f.areas.map((a) => {
@@ -148,10 +148,10 @@ export function OrganizeDialog({ cfg, list, ops, onClose }: { cfg: OfficeConfig;
         )}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <button type="button" className="cbtn" disabled={cfg.floors.length >= MAX_FLOORS} onClick={() => (setMsg(null), ops.addFloor())}>
+            {only === undefined && <button type="button" className="cbtn" disabled={cfg.floors.length >= MAX_FLOORS} onClick={() => (setMsg(null), ops.addFloor())}>
               + Agregar piso
-            </button>
-            {cfg.floors.length >= MAX_FLOORS && <span className="ml-2 text-[13px] text-subtle">Hasta {MAX_FLOORS} pisos</span>}
+            </button>}
+            {only === undefined && cfg.floors.length >= MAX_FLOORS && <span className="ml-2 text-[13px] text-subtle">Hasta {MAX_FLOORS} pisos</span>}
           </div>
           <button type="button" className="cbtn cbtn--primary glass-pill" onClick={onClose}>
             Listo

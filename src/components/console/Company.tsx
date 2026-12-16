@@ -732,7 +732,7 @@ function Approved({
       )}
 
       {section === "oficina" && (
-        <Office companyId={c.id} companyName={c.name} actor={c.adminEmail} />
+        <Office companyId={c.id} companyName={c.name} actor={c.adminEmail} apps={[...apps].reverse().map((a) => ({ id: a.id, name: a.label }))} />
       )}
       {section === "equipo" && <Team company={c} canOpenOffice />}
       {section === "dots" && <Dots company={c} canOpenAvatars />}
