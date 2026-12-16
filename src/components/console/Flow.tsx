@@ -26,6 +26,8 @@ export type FlowNode = {
   ghost?: boolean;
   /** Small dot by the title: live (green), warn (amber), busy (animated) */
   state?: "live" | "warn" | "busy";
+  /** Nodes with the same group move together when one of them is dragged */
+  group?: string;
   /** 0..1, a thin bar under the card while something runs */
   progress?: number;
   badge?: string;
@@ -271,8 +273,14 @@ export function FlowCanvas({
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
   }, []);
+  const mvNode = moving ? L.nodes.find((n) => n.id === moving.id) : undefined;
+  const mvDx = moving && mvNode ? moving.x - mvNode.x : 0;
+  const mvDy = moving && mvNode ? moving.y - mvNode.y : 0;
   const byId = new Map(
-    L.nodes.map((n) => [n.id, { ...n, ...(moving?.id === n.id ? { x: moving.x, y: moving.y } : {}), w: n.w ?? NODE_W, h: n.h ?? NODE_H }]),
+    L.nodes.map((n) => {
+      const follows = !!mvNode && (n.id === mvNode.id || (!!mvNode.group && n.group === mvNode.group));
+      return [n.id, { ...n, ...(follows ? { x: Math.max(0, n.x + mvDx), y: Math.max(0, n.y + mvDy) } : {}), w: n.w ?? NODE_W, h: n.h ?? NODE_H }];
+    }),
   );
   const canMove = !!movable && !narrow;
   useEffect(() => {

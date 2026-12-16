@@ -8,7 +8,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { apiBaseUrl, apiIsLive, testConnection } from "@/lib/api";
-import { listSkills, skillsAreDemo, type Skill } from "@/lib/skills";
+import { listSkills, SKILL_TEMPLATES, skillsAreDemo, type Skill } from "@/lib/skills";
 import type { CompanyKnowledge } from "@/lib/knowledge";
 import {
   activeKeys,
@@ -61,7 +61,7 @@ type Pane =
   | { kind: "keys" }
   | { kind: "ia"; provider?: Provider }
   | { kind: "code" }
-  | { kind: "skills"; create?: boolean; editId?: string }
+  | { kind: "skills"; create?: boolean; editId?: string; preset?: string }
   | { kind: "skillrules"; skillId: string }
   | { kind: "addskill" }
   | null;
@@ -462,11 +462,14 @@ export function Integrations({
       nodes.push({ id: "hub", x: 0, y: Math.round((height + TOP - NH) / 2), w: NW, h: NH, title: "Maker", sub: `en ${key.label}`, icon: <BotAvatar size={36} />, tone: TONE.musk, dark: true, state: "live" });
     }
     skills.forEach((s, i) => {
-      const y = TOP + i * ROW;
+      const sp = graph[gid]?.skillPos?.[s.id];
+      const y = sp?.y ?? TOP + i * ROW;
+      const x1 = sp?.x ?? sx;
+      const x2 = x1 + (rx - sx);
       const isOn = on.has(s.id);
       const rc = countSkillRules(graph[gid]?.skillRules?.[s.id]);
-      nodes.push({ id: `s:${s.id}`, x: sx, y, w, h: PH, title: s.slug, sub: !isOn ? "No conectada a esta app" : s.enabled ? s.description || "Activa" : "Apagada", icon: <IconSkill />, tone: TONE.skills, ghost: !isOn || !s.enabled, state: isOn ? (s.enabled ? "live" : "warn") : undefined, onClick: () => setPane({ kind: "skills", editId: s.id }), label: `Skill ${s.slug}: editarla` });
-      nodes.push({ id: `r:${s.id}`, x: rx, y, w, h: PH, title: "Reglas", sub: rc ? `${rc} ${rc === 1 ? "activa" : "activas"}` : "Arrastra una regla aquí", icon: rc ? <IconRules size={22} /> : <IconPlus size={20} />, tone: TONE.rules, ghost: !rc, onClick: () => setPane({ kind: "skillrules", skillId: s.id }), label: `Reglas de la skill ${s.slug}` });
+      nodes.push({ id: `s:${s.id}`, group: s.id, x: x1, y, w, h: PH, title: s.slug, sub: !isOn ? "No conectada a esta app" : s.enabled ? s.description || "Activa" : "Apagada", icon: <IconSkill />, tone: TONE.skills, ghost: !isOn || !s.enabled, state: isOn ? (s.enabled ? "live" : "warn") : undefined, onClick: () => setPane({ kind: "skills", editId: s.id }), label: `Skill ${s.slug}: editarla` });
+      nodes.push({ id: `r:${s.id}`, group: s.id, x: x2, y, w, h: PH, title: "Reglas", sub: rc ? `${rc} ${rc === 1 ? "activa" : "activas"}` : "Arrastra una regla aquí", icon: rc ? <IconRules size={22} /> : <IconPlus size={20} />, tone: TONE.rules, ghost: !rc, onClick: () => setPane({ kind: "skillrules", skillId: s.id }), label: `Reglas de la skill ${s.slug}` });
       if (!narrow) edges.push(isOn
         ? { from: "hub", to: `s:${s.id}`, color: TONE.skills, onEdit: () => setPane({ kind: "skills", editId: s.id }), editLabel: "Editar la skill", onRemove: () => disconnectSkill(gid, s.id), removeLabel: "Quitar de esta app" }
         : { from: "hub", to: `s:${s.id}`, color: TONE.skills, dashed: true, onEdit: () => connectSkill(gid, s.id), editLabel: "Conectar a esta app" });
@@ -474,7 +477,9 @@ export function Integrations({
     });
     nodes.push({ id: "add", x: sx, y: TOP + skills.length * ROW, w, h: PH, title: "Nueva skill", sub: "Algo que tu app sabe hacer", icon: <IconPlus size={20} />, tone: TONE.skills, ghost: true, onClick: () => setPane({ kind: "skills", create: true }), label: "Crear una skill" });
     if (!narrow) edges.push({ from: "hub", to: "add", color: TONE.skills, dashed: true });
-    return { width: narrow ? 348 : GW, height, fitHeight: Math.min(height, TOP + 6 * ROW - 24), nodes, edges };
+    const maxY = Math.max(height, ...nodes.map((n) => n.y + (n.h ?? PH) + 24));
+    const maxX = Math.max(GW, ...nodes.map((n) => n.x + (n.w ?? NW) + 24));
+    return { width: narrow ? 348 : maxX, height: maxY, fitHeight: Math.min(maxY, TOP + 6 * ROW - 24), nodes, edges };
   };
 
   /** Dragging a handle from a piece onto where it connects: rules and context onto an app, the AI and skills onto its Maker. */
@@ -503,6 +508,13 @@ export function Integrations({
     const [tg, tk] = split(toId);
     return linkError(fk, tk) === null && tg !== "none";
   };
+  /** Inside Skills: a skill and its rules move as one; the position is saved for this app. */
+  const moveInside = (id: string, x: number, y: number) => {
+    if (!insideKey || id === "hub" || id === "add") return;
+    const sid = id.slice(2);
+    const px = id.startsWith("r:") ? x - 280 : x;
+    patchGroup(c.id, insideKey.id, (cur) => ({ skillPos: { ...cur.skillPos, [sid]: { x: Math.max(0, Math.round(px)), y: Math.max(0, Math.round(y)) } } }));
+  };
   const moveNode = (id: string, x: number, y: number) => {
     const [gid, kind] = split(id);
     const gi = Math.max(0, gids.indexOf(gid));
@@ -513,6 +525,10 @@ export function Integrations({
     const d = item.drop;
     if (!d) return null;
     if (insideKey) {
+      if (d.kind === "skill-template" && d.value) {
+        setPane({ kind: "skills", create: true, preset: d.value });
+        return null;
+      }
       if (d.kind === "skill-rule" && d.value) {
         if (!skills.length) return "Primero crea una skill para ponerle reglas.";
         const s = skills[Math.max(0, Math.min(skills.length - 1, Math.floor((y - TOP) / 142)))];
@@ -614,7 +630,7 @@ export function Integrations({
               sub: "Lo que Maker puede hacer en tu app cuando alguien se lo pide en el chat.",
               icon: <IconSkill />,
               tone: TONE.skills,
-              body: <SkillsTab onChange={reloadSkills} key={pane.editId ?? (pane.create ? "new" : "list")} startNew={pane.create} editId={pane.editId} />,
+              body: <SkillsTab onChange={reloadSkills} key={`${pane.editId ?? (pane.create ? "new" : "list")}${pane.preset ?? ""}`} startNew={pane.create} editId={pane.editId} preset={pane.preset} />,
             }
           : {
               title: "Conecta tu app",
@@ -676,6 +692,16 @@ export function Integrations({
           icon: <IconSkill size={19} />,
           items: [
             { id: "skill-new", add: true, title: "Nueva skill", sub: "Algo que tu app sabe hacer", icon: <IconPlus size={18} />, tone: TONE.skills, onPick: () => setPane({ kind: "skills", create: true }) },
+            ...SKILL_TEMPLATES.filter((x) => !skills.some((s) => s.slug === x.draft.slug)).map((x) => ({
+              id: x.id,
+              title: x.title,
+              sub: x.sub,
+              icon: <IconSkill size={18} />,
+              tone: TONE.skills,
+              tag: "Sugerida",
+              drop: { kind: "skill-template", value: x.id },
+              onPick: () => setPane({ kind: "skills", create: true, preset: x.id }),
+            })),
           ],
         },
         {
@@ -743,8 +769,8 @@ export function Integrations({
             ) : undefined
           }
           layout={insideKey ? skillsLayout : layout}
-          movable={!insideKey}
-          onMove={insideKey ? undefined : moveNode}
+          movable
+          onMove={insideKey ? moveInside : moveNode}
           onConnect={insideKey ? undefined : connect}
           canConnect={insideKey ? undefined : canConnectTo}
           onDropAt={dropAt}

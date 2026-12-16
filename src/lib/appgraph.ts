@@ -41,6 +41,8 @@ export type Saved = Partial<Omit<Group, "pos">> & {
   skillIds?: string[];
   /** Rules of each skill in this app, by skill id */
   skillRules?: Record<string, SkillRules>;
+  /** Where the person put each skill inside the Skills view (its rules node follows it) */
+  skillPos?: Record<string, Pt>;
   /** Layout version: positions saved before the current layout are dropped */
   lv?: number;
 };
@@ -78,6 +80,14 @@ function parse(raw: unknown): Graph {
       for (const [sid, v] of Object.entries(sr).slice(0, 100)) {
         const r = v as Record<string, unknown> | null;
         if (r && typeof r === "object") saved.skillRules[sid] = { confirm: r.confirm === true, readOnly: r.readOnly === true, extra: typeof r.extra === "string" ? r.extra.slice(0, 600) : "" };
+      }
+    }
+    const sp = o.skillPos as Record<string, unknown> | undefined;
+    if (sp && typeof sp === "object") {
+      saved.skillPos = {};
+      for (const [sid, v] of Object.entries(sp).slice(0, 100)) {
+        const pt = v as { x?: unknown; y?: unknown } | null;
+        if (pt && typeof pt.x === "number" && typeof pt.y === "number" && isFinite(pt.x) && isFinite(pt.y)) saved.skillPos[sid] = { x: Math.max(0, Math.min(4000, pt.x)), y: Math.max(0, Math.min(4000, pt.y)) };
       }
     }
     if (o.lv === LAYOUT) saved.lv = LAYOUT;

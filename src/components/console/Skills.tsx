@@ -16,6 +16,7 @@ import {
   testArguments,
   testSkill,
   updateSkill,
+  SKILL_TEMPLATES,
   type FieldType,
   type Skill,
   type SkillDraft,
@@ -25,14 +26,18 @@ import {
 import { ConfirmDialog, DangerBtn, Field, fmtAgo, SecretBanner, Switch } from "./ui";
 
 const EMPTY: SkillDraft = { slug: "", description: "", url: "", fields: [], timeoutSeconds: 5, idempotent: false };
+const presetDraft = (id?: string): SkillDraft => {
+  const tpl = SKILL_TEMPLATES.find((x) => x.id === id);
+  return tpl ? { ...EMPTY, ...tpl.draft, idempotent: tpl.draft.idempotent ?? false } : EMPTY;
+};
 const NEW_FIELD: SkillField = { name: "", type: "string", description: "", required: true };
 
 /** Skills: capabilities of the company's own app that the assistant may call. */
-export function SkillsTab({ startNew = false, editId, onChange }: { startNew?: boolean; editId?: string; onChange?: () => void }) {
+export function SkillsTab({ startNew = false, editId, onChange, preset }: { startNew?: boolean; editId?: string; onChange?: () => void; preset?: string }) {
   const [skills, setSkills] = useState<Skill[] | null>(null);
   const [loadError, setLoadError] = useState("");
   const [editing, setEditing] = useState<{ id: string | null; draft: SkillDraft; keepSchema: boolean } | null>(
-    startNew ? { id: null, draft: EMPTY, keepSchema: false } : null,
+    startNew ? { id: null, draft: presetDraft(preset), keepSchema: false } : null,
   );
   const [secret, setSecret] = useState<{ secret: string; slug: string; rotated: boolean } | null>(null);
   const [notice, setNotice] = useState("");

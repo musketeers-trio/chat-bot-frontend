@@ -66,6 +66,18 @@ export type SkillDraft = {
   idempotent: boolean;
 };
 
+/** Ready-made skills we suggest: the person only adds the address of their own server. */
+export type SkillTemplate = { id: string; title: string; sub: string; draft: Omit<SkillDraft, "url" | "timeoutSeconds" | "idempotent"> & { idempotent?: boolean } };
+const f = (name: string, description: string, required = true): SkillField => ({ name, type: "string", description, required });
+export const SKILL_TEMPLATES: SkillTemplate[] = [
+  { id: "t_pedido", title: "Consultar pedido", sub: "Estado de un envío o compra", draft: { slug: "consultar_pedido", description: "Consulta el estado de un pedido. Úsala cuando la persona pregunte por su envío o compra y tenga el número. No la uses para crear ni cancelar pedidos.", fields: [f("numero_pedido", "Número del pedido")], idempotent: true } },
+  { id: "t_cita", title: "Agendar cita", sub: "Reserva fecha y hora", draft: { slug: "agendar_cita", description: "Agenda una cita. Úsala cuando la persona ya dio fecha y hora. No la uses para cancelar ni para consultar disponibilidad.", fields: [f("fecha", "Fecha, por ejemplo 2026-01-15"), f("hora", "Hora, por ejemplo 15:30")] } },
+  { id: "t_lead", title: "Captar lead", sub: "Guarda nombre y contacto", draft: { slug: "captar_lead", description: "Guarda los datos de una persona interesada. Úsala cuando haya dejado su nombre y un correo o teléfono. No la uses sin su permiso para ser contactada.", fields: [f("nombre", "Nombre de la persona"), f("contacto", "Correo o teléfono"), f("interes", "Qué le interesa", false)] } },
+  { id: "t_ticket", title: "Crear ticket", sub: "Abre un caso de soporte", draft: { slug: "crear_ticket", description: "Abre un ticket de soporte. Úsala cuando el problema no se resolvió en el chat. No la uses para preguntas simples que ya tienen respuesta.", fields: [f("asunto", "Resumen del problema"), f("detalle", "Detalle de lo que pasó", false)] } },
+  { id: "t_stock", title: "Consultar inventario", sub: "Disponibilidad de un producto", draft: { slug: "consultar_inventario", description: "Consulta si hay existencias de un producto. Úsala cuando pregunten si hay disponible algo concreto. No la uses para dar precios.", fields: [f("producto", "Nombre o código del producto")], idempotent: true } },
+  { id: "t_humano", title: "Escalar a una persona", sub: "Pasa la conversación al equipo", draft: { slug: "escalar_a_humano", description: "Avisa al equipo para que una persona continúe la conversación. Úsala cuando la persona lo pida o esté molesta. No la uses para dudas que Maker puede resolver.", fields: [f("motivo", "Por qué se escala")] } },
+];
+
 export type TestReport = { ok: boolean; status: number | null; durationMs: number; message: string };
 
 /* ---------- the strict schema, built from the form ---------- */
