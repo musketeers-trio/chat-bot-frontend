@@ -19,6 +19,10 @@ const SLAB = 0.45;
 const RH = 3.75;
 const FH = SLAB + RH;
 const WARM = "#ffd9a0";
+/** The inner wall of each room ends at z = DOOR_FROM − D/2 … so people walk to the hall along the front lane at z = LANE. */
+const DOOR_FROM = 3.9;
+const LANE = 2.0;
+const LIFT_Z = -D / 2 + 1.3;
 
 type V3 = [number, number, number];
 function Bx({ p, s, c, e, ei = 1, r = 0.7 }: { p: V3; s: V3; c: string; e?: string; ei?: number; r?: number }) {
@@ -247,33 +251,110 @@ function Kid({ letter, pose, ghost, seed }: { letter: string; pose: Pose; ghost?
   );
 }
 
-/** Works at the desk for a while, then walks to the lounge next door, wanders, and comes back. */
-function Walker({ a, from, to, seed }: { a: Assistant; from: V3; to: V3; seed: number }) {
+type Seg =
+  | { k: "stay"; pose: Pose; dur: number; at: V3; face: number }
+  | { k: "walk"; pts: V3[]; len: number; dur: number }
+  | { k: "lift"; at: V3; to: number; dur: number };
+const SPEED = 1.15; // units per second: a calm walk
+const AMENITY_SPOT: Record<AmenityId, [number, number]> = { agua: [0, 2.05], cafe: [0.4, -0.5], cancha: [0.6, 0.9], juegos: [0, 1.3], jardin: [0.1, 0.5], gym: [-0.2, 0.6] };
+
+/** The way from a point of a room to the lane in front of the rooms, around the furniture: sideways to the aisle, then forward. */
+const toLane = (x: number, z: number, cx: number): [number, number][] => (Math.abs(z - LANE) < 0.2 ? [[x, z]] : [[x, z], [cx, z], [cx, LANE]]);
+
+/** Where a character goes next: a lounge of its own floor or a shared room upstairs (by the lift). */
+type Dest = { floor: number; cx: number; spot: [number, number] };
+
+function walkSeg(pts: [number, number][], y: number): Seg {
+  const p3 = pts.map(([x, z]) => [x, y, z] as V3);
+  let len = 0;
+  for (let i = 1; i < p3.length; i++) len += Math.hypot(p3[i][0] - p3[i - 1][0], p3[i][2] - p3[i - 1][2]);
+  return { k: "walk", pts: p3, len, dur: Math.max(0.1, len / SPEED) };
+}
+
+/** One round: sits at its desk, goes to a place (its lounge or a shared room, by the lift if it is upstairs), stays a while and comes back. */
+function cycle(from: V3, fi: number, cxA: number, dest: Dest, seed: number, c: number): Seg[] {
+  const y0 = SLAB;
+  const sit = 22 + ((seed * 7 + c * 5) % 14);
+  const stay = 10 + ((seed * 3 + c * 7) % 9);
+  const up = dest.floor - fi; // floors up
+  const lane = toLane(from[0], from[2], cxA); // desk -> lane
+  const route: [number, number][] = [...lane];
+  let hallOut: [number, number][];
+  if (up === 0) {
+    hallOut = [[dest.cx, LANE], dest.spot];
+  } else {
+    hallOut = [[0, LANE], [0, LIFT_Z]];
+  }
+  const go = walkSeg([...route, ...hallOut], y0);
+  const segs: Seg[] = [{ k: "stay", pose: "sit", dur: sit, at: from, face: Math.PI }, go];
+  if (up !== 0) {
+    segs.push({ k: "lift", at: [0, y0, LIFT_Z], to: up * FH, dur: 2.2 + Math.abs(up) * 0.8 });
+    segs.push(walkSeg([[0, LIFT_Z], [0, LANE], [dest.cx, LANE], dest.spot], y0 + up * FH));
+  }
+  const at: V3 = [dest.spot[0], y0 + up * FH, dest.spot[1]];
+  segs.push({ k: "stay", pose: "idle", dur: stay, at, face: Math.PI });
+  // and back, the same way
+  if (up !== 0) {
+    segs.push(walkSeg([dest.spot, [dest.cx, LANE], [0, LANE], [0, LIFT_Z]], y0 + up * FH));
+    segs.push({ k: "lift", at: [0, y0 + up * FH, LIFT_Z], to: -up * FH, dur: 2.2 + Math.abs(up) * 0.8 });
+    segs.push(walkSeg([[0, LIFT_Z], [0, LANE], [cxA, LANE], ...lane.slice().reverse()], y0));
+  } else {
+    segs.push(walkSeg([dest.spot, [dest.cx, LANE], [cxA, LANE], ...lane.slice().reverse()], y0));
+  }
+  return segs;
+}
+
+function Walker({ a, from, fi, cxA, dests, seed }: { a: Assistant; from: V3; fi: number; cxA: number; dests: Dest[]; seed: number }) {
   const ref = useRef<THREE.Group>(null);
   const [pose, setPose] = useState<Pose>("sit");
   const last = useRef<Pose>("sit");
+  const st = useRef<{ c: number; t0: number; segs: Seg[]; total: number } | null>(null);
   useFrame(({ clock }) => {
     const g = ref.current;
     if (!g) return;
-    const ph = (clock.elapsedTime * 0.055 + seed * 0.37) % 1;
-    const sm = (k: number) => k * k * (3 - 2 * k);
-    let x: number, z: number, face = Math.PI, now: Pose = "walk";
-    if (ph < 0.4) {
-      [x, z, now] = [from[0], from[2], "sit"];
-    } else if (ph < 0.5) {
-      const k = sm((ph - 0.4) / 0.1);
-      [x, z] = [from[0] + (to[0] - from[0]) * k, from[2] + (to[2] - from[2]) * k];
-      face = Math.atan2(to[0] - from[0], to[2] - from[2]);
-    } else if (ph < 0.9) {
-      const s = clock.elapsedTime * 0.5 + seed;
-      [x, z] = [to[0] + Math.sin(s) * 1.1, to[2] + Math.sin(s * 0.7 + 1) * 0.6];
-      face = Math.atan2(Math.cos(s) * 1.1, Math.cos(s * 0.7 + 1) * 0.42);
-    } else {
-      const k = sm((ph - 0.9) / 0.1);
-      [x, z] = [to[0] + (from[0] - to[0]) * k, to[2] + (from[2] - to[2]) * k];
-      face = Math.atan2(from[0] - to[0], from[2] - to[2]);
+    const t = clock.elapsedTime;
+    const make = (c: number, t0: number) => {
+      const segs = cycle(from, fi, cxA, dests[(c * 3 + seed) % dests.length], seed, c);
+      st.current = { c, t0, segs, total: segs.reduce((n, sg) => n + sg.dur, 0) };
+    };
+    if (!st.current || st.current.segs.length === 0) make(0, t - ((seed * 11) % 20));
+    while (t - st.current!.t0 >= st.current!.total) make(st.current!.c + 1, st.current!.t0 + st.current!.total);
+    const cur = st.current!;
+    let u = t - cur.t0;
+    let seg = cur.segs[0];
+    for (const sg of cur.segs) {
+      seg = sg;
+      if (u < sg.dur) break;
+      u -= sg.dur;
     }
-    g.position.set(x, from[1], z);
+    const sm = (k: number) => k * k * (3 - 2 * k);
+    let x = from[0], y = from[1], z = from[2], face = Math.PI, now: Pose = "idle";
+    if (seg.k === "stay") {
+      [x, y, z] = seg.at;
+      face = seg.face;
+      now = seg.pose;
+    } else if (seg.k === "lift") {
+      [x, y, z] = seg.at;
+      y += seg.to * sm(Math.min(1, u / seg.dur));
+      face = Math.PI;
+    } else {
+      now = "walk";
+      let d = (u / seg.dur) * seg.len;
+      x = seg.pts[0][0]; y = seg.pts[0][1]; z = seg.pts[0][2];
+      for (let i = 1; i < seg.pts.length; i++) {
+        const [px, , pz] = seg.pts[i - 1];
+        const [qx, , qz] = seg.pts[i];
+        const l = Math.hypot(qx - px, qz - pz);
+        face = Math.atan2(qx - px, qz - pz);
+        if (d <= l || i === seg.pts.length - 1) {
+          const k = l ? Math.min(1, d / l) : 1;
+          x = px + (qx - px) * k; z = pz + (qz - pz) * k; y = seg.pts[i][1];
+          break;
+        }
+        d -= l;
+      }
+    }
+    g.position.set(x, y, z);
     g.rotation.y = face;
     if (last.current !== now) {
       last.current = now;
@@ -502,8 +583,9 @@ function Room({ logoImg, name, x, wall, t, env, workspace, desks, people, lit, i
         <boxGeometry args={[RW, RH, 0.12]} />
         <meshStandardMaterial color={wall} map={stripes} roughness={0.9} />
       </mesh>
-      <Bx p={[-RW / 2 + 0.03, RH / 2, 0]} s={[0.06, RH, D]} c={trim} />
-      <Bx p={[RW / 2 - 0.03, RH / 2, 0]} s={[0.06, RH, D]} c={trim} />
+      {/* the outer side is solid; the inner one stops short of the front: that is the door to the hall */}
+      <Bx p={[(x < 0 ? -1 : 1) * (RW / 2 - 0.03), RH / 2, 0]} s={[0.06, RH, D]} c={trim} />
+      <Bx p={[(x < 0 ? 1 : -1) * (RW / 2 - 0.03), RH / 2, -D / 2 + DOOR_FROM / 2]} s={[0.06, RH, DOOR_FROM]} c={trim} />
       <Bx p={[0, RH - 0.03, 0]} s={[RW, 0.06, D]} c="#2b2230" />
       <Bx p={[0, 0.55, -D / 2 + 0.14]} s={[RW, 1.1, 0.06]} c={trim} />
       <Bx p={[0, 1.12, -D / 2 + 0.16]} s={[RW, 0.05, 0.08]} c="#e9dfc6" />
@@ -541,7 +623,7 @@ function Room({ logoImg, name, x, wall, t, env, workspace, desks, people, lit, i
           <M n="bookcaseClosed" p={[RW / 2 - 0.45, 0, -D / 2 + 0.4]} />
           <M n="lampRoundFloor" p={[-RW / 2 + 0.35, 0, -D / 2 + 0.4]} />
           <M n="pottedPlant" p={[-RW / 2 + 0.4, 0, 1.9]} s={S * 1.3} />
-          <M n="coatRack" p={[RW / 2 - 0.35, 0, 1.9]} />
+          <M n="coatRack" p={[RW / 2 - 0.35, 0, 0.2]} />
         </>
       ) : (
         <>
@@ -555,9 +637,9 @@ function Room({ logoImg, name, x, wall, t, env, workspace, desks, people, lit, i
           <M n="bookcaseOpen" p={[-RW / 2 + 0.45, 0, -D / 2 + 0.4]} />
           <M n="books" p={[-RW / 2 + 0.45, 1.3, -D / 2 + 0.4]} />
           <M n="lampSquareFloor" p={[RW / 2 - 0.4, 0, -D / 2 + 0.5]} />
-          <M n="kitchenCoffeeMachine" p={[-1.5, 0.6, 1.9]} />
+          <M n="kitchenCoffeeMachine" p={[-1.5, 0.6, 1.2]} />
           <M n="speaker" p={[RW / 2 - 0.35, 0, 1.0]} />
-          <Deco env={env} p={[-1.6, 0, 1.6]} t={t} />
+          <Deco env={env} p={[-1.6, 0, 0.5]} t={t} />
         </>
       )}
       <pointLight position={[0, RH - 0.5, 0.4]} intensity={dusk ? (lit ? 9 : 6) : lit ? 2.5 : 1.2} distance={dusk ? 7 : 8} decay={1.5} color={warm} />
@@ -613,7 +695,7 @@ function AmenityFloor({ i, ids, cfg, night, tex }: { i: number; ids: AmenityId[]
   );
 }
 
-function Floor({ logo, night, i, cfg, list, focus, onPick, tex }: { logo: string; night: boolean; i: number; cfg: OfficeConfig; list: Assistant[]; focus: number; onPick: (f: number) => void; tex: ReturnType<typeof useTextures> }) {
+function Floor({ logo, night, i, cfg, list, focus, onPick, tex, amen }: { amen: AmenityId[][]; logo: string; night: boolean; i: number; cfg: OfficeConfig; list: Assistant[]; focus: number; onPick: (f: number) => void; tex: ReturnType<typeof useTextures> }) {
   const [hover, setHover] = useState(false);
   const f = cfg.floors[i];
   const logoImg = useImg(logo);
@@ -661,8 +743,12 @@ function Floor({ logo, night, i, cfg, list, focus, onPick, tex }: { logo: string
         const col = k % 2;
         const row = Math.floor(k / 2);
         const from: V3 = [xA + (col ? 1 : -1) * 1.05, SLAB, -1.3 + row * 1.9 + 0.62];
-        const to: V3 = [xB + (k % 2 ? 0.3 : -0.3), SLAB, 0.9 + (k % 3) * 0.2];
-        return <Walker key={a.id} a={a} from={from} to={to} seed={i * 5 + k} />;
+        const dests: Dest[] = [
+          { floor: i, cx: xB, spot: [xB - 0.2, 1.0] },
+          { floor: i, cx: xB, spot: [xB + 0.9, 1.9] },
+          ...amen.flatMap((ids, fk) => ids.map((id, sd): Dest => ({ floor: cfg.floors.length + fk, cx: sd ? xB : xA, spot: [(sd ? xB : xA) + AMENITY_SPOT[id][0], AMENITY_SPOT[id][1]] }))),
+        ];
+        return <Walker key={a.id} a={a} from={from} fi={i} cxA={xA} dests={dests} seed={i * 5 + k} />;
       })}
       <Label img={logoImg} text={f.name} sub={`${people.length}/${desks}`} w={3.2} h={0.36} position={[xA + 0.5, SLAB / 2, D / 2 + 0.17]} on={lit} />
     </group>
@@ -810,7 +896,7 @@ export default function BuildingScene({ cfg, list, companyName, focus, onPick, n
       <OrbitControls target={[0, mid, 0]} enablePan={false} minDistance={12} maxDistance={dist * 1.8} minPolarAngle={0.6} maxPolarAngle={1.55} minAzimuthAngle={-1.0} maxAzimuthAngle={1.0} />
       <Street tex={tex} />
       {cfg.floors.map((_, i) => (
-        <Floor key={i} logo={logos[i] ?? ""} i={i} cfg={cfg} list={list} focus={focus} onPick={onPick} tex={tex} night={night} />
+        <Floor key={i} amen={amen} logo={logos[i] ?? ""} i={i} cfg={cfg} list={list} focus={focus} onPick={onPick} tex={tex} night={night} />
       ))}
       {amen.map((ids2, k) => (
         <AmenityFloor key={`am${k}`} i={cfg.floors.length + k} ids={ids2} cfg={cfg} night={night} tex={tex} />
