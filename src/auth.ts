@@ -42,7 +42,12 @@ async function backendLogin(email: string, password: string): Promise<Identity |
   try {
     res = await fetch(`${API_URL}${LOGIN_PATH}`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      // The backend's console routes, sign-in included, need the shared key. `authorize` runs on the server only.
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+        ...(process.env.BACKEND_API_KEY ? { Authorization: `Bearer ${process.env.BACKEND_API_KEY}` } : {}),
+      },
       body: JSON.stringify({ email, password }),
       cache: "no-store",
     });
@@ -110,6 +115,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       return token;
     },
     session({ session, token }) {
+      // Auth.js keeps the user id in `sub` but does not copy it to the session; the backend proxy needs it.
+      if (typeof token.sub === "string") session.user.id = token.sub;
       session.user.company = typeof token.company === "string" ? token.company : "";
       session.user.role = token.role === "super" ? "super" : "company";
       return session;

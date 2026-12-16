@@ -28,11 +28,12 @@ const EMPTY: SkillDraft = { slug: "", description: "", url: "", fields: [], time
 const NEW_FIELD: SkillField = { name: "", type: "string", description: "", required: true };
 
 /** Skills: capabilities of the company's own app that the assistant may call. */
-export function SkillsTab({ startNew = false }: { startNew?: boolean }) {
+/** `canCreate`: false when the company gives its tools through MCP (they come from its servers). */
+export function SkillsTab({ startNew = false, canCreate = true }: { startNew?: boolean; canCreate?: boolean }) {
   const [skills, setSkills] = useState<Skill[] | null>(null);
   const [loadError, setLoadError] = useState("");
   const [editing, setEditing] = useState<{ id: string | null; draft: SkillDraft; keepSchema: boolean } | null>(
-    startNew ? { id: null, draft: EMPTY, keepSchema: false } : null,
+    startNew && canCreate ? { id: null, draft: EMPTY, keepSchema: false } : null,
   );
   const [secret, setSecret] = useState<{ secret: string; slug: string; rotated: boolean } | null>(null);
   const [notice, setNotice] = useState("");
@@ -78,7 +79,7 @@ export function SkillsTab({ startNew = false }: { startNew?: boolean }) {
               Una skill es algo que tu app sabe hacer, por ejemplo «crear un servicio» o «consultar un pedido». Tú dices qué hace y qué datos necesita; cuando la persona lo pide en el chat, Musk llama a tu servidor con esos datos, firmados.
             </p>
           </div>
-          {!editing && (
+          {!editing && canCreate && (
             <button className="cbtn cbtn--primary glass-pill" onClick={() => setEditing({ id: null, draft: EMPTY, keepSchema: false })}>
               Nueva skill
             </button>
@@ -284,6 +285,8 @@ function SkillCard({ s, onEdit, onChanged, onSecret }: { s: Skill; onEdit: () =>
   const [testing, setTesting] = useState(false);
   const [err, setErr] = useState("");
   const fields = schemaToFields(s.schema);
+  // An MCP tool's description, address and fields come from its server and are changed there.
+  const mcp = s.mcp ? { server: s.slug.split("__")[0], tool: s.mcp.tool } : null;
 
   const run = async (action: () => Promise<{ ok: boolean; message?: string }>, done?: string) => {
     setErr("");
@@ -301,10 +304,12 @@ function SkillCard({ s, onEdit, onChanged, onSecret }: { s: Skill; onEdit: () =>
             <span className="pill" data-s={s.enabled ? "approved" : "suspended"}>
               {s.enabled ? "Activa" : "Apagada"}
             </span>
+            {mcp && <span className="pill">MCP · {mcp.server}</span>}
+            {s.confirm && <span className="text-xs text-subtle">pide confirmación</span>}
             <span className="text-xs text-subtle">versión {s.version} · {fmtAgo(s.updatedAt)}</span>
           </p>
           <p className="mt-1.5 text-sm text-muted">{s.description}</p>
-          <p className="secret mt-1.5 truncate text-[13px] text-subtle">{s.url}</p>
+          <p className="secret mt-1.5 truncate text-[13px] text-subtle">{mcp ? `Herramienta «${mcp.tool}» de tu servidor MCP` : s.url}</p>
           <p className="mt-1 text-[13px] text-subtle">
             {fields === null ? "Esquema avanzado" : fields.length === 0 ? "Sin datos" : `Datos: ${fields.map((f) => f.name + (f.required ? "" : "?")).join(", ")}`} · {s.timeoutMs / 1000} s{s.idempotent ? " · repetible" : ""}
           </p>
@@ -316,10 +321,12 @@ function SkillCard({ s, onEdit, onChanged, onSecret }: { s: Skill; onEdit: () =>
         <button className="cbtn !h-8" onClick={() => setTesting((v) => !v)} aria-expanded={testing}>
           Probar
         </button>
-        <button className="cbtn !h-8" onClick={onEdit}>
-          Editar
-        </button>
-        {sure === "rotate" ? (
+        {!mcp && (
+          <button className="cbtn !h-8" onClick={onEdit}>
+            Editar
+          </button>
+        )}
+        {mcp ? null : sure === "rotate" ? (
           <span className="flex items-center gap-2 text-sm">
             ¿Cambiar el secreto? El anterior deja de funcionar ya.
             <button

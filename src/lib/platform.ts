@@ -399,3 +399,71 @@ export const saveProfile = async (companyId: string, v: { name: string; domain: 
   patchCompany(companyId, (c) => ({ ...c, name: v.name, domain: v.domain }), `${nameOf(companyId)} actualizó su perfil`);
   return true;
 };
+
+/* ---------- backend sync ---------- */
+
+type WireCompany = {
+  id: string;
+  name: string;
+  domain: string;
+  admin_email: string;
+  status: CompanyStatus;
+  created_at: string;
+  decided_at: string | null;
+  reason: string | null;
+  notice: "approved" | "reactivated" | null;
+  cap: { rpm: number; monthly_tokens: number };
+  limits: { rpm: number; monthly_tokens: number };
+  rules: { only_my_business: boolean; no_prices: boolean; handoff: boolean; hide_personal_data: boolean; extra: string };
+  byok: { provider: Provider; model: string; last4: string; updated_at: string } | null;
+};
+
+const time = (iso: string | null | undefined) => (iso ? Date.parse(iso) : undefined);
+
+/** Maps the backend's company to the console's shape. Exported for tests. */
+export function fromWireCompany(w: WireCompany): Company {
+  return {
+    id: w.id,
+    name: w.name,
+    domain: w.domain,
+    adminEmail: w.admin_email,
+    status: w.status,
+    createdAt: time(w.created_at) ?? 0,
+    ...(w.decided_at ? { decidedAt: time(w.decided_at) } : {}),
+    ...(w.reason ? { reason: w.reason } : {}),
+    ...(w.notice ? { notice: w.notice } : {}),
+    cap: { rpm: w.cap.rpm, monthlyTokens: w.cap.monthly_tokens },
+    limits: { rpm: w.limits.rpm, monthlyTokens: w.limits.monthly_tokens },
+    rules: {
+      onlyMyBusiness: w.rules.only_my_business,
+      noPrices: w.rules.no_prices,
+      handoff: w.rules.handoff,
+      hidePersonalData: w.rules.hide_personal_data,
+      extra: w.rules.extra,
+    },
+    byok: w.byok ? { provider: w.byok.provider, model: w.byok.model, last4: w.byok.last4, updatedAt: time(w.byok.updated_at) ?? 0 } : null,
+  };
+}
+
+/**
+ * With a real backend, the signed-in company comes from it: this replaces the browser copy
+ * for that admin email (status, name, limits, rules, AI key). Returns false when the backend
+ * is off or did not answer, so the prototype data stays as it was.
+ */
+export async function syncCompanyFromBackend(): Promise<boolean> {
+  let res: Response;
+  try {
+    res = await fetch("/api/backend/company", { cache: "no-store", headers: { Accept: "application/json" } });
+  } catch {
+    return false;
+  }
+  if (!res.ok) return false;
+  const wire = ((await res.json().catch(() => null)) as { data?: WireCompany } | null)?.data;
+  if (!wire?.admin_email) return false;
+  const real = fromWireCompany(wire);
+  const p = read();
+  const email = real.adminEmail.toLowerCase();
+  const others = p.companies.filter((c) => c.id !== real.id && c.adminEmail.toLowerCase() !== email);
+  commit({ ...p, companies: [real, ...others] });
+  return true;
+}

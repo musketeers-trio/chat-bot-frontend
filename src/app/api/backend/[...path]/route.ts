@@ -8,7 +8,7 @@ import { BackendError, backendCall } from "@/lib/backend";
  * with the signed-in person's id taken from the encrypted session, never from the request.
  * Only the console's own paths pass; the backend still decides who may do what (404 out of scope).
  */
-const ALLOWED = new Set(["companies", "company", "keys", "skills", "models", "conversations", "me", "users", "support", "logs"]);
+const ALLOWED = new Set(["companies", "company", "keys", "skills", "mcp-servers", "models", "conversations", "me", "users", "support", "logs"]);
 const SAFE_SEGMENT = /^[A-Za-z0-9._-]{1,64}$/;
 
 /** Filters the log screens may send (everything else is dropped). Values are short and plain; the backend validates again. */

@@ -23,6 +23,7 @@ import { Notifications } from "../Notifications";
 import { activeSeason } from "@/lib/season";
 import { setAmbientVibe } from "@/lib/ambient";
 import type { OutgoingFile } from "@/lib/attachments";
+import { McpNotice } from "@/components/console/McpNotice";
 
 const STARTER_ICONS = [IconSparkle, IconBulb, IconMail, IconList];
 
@@ -225,6 +226,12 @@ export function ChatApp() {
             <AccountMenu name={settings.name} sound={sound} onToggleSound={toggleSound} />
           </div>
         </header>
+        {/* New tools Musk found on the company's MCP server: the company switches them on itself. */}
+        {session?.role === "company" && process.env.NEXT_PUBLIC_API_URL && (
+          <div className="relative z-10 px-4 pb-2 sm:px-6">
+            <McpNotice reviewHref="/empresa/keys" />
+          </div>
+        )}
 
         <div className="scrollbar-thin relative z-10 flex-1 overflow-y-auto">
           {empty ? (

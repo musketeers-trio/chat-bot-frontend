@@ -16,6 +16,7 @@ import {
   resubmitCompany,
   saveProfile,
   saveRules,
+  syncCompanyFromBackend,
   usePlatform,
   ackCompany,
   type Company as CompanyT,
@@ -27,6 +28,7 @@ import Link from "next/link";
 import { IconBuilding, IconTeam, IconCheck, IconMail, IconPulse, IconChevron, IconGrid, IconRules, IconSparkle, IconX, IconShield, IconChat, IconBulb } from "../icons";
 import { CompanyKnowledge } from "./Knowledge";
 import { Integrations } from "./Integrations";
+import { McpNotice } from "./McpNotice";
 import { knowledgeOf, requestBeta, SOURCE_KINDS, useKnowledge, type CompanyKnowledge as CompanyKnowledgeState } from "@/lib/knowledge";
 import { HBars } from "./charts";
 import { ChangePassword } from "./ChangePassword";
@@ -97,6 +99,14 @@ export function Company() {
   );
   const open = useCallback((s: Section) => goToPanel({ s }), []);
   const kstore = useKnowledge(p?.companies);
+  // With a real backend, the company's status and settings come from it, not from this browser.
+  // Re-read every 15 s so an approval shows up on its own, as the review screen promises.
+  useEffect(() => {
+    if (!process.env.NEXT_PUBLIC_API_URL || !session?.email) return;
+    void syncCompanyFromBackend();
+    const t = window.setInterval(() => void syncCompanyFromBackend(), 15_000);
+    return () => window.clearInterval(t);
+  }, [session?.email]);
   if (!p || !session) return null;
   const c = companyByEmail(p, session.email);
 
@@ -137,6 +147,7 @@ export function Company() {
           : undefined
       }
     >
+      {live && process.env.NEXT_PUBLIC_API_URL && <McpNotice className="mb-5" onReview={() => open("keys")} />}
       {live ? <Approved c={c} p={p} section={section} go={open} ticket={ticket} kn={kn} /> : <NotApproved c={c} />}
       {live && <CompanyMusk c={c} p={p} go={open} />}
     </Shell>
