@@ -65,7 +65,7 @@ type Section =
   | "equipo"
   | "dots"
   | "avatares"
-  | "embeber"
+  | "sitio"
   | "keys"
   | "ia"
   | "reglas"
@@ -134,7 +134,7 @@ export function Company() {
         s === "equipo" ||
         s === "dots" ||
         s === "avatares" ||
-        s === "embeber" ||
+        s === "sitio" ||
         s === "keys" ||
         s === "ia" ||
         s === "reglas" ||
@@ -179,7 +179,7 @@ export function Company() {
                 equipo: "Equipo y permisos",
                 dots: "Dots",
                 avatares: "Avatares",
-                embeber: "Embeber el chat",
+                sitio: "Musk en tu sitio web",
                 keys: "Integraciones",
                 ia: "Integraciones",
                 reglas: "Reglas y límites",
@@ -246,11 +246,11 @@ export function Company() {
                 tip: "Prototipos de tu marca y sus emociones",
               },
               {
-                id: "embeber",
-                label: "Embeber",
+                id: "sitio",
+                label: "Tu sitio web",
                 group: "General",
                 icon: <IconCode size={19} />,
-                tip: "Muestra a Musk dentro de tu plataforma con un snippet",
+                tip: "Pon el chat de Musk en tu página web",
               },
               {
                 id: "keys",
@@ -363,7 +363,7 @@ const EXPERIENCES: Experience<Section>[] = [
     id: "inicio",
     label: "Inicio",
     icon: <IconGrid size={20} />,
-    sections: ["resumen", "avatares", "dots", "perfil", "equipo"],
+    sections: ["resumen", "avatares", "dots", "sitio", "perfil", "equipo"],
     tip: "Cómo va tu empresa, cómo se ve tu asistente y dónde aparece",
   },
   {
@@ -737,7 +737,7 @@ function Approved({
       {section === "equipo" && <Team company={c} canOpenOffice />}
       {section === "dots" && <Dots company={c} canOpenAvatars />}
       {section === "avatares" && <Avatars companyId={c.id} canOpenDots />}
-      {section === "embeber" && <Embed companyId={c.id} />}
+      {section === "sitio" && <Embed companyId={c.id} hasKey={hasKey} hasAi={hasAi} />}
       {(section === "keys" || section === "ia") && (
         <Integrations
           key={section}

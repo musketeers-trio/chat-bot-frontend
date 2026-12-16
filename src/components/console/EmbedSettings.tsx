@@ -5,7 +5,7 @@ import { addOrigin, loadEmbedSettings, MAX_GREETING, saveEmbedSettings, THEMES, 
 import { Field } from "./ui";
 
 /** Where the company's chat may be shown, its theme and its greeting. Saved with PUT /company/embed. */
-export function EmbedSettings() {
+export function EmbedSettings({ onSites }: { onSites?: (count: number) => void } = {}) {
   const [saved, setSaved] = useState<Settings | null>(null);
   const [draft, setDraft] = useState<Settings | null>(null);
   const [origin, setOrigin] = useState("");
@@ -13,6 +13,9 @@ export function EmbedSettings() {
   const [state, setState] = useState<"loading" | "idle" | "saving" | "saved" | "failed">("loading");
   const themeName = useId();
   const alive = useRef(true);
+  useEffect(() => {
+    if (saved) onSites?.(saved.allowedOrigins.length);
+  }, [saved, onSites]);
 
   useEffect(() => {
     alive.current = true;
@@ -36,7 +39,7 @@ export function EmbedSettings() {
     return (
       <section className="glass panel" aria-labelledby="embed-where">
         <h2 id="embed-where" className="text-lg font-semibold">
-          Dónde puede mostrarse el chat
+          ¿En qué páginas quieres a Musk?
         </h2>
         <p role={state === "failed" ? "alert" : "status"} className={`mt-2 text-sm ${state === "failed" ? "text-danger" : "text-muted"}`}>
           {state === "failed" ? error : "Cargando…"}
@@ -75,15 +78,15 @@ export function EmbedSettings() {
   return (
     <section className="glass panel" aria-labelledby="embed-where">
       <h2 id="embed-where" className="text-lg font-semibold">
-        Dónde puede mostrarse el chat
+        ¿En qué páginas quieres a Musk?
       </h2>
       <p className="mt-1 text-sm text-muted">
-        Solo los sitios de esta lista pueden mostrar tu chat dentro de un iframe y entregarle el token. Sin sitios, el chat no se muestra en ninguna parte.
+        Escribe la dirección de tu sitio tal como la ves arriba en el navegador, por ejemplo <b>https://www.mitienda.com</b>, y pulsa «Añadir». Si tienes varios sitios (tienda, blog, intranet), añade cada uno. Musk solo aparecerá en los que pongas aquí: es una protección para que nadie más lo use.
       </p>
 
       <div className="mt-4 grid gap-5">
         <div>
-          <p className="mb-1.5 text-sm font-medium">Sitios permitidos</p>
+          <p className="mb-1.5 text-sm font-medium">Tus sitios</p>
           <div className="flex flex-wrap gap-2">
             <input
               aria-label="Añadir un sitio"
@@ -101,7 +104,7 @@ export function EmbedSettings() {
             </button>
           </div>
           {draft.allowedOrigins.length > 0 ? (
-            <ul className="mt-2 flex flex-wrap gap-2" aria-label="Sitios permitidos">
+            <ul className="mt-2 flex flex-wrap gap-2" aria-label="Sitios elegidos">
               {draft.allowedOrigins.map((o) => (
                 <li key={o} className="flex items-center gap-1 rounded-full border border-line px-3 py-1 text-sm">
                   {o}
@@ -112,16 +115,16 @@ export function EmbedSettings() {
               ))}
             </ul>
           ) : (
-            <p className="mt-2 text-[13px] text-subtle">Aún no hay sitios: el chat no se mostrará en ninguna página.</p>
+            <p className="mt-2 text-[13px] text-subtle">Todavía no elegiste ninguno: el chat no aparecerá en ninguna página.</p>
           )}
         </div>
 
-        <Field label="Saludo" hint={`Primera línea que ve la persona. Opcional, hasta ${MAX_GREETING} caracteres.`}>
+        <Field label="Mensaje de bienvenida" hint={`Lo primero que lee tu cliente al abrir el chat. Es opcional (hasta ${MAX_GREETING} letras).`}>
           {({ id, describedBy }) => <input id={id} aria-describedby={describedBy} className="input !py-2.5" maxLength={MAX_GREETING} value={draft.greeting} onChange={(e) => set({ greeting: e.target.value })} />}
         </Field>
 
         <fieldset>
-          <legend className="mb-1.5 text-sm font-medium">Tema</legend>
+          <legend className="mb-1.5 text-sm font-medium">Colores del chat</legend>
           <div className="flex flex-wrap gap-2">
             {THEMES.map((t) => (
               <label key={t.id} className="flex cursor-pointer items-center gap-2 rounded-full border border-line px-4 py-1.5 text-sm has-[:checked]:bg-[var(--fg)] has-[:checked]:text-[var(--bg)] has-[:focus-visible]:outline-2">

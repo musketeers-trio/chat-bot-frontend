@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { backendSnippet, copyText, KEY_PLACEHOLDER, mintEndpoint, WIDGET_AVAILABLE, WIDGET_SNIPPET, widgetSnippet } from "../embed-snippets.ts";
+import { backendSnippet, copyText, handoffMessage, KEY_PLACEHOLDER, mintEndpoint, WIDGET_AVAILABLE, WIDGET_SNIPPET, widgetSnippet } from "../embed-snippets.ts";
 
 const BASE = "https://api.example.test/api/v1";
 
@@ -53,5 +53,23 @@ describe("widget snippet", () => {
     assert.doesNotMatch(WIDGET_SNIPPET, /mk_live_[A-Za-z0-9]/);
     assert.doesNotMatch(WIDGET_SNIPPET, /[?&]token=/);
     assert.doesNotMatch(WIDGET_SNIPPET, /postMessage\(.*"\*"/);
+  });
+});
+
+describe("handoffMessage (what a non-technical admin sends to their developer)", () => {
+  const msg = handoffMessage({ apiBase: BASE, chatOrigin: "https://chat.example.test", companyId: "co-123" });
+  it("is plain Spanish, names the two jobs, and carries the exact snippets and values", () => {
+    assert.match(msg, /^Hola/);
+    assert.ok(msg.includes(backendSnippet("curl", BASE)));
+    assert.ok(msg.includes(widgetSnippet("https://chat.example.test", "co-123")));
+    assert.ok(msg.includes("co-123"));
+    assert.ok(msg.includes("https://chat.example.test"));
+    assert.match(msg, /15 minutos/);
+  });
+  it("tells the developer the key never goes to the browser, and never contains a real key or a token in a URL", () => {
+    assert.match(msg, /nunca en el navegador/i);
+    assert.ok(msg.includes(KEY_PLACEHOLDER));
+    assert.doesNotMatch(msg, /mk_live_(?!XXXXXXXX)[A-Za-z0-9]/);
+    assert.doesNotMatch(msg, /[?&]token=/);
   });
 });

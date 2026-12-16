@@ -22,7 +22,7 @@ export type EmbedAppearance = {
 export const APPEARANCE_DEFAULTS: EmbedAppearance = {
   name: "Musk",
   accent: "#1951fc",
-  header: "gradient",
+  header: "none",
   costume: "liquido",
   season: "auto",
   tone: "cercano",

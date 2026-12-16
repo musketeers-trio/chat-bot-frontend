@@ -87,6 +87,29 @@ export function widgetSnippet(origin: string = CHAT_ORIGIN_PLACEHOLDER, companyI
 /** Snippet with placeholders only: what the tests pin and what shows before the page knows its origin. */
 export const WIDGET_SNIPPET = widgetSnippet();
 
+/**
+ * One message an admin who does not program can send as it is to whoever builds their website:
+ * what to do on the server, what to paste in the page, and the values to use. Plain text, ready to copy.
+ */
+export function handoffMessage({ apiBase, chatOrigin, companyId }: { apiBase: string; chatOrigin: string; companyId: string }): string {
+  return `Hola, necesito poner el chat de Musk en nuestro sitio web. Son dos cosas pequeñas:
+
+1) En nuestro SERVIDOR (nunca en el navegador), cuando una persona entre a nuestro sitio, hay que pedirle a Musk un "token" para ella. Dura 15 minutos y se vuelve a pedir cuando venza. La llave (${KEY_PLACEHOLDER}) la entrega quien administra la cuenta de Musk y debe vivir solo en el servidor, nunca en el navegador ni en el código de la página:
+
+${backendSnippet("curl", apiBase)}
+
+2) En la página donde queremos el chat, pegar este código. Hay que crear en nuestro servidor la dirección /your-backend/musk-token que devuelva el token del paso 1 a la persona que está en la página:
+
+${widgetSnippet(chatOrigin, companyId)}
+
+Datos que se usan:
+- Dirección de Musk para pedir el token: ${mintEndpoint(apiBase)}
+- Dirección del chat: ${chatOrigin}
+- ID de nuestra empresa: ${companyId}
+
+El chat solo aparece en los sitios que nuestra empresa autorizó en el panel de Musk (sección «Tu sitio web»). Si algo falla, avísame con el mensaje de error que veas.`;
+}
+
 export type Clipboard = { writeText(text: string): Promise<void> };
 
 /** Copies `text` and reports whether it worked, never throwing (no permission, insecure context, no API). */
