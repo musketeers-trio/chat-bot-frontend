@@ -288,18 +288,13 @@ function Walker({ a, from, to, seed }: { a: Assistant; from: V3; to: V3; seed: n
 }
 
 /** A desk with its screen, keyboard and chair. An empty seat shows a see-through figure. */
-function Workstation({ x, z, occupied, seed }: { x: number; z: number; occupied: boolean; seed: number }) {
+function Workstation({ x, z }: { x: number; z: number; occupied?: boolean; seed?: number }) {
   return (
     <group position={[x, 0, z]}>
       <M n="desk" p={[0, 0, 0]} />
       <M n="computerScreen" p={[0, 0.8, -0.12]} r={0} />
       <M n="computerKeyboard" p={[0, 0.8, 0.18]} />
       <M n="chairDesk" p={[0, 0, 0.85]} r={180} />
-      {!occupied && (
-        <group position={[0, 0, 0.85]} rotation={[0, Math.PI, 0]}>
-          <Kid letter="a" pose="sit" ghost seed={seed} />
-        </group>
-      )}
     </group>
   );
 }

@@ -439,7 +439,7 @@
 }
 
 /* Floating style picker over the scene: small, and it hides, so you can watch the office change */
-.ostyle { position: absolute; z-index: 6; top: 14px; right: 14px; width: min(260px, calc(100% - 28px)); max-height: calc(100% - 100px); display: flex; flex-direction: column; border-radius: 18px; overflow: hidden; }
+.ostyle { background: var(--ostyle-bg, rgba(255, 255, 255, 0.96)); border: 1px solid var(--glass-border); box-shadow: 0 14px 34px -16px rgba(20, 24, 60, 0.4); position: absolute; z-index: 6; top: 14px; right: 14px; width: min(260px, calc(100% - 28px)); max-height: calc(100% - 100px); display: flex; flex-direction: column; border-radius: 18px; overflow: hidden; }
 .ostyle__tog { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 8px 12px; text-align: left; font-size: 13.5px; font-weight: 600; }
 .ostyle__tog i, .ostyle__body i { width: 14px; height: 14px; flex: none; border-radius: 5px; border: 1px solid rgba(0, 0, 0, 0.12); }
 .ostyle__tog span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -451,3 +451,9 @@
 .ostyle__body button:hover { background: var(--glass-strong); }
 .ostyle__body button[aria-pressed="true"] { border-color: var(--accent); font-weight: 600; box-shadow: 0 0 0 1px var(--accent); }
 .ostyle__tog:focus-visible, .ostyle__body button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+[data-theme="dark"] .ostyle { --ostyle-bg: rgba(14, 18, 32, 0.96); }
+
+/* El hover de un tooltip dentro de la oficina no debe subir el slab completo (tapaba los controles flotantes) */
+.office.glass:has([data-tip]:hover),
+.office.glass:has([data-tip]:focus-visible) { z-index: auto; }

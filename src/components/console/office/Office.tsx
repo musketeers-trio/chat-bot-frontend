@@ -268,7 +268,7 @@ export function Office({ companyId, companyName, actor, apps }: { companyId: str
                   )}
                 </div>
                 {mode === "solo" && tabNow === "oficina" && (
-                  <div className="ostyle glass">
+                  <div className="ostyle">
                     <button type="button" className="ostyle__tog" aria-expanded={styleOpen} aria-controls="ostyle-body" onClick={() => setStyleOpen((v) => !v)}>
                       <i aria-hidden style={{ background: ENVS[viewEnv].dot }} />
                       <span>Estilo · {ENVS[viewEnv].label}</span>
