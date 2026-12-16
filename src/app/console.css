@@ -5192,3 +5192,1866 @@ button.fnode:focus-visible {
   margin-top: -6px;
   padding-inline: 4px;
 }
+
+/* =====================================================================
+   Experiencias: the panel by area (top switcher on desktop, bottom bar on
+   phones and tablets, section chips on phones). Colors come from the
+   company's own accent, never a fixed brand.
+   ===================================================================== */
+.xs {
+  display: none;
+}
+.xs__btn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  color: var(--fg-muted);
+  transition: color 0.15s, background-color 0.15s;
+}
+.xs__btn:hover {
+  color: var(--fg);
+  background: color-mix(in oklab, var(--fg) 8%, transparent);
+}
+.xs__btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.xs__icon {
+  display: grid;
+  place-items: center;
+}
+/* something in that area needs you (the sidebar says what) */
+.xs__dot {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #e5484d;
+  border: 2px solid var(--bg);
+}
+.bnav__icon .xs__dot {
+  top: -3px;
+  right: -6px;
+}
+
+/* desktop: the areas are a fixed capsule at the center of the screen, like the tools on the right.
+   Fixed and the same width whatever is open (sidebar or not, any label), so it never moves under the pointer. */
+@media (min-width: 1024px) {
+  .xs {
+    position: fixed;
+    top: 14px;
+    left: 50%;
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px;
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--bg) 70%, transparent);
+    -webkit-backdrop-filter: blur(20px) saturate(1.8);
+    backdrop-filter: blur(20px) saturate(1.8);
+    transform: translateX(-50%);
+  }
+}
+
+/* tablet + phone: areas live in the floating bottom bar */
+@media (min-width: 768px) and (max-width: 1023px) {
+  /* centered under the page, never over the sidebar */
+  .bnav.bnav--exp {
+    display: grid;
+    left: calc(var(--rail-w, 268px) + (100vw - var(--rail-w, 268px)) / 2);
+    right: auto;
+    width: min(520px, calc(100vw - var(--rail-w, 268px) - 56px));
+    transform: translateX(-50%);
+  }
+  .console[data-nav="true"] {
+    padding-bottom: 112px;
+  }
+}
+.bnav--exp {
+  grid-auto-columns: 1fr;
+}
+.bnav--exp .bnav__item {
+  min-height: 52px;
+}
+
+/* sections of the open area: chips on phones, tabs under the title when the area has no sidebar */
+.xchips {
+  display: flex;
+  gap: 8px;
+  margin: 14px 0 0;
+  padding: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.xchips::-webkit-scrollbar {
+  display: none;
+}
+.xchip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 42px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--fg-muted);
+  background: color-mix(in oklab, var(--bg) 70%, transparent);
+  border: 1px solid var(--glass-border);
+  transition: color 0.2s, background 0.2s;
+}
+.xchip svg {
+  width: 17px;
+  height: 17px;
+}
+.xchip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+@media (min-width: 768px) {
+  .xchips {
+    display: none;
+  }
+}
+/* small headings in the sidebar, as the reference's "General / My Workspace" */
+.rnav__group {
+  display: block;
+  padding: 12px 16px 4px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: var(--fg-subtle, var(--fg-muted));
+}
+.console[data-rail="true"] .rnav__group {
+  height: 1px;
+  margin: 8px 14px 4px;
+  padding: 0;
+  overflow: hidden;
+  font-size: 0;
+  background: var(--glass-border);
+}
+
+/* =====================================================================
+   Flat color (reference style): actions and the open section are one solid
+   fill of the company's accent. No gradients, no shine, no colored glow.
+   Only inside the panel: the chat keeps its own look for now.
+   ===================================================================== */
+.console {
+  --liquid: var(--accent);
+  --liquid-shadow: none;
+  --accent-press: color-mix(in oklab, var(--accent) 86%, black);
+}
+.console .cbtn--primary,
+.console .cbtn--primary.glass-pill,
+.console .cbtn--primary:not(.glass-pill),
+.console .chatbtn,
+.console .xs__btn[data-active="true"],
+.console .xchip[data-active="true"],
+.snav__item[data-active="true"],
+.bnav__item[data-active="true"],
+.chip2[data-on="true"],
+.console .msg[data-who="me"] {
+  color: var(--accent-fg, #fff);
+  background: var(--accent);
+  box-shadow: none;
+  border-color: transparent;
+}
+.console .cbtn--primary::before,
+.console .cbtn--primary.glass-pill::before {
+  content: none;
+  background: none;
+}
+.console .cbtn--primary:hover:not(:disabled),
+.console .chatbtn:hover {
+  background: var(--accent-press);
+  filter: none;
+  box-shadow: none;
+}
+.console .cbtn--primary:active:not(:disabled),
+.console .chatbtn:active {
+  background: var(--accent-press);
+}
+.console .avatar {
+  color: var(--accent-fg, #fff);
+  background: var(--accent);
+  box-shadow: none;
+}
+@media (min-width: 768px) {
+  .console .rnav__glider {
+    background: var(--accent);
+    box-shadow: none;
+  }
+}
+.console .xchip {
+  background: color-mix(in oklab, var(--fg) 7%, transparent);
+  border-color: transparent;
+}
+
+/* every blue pill in the panel (send, save, go to...) is the same flat fill */
+.console .glass-pill {
+  color: var(--accent-fg, #fff);
+  background: var(--accent);
+  box-shadow: none;
+}
+.console .glass-pill::before {
+  content: none;
+}
+.console .glass-pill:hover:not(:disabled) {
+  background: var(--accent-press);
+  filter: none;
+  box-shadow: none;
+}
+/* tablet: Musk's bubble rides above the floating areas bar, not on top of it */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .cpfab {
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 80px);
+  }
+  .cpsay {
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 156px);
+  }
+}
+.console .acct__btn {
+  color: var(--accent-fg, #fff);
+  background: var(--accent);
+  box-shadow: none;
+}
+.console .acct__btn[aria-expanded="true"] {
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 35%, transparent);
+}
+.console .xchip[data-active="true"] {
+  color: var(--accent-fg, #fff);
+  background: var(--accent);
+  border-color: transparent;
+}
+.console .xchip:not([data-active="true"]) {
+  background: color-mix(in oklab, var(--fg) 7%, transparent);
+  border-color: transparent;
+}
+/* tabs line up with the page they belong to */
+.xchips {
+  width: 100%;
+  max-width: 1280px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* =====================================================================
+   Calm navigation: changing page or tab is a short fade. No blur, no slide,
+   no spring. The chrome (areas, sidebar, tabs) stays where it is.
+   ===================================================================== */
+@keyframes nav-soft {
+  from {
+    opacity: 0;
+  }
+}
+.console__main.liquid-section {
+  animation: nav-soft 0.14s ease-out both;
+}
+.console .qlist li,
+.console .ksrc__list li,
+.console .ksrc__form,
+.console .ksug__list li {
+  animation-name: nav-soft;
+}
+.console .rnav__glider {
+  transition:
+    transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1),
+    height 0.2s,
+    opacity 0.15s;
+}
+.console .xchip {
+  transition: color 0.12s, background-color 0.12s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .console__main.liquid-section {
+    animation: none;
+  }
+}
+
+/* =====================================================================
+   Desktop frame (reference layout): a top bar (brand | areas | tools) and,
+   below it, ONE bordered frame that holds the sidebar and the page.
+   Every area has the same structure, so nothing jumps when you switch.
+   ===================================================================== */
+.topbrand {
+  display: none;
+}
+.xs__btn[data-active="true"]::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 11px);
+  width: 5px;
+  height: 5px;
+  margin-left: -2.5px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+@media (min-width: 1024px) {
+  .topbrand {
+    position: fixed;
+    top: 14px;
+    left: 26px;
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    height: 50px;
+  }
+  .console[data-areas] {
+    position: relative;
+    grid-template-rows: minmax(0, 1fr);
+    padding: 76px 14px 14px;
+    box-sizing: border-box;
+  }
+  .console[data-areas]::before {
+    content: "";
+    position: absolute;
+    inset: 76px 14px 14px;
+    z-index: 0;
+    border-radius: 28px;
+    border: 1px solid color-mix(in oklab, var(--fg) 12%, transparent);
+    background: color-mix(in oklab, var(--bg) 58%, transparent);
+    -webkit-backdrop-filter: blur(24px) saturate(1.5);
+    backdrop-filter: blur(24px) saturate(1.5);
+    pointer-events: none;
+  }
+  /* sidebar: no longer a floating card, it is a column of the frame */
+  .console[data-areas] .rail {
+    height: 100%;
+    margin: 0;
+    padding: 14px 12px 12px 14px;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  .console[data-areas] .rail::before,
+  .console[data-areas] .rail::after {
+    display: none;
+  }
+  .console[data-areas] .rail__brand {
+    display: none;
+  }
+  .console[data-areas] .rail__top {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-end;
+    min-height: 34px;
+  }
+  .console[data-areas][data-rail="true"] .rail__top {
+    justify-content: center;
+  }
+  .console[data-areas] .rail__top .rail__toggle {
+    position: static;
+    width: 32px;
+    height: 32px;
+  }
+  /* the page scrolls inside the frame; the top bar never overlaps it */
+  .console[data-areas] .console__col {
+    position: relative;
+    z-index: 1;
+    /* the page is its own card inside the frame: inset, own tint, own border */
+    height: calc(100% - 20px);
+    margin: 10px 10px 10px 0;
+    padding: 18px 26px 28px 24px;
+    border-radius: 22px;
+    border: 1px solid color-mix(in oklab, var(--fg) 8%, transparent);
+    background: color-mix(in oklab, var(--fg) 3.5%, transparent);
+    box-sizing: border-box;
+  }
+  .console[data-areas] .console__head,
+  .console[data-areas] .console__head:has(> h1.sr-only) {
+    min-height: 0;
+    padding-right: 0;
+  }
+  .console[data-areas] .console__main {
+    padding-top: 12px;
+  }
+}
+
+/* =====================================================================
+   Workspace sections (desktop): the sidebar folds away and the page takes
+   the width. The sidebar column animates to 0 and the page card glides
+   left, so moving between sections with and without a sidebar is one
+   continuous motion instead of a jump. Sections stay reachable through
+   the tabs under the title.
+   ===================================================================== */
+.chatbtn--bare {
+  display: none;
+}
+@media (min-width: 1024px) {
+  .chatbtn--bare {
+    display: inline-flex;
+  }
+  .console[data-areas][data-bare="true"] {
+    --rail-w: 0px;
+  }
+  .console[data-areas] .rail {
+    min-width: 0;
+    overflow: hidden;
+    transition: opacity 0.2s ease, visibility 0s;
+  }
+  .console[data-areas][data-bare="true"] .rail {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 0.15s ease, visibility 0s 0.35s;
+  }
+  .console[data-areas] .console__col {
+    transition: margin-left 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .console[data-areas][data-bare="true"] .console__col {
+    margin-left: 10px;
+  }
+  .console[data-bare="true"] .xchips {
+    display: flex;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .console[data-areas] .console__col,
+  .console[data-areas] .rail {
+    transition: none;
+  }
+}
+
+/* ---- navigation is instant: no fade, no slide, no pour when switching area or section ---- */
+.console[data-areas] .console__main.liquid-section,
+.console[data-areas] .console__main .liquid-section,
+.console[data-areas] .rnav,
+.console[data-areas] .rail,
+.console[data-areas] .qlist li,
+.console[data-areas] .ksrc__list li,
+.console[data-areas] .ksrc__form,
+.console[data-areas] .ksug__list li {
+  animation: none !important;
+}
+.console[data-areas],
+.console[data-areas] .console__col,
+.console[data-areas] .rail,
+.console[data-areas] .rnav__glider,
+.console[data-areas] .xs__btn,
+.console[data-areas] .xchip {
+  transition: none !important;
+}
+
+/* =====================================================================
+   Integrations workspace (desktop ≥1280): palette | canvas | inspector.
+   Below that the page keeps the cards on top and the sheet over it.
+   ===================================================================== */
+@media (min-width: 1280px) {
+  .flowwrap:has(> .fdock) {
+    grid-template-columns: 280px minmax(0, 1fr) 360px;
+    min-height: max(560px, calc(100dvh - 300px));
+  }
+  .flowwrap:has(> .fdock) > .fpanel {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .flowwrap:has(> .fdock) > .flow {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .flowwrap > .fdock {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  /* the inspector is a column of the page, not a floating sheet */
+  .fdock.sheet {
+    position: static;
+    z-index: auto;
+    width: auto;
+    height: 0;
+    min-height: 100%;
+    animation: none;
+    border-radius: 28px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  .fdock .sheet__head {
+    padding: 18px 18px 14px;
+  }
+  .fdock .sheet__body {
+    padding: 16px 18px 22px;
+    overflow: visible;
+  }
+  .fdock__av {
+    width: 44px;
+    height: 44px;
+    border-radius: 13px;
+  }
+  .fdock__list {
+    display: grid;
+    gap: 8px;
+  }
+  .fdock__step {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 12px;
+    text-align: left;
+    border-radius: 18px;
+    border: 1px solid var(--glass-border);
+    background: color-mix(in oklab, var(--fg) 3%, transparent);
+    color: var(--fg);
+    cursor: pointer;
+  }
+  .fdock__step:hover {
+    background: color-mix(in oklab, var(--fg) 6%, transparent);
+  }
+  .fdock__step:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .fdock__ico {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    color: var(--tone);
+    background: color-mix(in oklab, var(--tone) 14%, transparent);
+  }
+  .fdock__txt {
+    display: grid;
+    min-width: 0;
+    flex: 1;
+    gap: 2px;
+  }
+  .fdock__txt b {
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .fdock__txt em {
+    font-size: 12.5px;
+    font-style: normal;
+    color: var(--muted);
+  }
+  .fdock__ok {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    font-size: 12px;
+    color: #fff;
+    background: #10b981;
+  }
+}
+
+/* area names: always visible (a new platform should not make people guess what an icon means).
+   Every label is there all the time and the weight never changes, so the capsule keeps one width. */
+.xs__label {
+  display: none;
+}
+@media (min-width: 1180px) {
+  .xs__btn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: auto;
+    padding: 0 16px 0 13px;
+    border-radius: 999px;
+  }
+  .xs__label {
+    display: inline;
+    font-size: 13.5px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+}
+
+/* =====================================================================
+   Conexión is a workspace (desktop): one toolbar (title + section tabs), then
+   the work fills the whole card, edge to edge. Integraciones is palette |
+   canvas | inspector separated by hairlines, like a tool; Reglas and
+   Conocimiento are views of the same workspace, under the same toolbar.
+   ===================================================================== */
+.wspage {
+  padding: 22px 28px 40px;
+}
+@media (min-width: 1024px) {
+  .console[data-areas][data-bare="true"] .console__col {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    padding: 0;
+    overflow: hidden;
+  }
+  .console[data-bare="true"] .console__head {
+    display: contents;
+  }
+  .console[data-bare="true"] .console__title {
+    grid-area: 1 / 1;
+    display: flex;
+    align-items: center;
+    height: 58px;
+    margin: 0;
+    padding: 0 8px 0 24px;
+    font-size: 20px;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    animation: none;
+  }
+  .console[data-bare="true"] .xchips {
+    grid-area: 1 / 2;
+    align-items: center;
+    height: 58px;
+    margin: 0;
+    padding: 0 16px 0 12px;
+    max-width: none;
+  }
+  .console[data-bare="true"] .console__main {
+    grid-area: 2 / 1 / 3 / 3;
+    width: 100%;
+    margin: 0;
+    min-height: 0;
+    max-width: none;
+    padding: 0;
+    overflow: auto;
+    border-top: 1px solid var(--glass-border);
+  }
+  .console[data-bare="true"] .wsroot {
+    padding: 18px 22px 28px;
+  }
+}
+@media (min-width: 1280px) {
+  .console[data-bare="true"] .wsroot {
+    display: block;
+    height: 100%;
+    padding: 0;
+  }
+  .wsroot .flowwrap:has(> .fdock) {
+    height: 100%;
+    min-height: 0;
+    gap: 0;
+    grid-template-columns: 288px minmax(0, 1fr) 372px;
+  }
+  .wsroot .fpanel,
+  .wsroot .flow,
+  .wsroot .fdock.sheet {
+    border-radius: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  .wsroot .fpanel::before,
+  .wsroot .fpanel::after,
+  .wsroot .flow::before,
+  .wsroot .flow::after,
+  .wsroot .fdock::before,
+  .wsroot .fdock::after {
+    display: none;
+  }
+  .wsroot .fpanel {
+    padding: 16px 14px;
+    border-right: 1px solid var(--glass-border);
+  }
+  .wsroot .fdock.sheet {
+    border-left: 1px solid var(--glass-border);
+  }
+}
+
+/* Tool-style palette (reference): icon tabs on top, a grid of square tiles under them */
+.fpanel--tiles {
+  gap: 12px;
+}
+.ftabs {
+  display: flex;
+  border-bottom: 1px solid var(--glass-border);
+}
+.ftab {
+  position: relative;
+  display: grid;
+  flex: 1;
+  place-items: center;
+  height: 44px;
+  color: var(--fg-muted);
+  cursor: pointer;
+}
+.ftab:hover {
+  color: var(--fg);
+}
+.ftab[aria-selected="true"] {
+  color: var(--accent);
+}
+.ftab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  left: 18%;
+  right: 18%;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+.ftab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: 8px;
+}
+.ftiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.ftile {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 9px;
+  min-height: 112px;
+  min-width: 0;
+  padding: 14px 8px 12px;
+  border-radius: 16px;
+  text-align: center;
+  color: var(--fg);
+  background: color-mix(in oklab, var(--fg) 4%, transparent);
+  cursor: pointer;
+}
+.ftile:hover {
+  background: color-mix(in oklab, var(--fg) 8%, transparent);
+}
+.ftile:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.ftile__icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  color: var(--tone);
+  background: color-mix(in oklab, var(--tone) 14%, transparent);
+}
+.ftile__name {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.ftile__tag {
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 600;
+  color: var(--tone);
+}
+.ftile__add {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  font-size: 14px;
+  line-height: 1;
+  color: #fff;
+  background: color-mix(in oklab, var(--fg) 82%, transparent);
+}
+
+/* Inspector, as in the reference: a header, small uppercase labels, flat rows, the actions pinned at the bottom */
+@media (min-width: 1280px) {
+  .fdock__col {
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
+  }
+  .fdock__top {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 18px 20px 16px;
+    border-bottom: 1px solid var(--glass-border);
+  }
+  .fdock__logo {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    border-radius: 13px;
+    font-weight: 700;
+    color: var(--accent-fg, #fff);
+    background: var(--accent);
+  }
+  .fdock__h {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+  .fdock__p {
+    margin: 2px 0 0;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .fdock__body {
+    flex: 1;
+    padding: 20px 20px 12px;
+  }
+  .fdock__label {
+    margin: 0 0 8px;
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .fdock__foot {
+    position: sticky;
+    bottom: 0;
+    display: grid;
+    grid-template-columns: 1fr 1.4fr;
+    gap: 10px;
+    padding: 14px 20px 16px;
+    border-top: 1px solid var(--glass-border);
+    background: color-mix(in oklab, var(--bg) 70%, transparent);
+  }
+  .fdock__foot .cbtn {
+    justify-content: center;
+    min-width: 0;
+  }
+  /* flat rows instead of cards */
+  .fdock__list {
+    gap: 0;
+  }
+  .fdock__step {
+    padding: 12px 0;
+    border: 0;
+    border-bottom: 1px solid var(--glass-border);
+    border-radius: 0;
+    background: none;
+  }
+  .fdock__step:last-child {
+    border-bottom: 0;
+  }
+  .fdock__step:hover {
+    background: none;
+  }
+  /* forms opened in the inspector: uppercase field labels, like the reference */
+  .fdock .sheet__body label.block {
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+}
+
+/* the workspace pins its actions to the bottom-right of the inspector: Musk's bubble goes above them */
+@media (min-width: 1280px) {
+  body:has(.console[data-bare="true"] .fdock) .cpfab {
+    bottom: 92px;
+  }
+  body:has(.console[data-bare="true"] .fdock) .cpsay {
+    bottom: 170px;
+  }
+}
+
+/* Palette tiles can be dragged onto the canvas */
+.ftile[draggable="true"] { cursor: grab; }
+.ftile[draggable="true"]:active { cursor: grabbing; }
+.flow { position: relative; }
+.flow__drop {
+  position: absolute; inset: 8px; z-index: 5; pointer-events: none;
+  display: flex; justify-content: center; align-items: flex-start; padding-top: 14px;
+  border: 2px dashed var(--accent); border-radius: 18px;
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+}
+.flow__drop span {
+  padding: 8px 14px; border-radius: 999px; font-size: 13px; font-weight: 600;
+  background: var(--accent); color: #fff;
+}
+
+/* =====================================================================
+   Probar conexión: the bottom bar never changes height (no jump when the
+   status text grows); the text is clamped to two lines.
+   ===================================================================== */
+@media (min-width: 640px) {
+  .flow__bar {
+    flex-wrap: nowrap;
+    min-height: 74px;
+    box-sizing: border-box;
+  }
+  .flow__run,
+  .flow__tools {
+    flex: none;
+  }
+  .flow__status {
+    flex: 1 1 0;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    line-height: 1.35;
+  }
+}
+
+/* =====================================================================
+   Sidebar like the reference: group titles, flat rows, the active row is
+   a soft grey pill with a hairline, counts on the right as plain numbers.
+   ===================================================================== */
+@media (min-width: 1024px) {
+  .console[data-areas] .rnav {
+    gap: 2px;
+  }
+  .console[data-areas] .rnav__glider {
+    border-radius: 14px;
+    background: color-mix(in oklab, var(--fg) 6%, transparent);
+    border: 1px solid color-mix(in oklab, var(--fg) 9%, transparent);
+    box-shadow: none;
+    box-sizing: border-box;
+  }
+  .console[data-areas] .rnav__item {
+    height: 42px;
+    padding: 0 14px;
+    border-radius: 14px;
+    gap: 14px;
+    font-size: 14.5px;
+    font-weight: 450;
+    color: var(--fg);
+  }
+  .console[data-areas] .rnav__item .rnav__icon {
+    color: var(--fg-muted);
+  }
+  .console[data-areas] .rnav__item:hover:not([data-active="true"]) {
+    background: color-mix(in oklab, var(--fg) 4%, transparent);
+  }
+  .console[data-areas] .rnav__item[data-active="true"] {
+    color: var(--fg);
+    font-weight: 560;
+  }
+  .console[data-areas] .rnav__item[data-active="true"] .rnav__icon {
+    color: var(--fg);
+  }
+  .console[data-areas] .rnav__group {
+    padding: 18px 14px 6px;
+    font-size: 13px;
+    font-weight: 450;
+    color: var(--fg-muted);
+  }
+  .console[data-areas] .rnav > .rnav__group:first-of-type {
+    padding-top: 6px;
+  }
+  .console[data-areas] .rnav__item .snav__badge,
+  .console[data-areas] .rnav__item[data-active="true"] .snav__badge {
+    min-width: 0;
+    height: auto;
+    padding: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--fg-muted);
+  }
+  .console[data-areas] .rnav__item .snav__badge[data-hot="true"],
+  .console[data-areas] .rnav__item[data-active="true"] .snav__badge[data-hot="true"] {
+    color: #ef4444;
+    background: none;
+    font-weight: 600;
+  }
+}
+
+/* =====================================================================
+   Asistentes workspace (≥1280): assistants | office | card.
+   ===================================================================== */
+@media (min-width: 1280px) {
+  .owork {
+    display: grid;
+    grid-template-columns: 288px minmax(0, 1fr) 372px;
+    height: 100%;
+    min-height: 0;
+  }
+  .olist,
+  .odockr {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    min-width: 0;
+  }
+  .olist {
+    gap: 12px;
+    padding: 16px 14px;
+    border-right: 1px solid var(--glass-border);
+  }
+  .olist__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .olist__head h2,
+  .odockr__head h2 {
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    line-height: 1.2;
+  }
+  .olist__head p,
+  .odockr__head p {
+    margin-top: 2px;
+    font-size: 13px;
+    color: var(--fg-muted);
+  }
+  .olist__search {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 44px;
+    padding: 0 14px;
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--fg) 5%, transparent);
+    color: var(--fg-muted);
+  }
+  .olist__search input {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    font-size: 14.5px;
+    color: var(--fg);
+    background: none;
+    border: 0;
+    outline: 0;
+  }
+  .olist__empty {
+    padding: 12px 4px;
+    font-size: 13.5px;
+    line-height: 1.45;
+    color: var(--fg-muted);
+  }
+  .olist__rows {
+    display: grid;
+    gap: 2px;
+    margin: 0 -4px;
+    padding: 0 4px;
+    overflow-y: auto;
+    min-height: 0;
+  }
+  .orow {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: 14px;
+    border: 1px solid transparent;
+    text-align: left;
+  }
+  .orow:hover {
+    background: color-mix(in oklab, var(--fg) 4%, transparent);
+  }
+  .orow[aria-current="true"] {
+    background: color-mix(in oklab, var(--fg) 6%, transparent);
+    border-color: color-mix(in oklab, var(--fg) 9%, transparent);
+  }
+  .orow__txt {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+  }
+  .orow__txt b {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 14.5px;
+    font-weight: 560;
+  }
+  .orow__txt small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12.5px;
+    color: var(--fg-muted);
+  }
+  .orow__dot {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    margin-right: 4px;
+    border-radius: 50%;
+    background: var(--fg-muted);
+    opacity: 0.45;
+  }
+  .orow__dot[data-state="trabajando"] {
+    background: #22c55e;
+    opacity: 1;
+  }
+  .orow__dot[data-state="descansando"] {
+    background: #f59e0b;
+    opacity: 1;
+  }
+  .orow__badge {
+    flex: none;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #fff;
+    background: #ef4444;
+  }
+
+  .omain {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+  }
+  .otool {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex: none;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--glass-border);
+  }
+  .otool__right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  .otool__env {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13.5px;
+    color: var(--fg-muted);
+  }
+  .otool__env .input {
+    height: 36px;
+    width: auto;
+    padding-top: 0;
+    padding-bottom: 0;
+    padding-right: 32px;
+    color: var(--fg);
+  }
+  .omain__stage {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+  }
+  .omain__scroll {
+    height: 100%;
+    overflow: auto;
+    padding: 20px 22px 28px;
+  }
+  .omain .office {
+    height: 100%;
+    min-height: 0;
+    border-radius: 0;
+    border: 0;
+    box-shadow: none;
+  }
+  .omain .ohint {
+    left: 14px;
+    top: 14px;
+  }
+  .omain .office__empty {
+    bottom: 76px;
+  }
+  .ofloat {
+    position: absolute;
+    z-index: 4;
+  }
+  .ofloat--tl {
+    left: 14px;
+    top: 58px;
+  }
+  .ofloat--br {
+    right: 14px;
+    bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 5px;
+    border-radius: 999px;
+  }
+  .otbtn {
+    display: grid;
+    place-items: center;
+    min-width: 36px;
+    height: 36px;
+    padding: 0 8px;
+    border-radius: 999px;
+    font-size: 17px;
+    color: var(--fg-muted);
+  }
+  .otbtn--txt {
+    font-size: 13px;
+    padding: 0 12px;
+    white-space: nowrap;
+  }
+  .otbtn:hover {
+    color: var(--fg);
+    background: color-mix(in oklab, var(--fg) 6%, transparent);
+  }
+  .otsep {
+    width: 1px;
+    height: 20px;
+    margin: 0 4px;
+    background: var(--glass-border);
+  }
+
+  .odockr {
+    border-left: 1px solid var(--glass-border);
+  }
+  .odockr__head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex: none;
+    padding: 16px 18px;
+    border-bottom: 1px solid var(--glass-border);
+  }
+  .odockr__body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 16px 18px 20px;
+  }
+  .odockr__foot {
+    flex: none;
+    padding: 12px 18px;
+    border-top: 1px solid var(--glass-border);
+  }
+  /* the card was made for a dialog: here it needs no extra frame */
+  .odockr .panel {
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+    background: none;
+  }
+}
+
+/* One-shot secret dialog (new key): centered, calm, one way out */
+.secretdlg {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(10, 14, 28, 0.42);
+}
+.secretdlg__box {
+  width: min(460px, 100%);
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  padding: 28px 26px 24px;
+  border-radius: 24px;
+  text-align: center;
+  color: var(--fg);
+  background: var(--bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: 0 30px 80px -30px rgba(10, 14, 28, 0.55);
+}
+.secretdlg__icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin: 0 auto 14px;
+  border-radius: 14px;
+  color: var(--accent);
+  background: color-mix(in oklab, var(--accent) 12%, transparent);
+}
+.secretdlg__box h2 {
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.secretdlg__box p {
+  margin-top: 6px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--fg-muted);
+}
+.secretdlg__field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 18px;
+  padding: 6px 6px 6px 14px;
+  border-radius: 14px;
+  text-align: left;
+  background: color-mix(in oklab, var(--fg) 5%, transparent);
+  border: 1px solid var(--glass-border);
+}
+.secretdlg__field code {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  word-break: break-all;
+  line-height: 1.4;
+}
+.secretdlg__copy {
+  flex: none;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  font-weight: 560;
+  background: var(--bg);
+  border: 1px solid var(--glass-border);
+}
+.secretdlg__copy[data-copied] {
+  color: #15803d;
+}
+.secretdlg__done {
+  width: 100%;
+  margin-top: 16px;
+  justify-content: center;
+}
+
+/* =====================================================================
+   Avatares: strip of avatars on top, live preview (stage) and a flat
+   inspector with the settings. One screen, nothing floats over anything.
+   ===================================================================== */
+.avwork {
+  display: grid;
+  gap: 16px;
+  align-items: start;
+}
+.avhead {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.avhead h2 {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.avhead p {
+  margin-top: 4px;
+  max-width: 900px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--fg-muted);
+}
+.avstrip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.avstrip::-webkit-scrollbar {
+  display: none;
+}
+.avstrip__new {
+  flex: none;
+  height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 560;
+  color: var(--accent-fg, #fff);
+  background: var(--accent);
+}
+.avstrip__new:disabled {
+  opacity: 0.5;
+}
+.avstrip__count {
+  flex: none;
+  margin-left: auto;
+  padding: 0 6px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--fg-muted);
+}
+.avchip {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  padding: 0 16px 0 7px;
+  border-radius: 999px;
+  border: 1px solid var(--glass-border);
+  background: var(--bg);
+  text-align: left;
+}
+.avchip:hover {
+  background: color-mix(in oklab, var(--fg) 4%, var(--bg));
+}
+.avchip[aria-current="true"] {
+  border-color: color-mix(in oklab, var(--fg) 22%, transparent);
+  background: color-mix(in oklab, var(--fg) 6%, var(--bg));
+}
+.avchip__txt {
+  display: grid;
+  line-height: 1.15;
+}
+.avchip__txt b {
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 560;
+}
+.avchip__txt small {
+  font-size: 11.5px;
+  color: var(--fg-muted);
+}
+.avstage,
+.avinsp {
+  min-width: 0;
+  border-radius: 22px;
+  border: 1px solid var(--glass-border);
+  background: var(--bg);
+}
+.avstage {
+  padding: 20px;
+}
+.avstage--create {
+  padding: 22px;
+}
+.avstage__box {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 14px;
+  max-width: 460px;
+  margin: 0 auto;
+  padding: 64px 0 6px;
+}
+.avstage__box > p[role="status"] {
+  font-size: 15px;
+  font-weight: 600;
+}
+.avinsp {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.avinsp__head {
+  display: grid;
+  gap: 12px;
+  padding: 18px;
+  border-bottom: 1px solid var(--glass-border);
+}
+.avinsp__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.avinsp__body {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  padding: 18px;
+}
+.avinsp__foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  padding: 12px 18px;
+  border-top: 1px solid var(--glass-border);
+  background: var(--bg);
+}
+.avsave__bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.avsave__bar > p {
+  flex: 1;
+}
+.avsave__bar .cbtn--primary {
+  height: 40px;
+  padding: 0 20px;
+}
+@media (min-width: 1100px) {
+  .avwork {
+    grid-template-columns: minmax(0, 1fr) 390px;
+  }
+  .avwork > .avhead,
+  .avwork > .avstrip,
+  .avwork[data-wide] > .avstage {
+    grid-column: 1 / -1;
+  }
+  .avwork > .avstage:not(.avstage--create) {
+    position: sticky;
+    top: 0;
+  }
+}
+
+/* =====================================================================
+   Reference look (default): neutral page, hairline frame, flat white
+   cards, no tinted glass. It only applies while the header style is
+   "Neutro" (the default); choosing Degradado or Sólido in Personalizar
+   brings the colored wash back. The accent stays the company's own.
+   ===================================================================== */
+:root[data-header="none"] .console[data-areas] {
+  --glass-solid: var(--bg);
+  --glass-strong: var(--bg);
+  --glass-border: color-mix(in oklab, var(--fg) 9%, transparent);
+  --glass-shadow: none;
+  --glass-edge: transparent;
+  --glass-edge-2: transparent;
+}
+:root[data-theme="light"][data-header="none"] .console[data-areas] {
+  --bg: #ffffff;
+}
+:root[data-header="none"]:has(.console[data-areas]) .top-wash {
+  display: none;
+}
+/* the liquid stays, but as a breath of color behind the white: cheap (quarter-res shader) and calm */
+:root[data-header="none"]:has(.console[data-areas]) .ambient--liquid {
+  --pool-a: 15%;
+  --pool-b: 10%;
+}
+:root[data-header="none"]:has(.console[data-areas]) .ambient__gl {
+  opacity: 0.55;
+}
+:root[data-theme="light"][data-header="none"]:has(.console[data-areas]) body {
+  background: #ffffff;
+}
+@media (min-width: 1024px) {
+  :root[data-header="none"] .console[data-areas]::before {
+    background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border-color: var(--glass-border);
+  }
+  :root[data-header="none"] .console[data-areas] .console__col {
+    background: color-mix(in oklab, var(--fg) 3%, var(--bg));
+    border-color: var(--glass-border);
+  }
+  /* round area switcher: white pills on a hairline capsule */
+  :root[data-header="none"] .console[data-areas] .xs {
+    background: var(--bg);
+    border-color: var(--glass-border);
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+/* cards and panels: flat white, hairline, no rims, no blur */
+:root[data-header="none"] .console[data-areas] .glass,
+:root[data-header="none"] .console[data-areas] .panel.glass,
+:root[data-header="none"] .console[data-areas] .sheet {
+  background: var(--bg) !important;
+  border: 1px solid var(--glass-border) !important;
+  box-shadow: 0 1px 2px rgba(10, 12, 20, 0.04) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+:root[data-header="none"] .console[data-areas] .glass::before,
+:root[data-header="none"] .console[data-areas] .glass::after {
+  display: none !important;
+}
+:root[data-header="none"] .console[data-areas] .glass-pill {
+  box-shadow: none !important;
+}
+.secretdlg__field code {
+  font-size: 12px;
+}
+.secretdlg__box .secretdlg__done {
+  height: 46px;
+  border: 0;
+  border-radius: 999px;
+  color: var(--accent-fg, #fff);
+  background: var(--accent);
+  background-image: none;
+  box-shadow: none;
+  font-weight: 560;
+}
+
+/* ---- reference + liquid: white, hairlines, soft depth, a little blur ---- */
+@media (min-width: 1024px) {
+  :root[data-theme="light"][data-header="none"] .console[data-areas]::before {
+    background: rgba(255, 255, 255, 0.66);
+    -webkit-backdrop-filter: blur(22px) saturate(1.35);
+    backdrop-filter: blur(22px) saturate(1.35);
+  }
+  :root[data-theme="light"][data-header="none"] .console[data-areas] .console__col {
+    /* no backdrop-filter here: it would turn this column into the containing block of the fixed top bar */
+    background: rgba(246, 247, 250, 0.72);
+  }
+  :root[data-theme="light"][data-header="none"] .console[data-areas] .xs {
+    background: rgba(255, 255, 255, 0.78);
+    -webkit-backdrop-filter: blur(16px) saturate(1.3);
+    backdrop-filter: blur(16px) saturate(1.3);
+  }
+}
+:root[data-theme="light"][data-header="none"] .console[data-areas] .glass,
+:root[data-theme="light"][data-header="none"] .console[data-areas] .panel.glass,
+:root[data-theme="light"][data-header="none"] .console[data-areas] .sheet {
+  background: rgba(255, 255, 255, 0.82) !important;
+  box-shadow:
+    0 1px 2px rgba(10, 12, 20, 0.04),
+    0 12px 28px -20px rgba(10, 12, 20, 0.16) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(1.3) !important;
+  backdrop-filter: blur(16px) saturate(1.3) !important;
+}
+/* the workspaces (3 panes) stay flat inside the frame */
+:root[data-header="none"] .console[data-areas] .wsroot .fpanel,
+:root[data-header="none"] .console[data-areas] .wsroot .flow,
+:root[data-header="none"] .console[data-areas] .wsroot .fdock.sheet {
+  background: transparent !important;
+  border-color: var(--glass-border) !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+/* canvas nodes: white cards with a hairline, like the reference */
+:root[data-header="none"] .console[data-areas] .fnode {
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid var(--glass-border);
+  box-shadow:
+    0 1px 2px rgba(10, 12, 20, 0.05),
+    0 14px 28px -18px rgba(10, 12, 20, 0.22);
+}
+:root[data-header="none"] .console[data-areas] button.fnode:hover {
+  box-shadow:
+    0 1px 2px rgba(10, 12, 20, 0.05),
+    0 18px 32px -16px color-mix(in oklab, var(--tone) 40%, rgba(10, 12, 20, 0.3));
+}
+:root[data-header="none"] .console[data-areas] .fnode[data-dark] {
+  background:
+    radial-gradient(120% 80% at 50% 0%, color-mix(in oklab, var(--accent) 38%, transparent), transparent 62%),
+    linear-gradient(180deg, #1b1d2b, #0c0d16);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+:root[data-header="none"] .console[data-areas] .fnode[data-ghost] {
+  background: transparent;
+  box-shadow: none;
+  border: 1.5px dashed color-mix(in oklab, var(--fg) 22%, transparent);
+}
+:root[data-header="none"] .console[data-areas] .fnode__icon {
+  border-radius: 13px;
+  background: color-mix(in oklab, var(--tone) 12%, white);
+  box-shadow: none;
+}
+:root[data-header="none"] .console[data-areas] .flow__wires path:not(.flow__juice) {
+  stroke-dasharray: 5 6;
+}
+
+/* =====================================================================
+   Chat inside the panel (area "Chat"): conversations | messages, edge to
+   edge in the frame. The floating Musk button is not needed here.
+   ===================================================================== */
+.chatwork {
+  height: 100%;
+  min-height: 0;
+}
+@media (min-width: 1024px) {
+  .console[data-section="chat"] .console__main {
+    overflow: hidden;
+  }
+}
+body:has(.console[data-section="chat"]) .cpfab,
+body:has(.console[data-section="chat"]) .cpsay {
+  display: none !important;
+}
+@media (min-width: 1024px) {
+  .chatembed > aside {
+    border-radius: 0 !important;
+    border: 0 !important;
+    border-right: 1px solid var(--glass-border) !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    padding: 16px 14px !important;
+    animation: none !important;
+  }
+  .chatembed > aside::before,
+  .chatembed > aside::after {
+    display: none !important;
+  }
+}
+@media (max-width: 1023px) {
+  /* below the desktop frame the page scrolls: the chat takes the screen minus the top and bottom bars */
+  .chatwork {
+    height: calc(100dvh - 215px);
+    min-height: 420px;
+  }
+}
+
+/* =====================================================================
+   LITERAL REFERENCE (default "Neutro" look). A white page, round area
+   pills with no capsule behind them, a bordered white frame, a grey inner
+   page with white cards, a sidebar of plain rows. No tint, no snow, no
+   floating helpers. The only brand touches: the accent on the active pill
+   and the dark Musk node.
+   ===================================================================== */
+:root[data-header="none"]:has(.console[data-areas]) .snow,
+:root[data-header="none"]:has(.console[data-areas]) .cpsay {
+  display: none !important;
+}
+:root[data-theme="light"][data-header="none"] .console[data-areas] {
+  --bg: #ffffff;
+}
+@media (min-width: 1024px) {
+  /* top bar: big wordmark, round pills, round tools */
+  :root[data-header="none"] .console[data-areas] ~ .topbrand,
+  :root[data-header="none"] .topbrand .brand__sub {
+    display: none;
+  }
+  :root[data-header="none"] .topbrand .brand p {
+    font-size: 22px;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+  }
+  :root[data-header="none"] .console[data-areas] .xs {
+    gap: 10px;
+    padding: 0;
+    background: none;
+    border: 0;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  :root[data-header="none"] .console[data-areas] .xs__btn {
+    height: 44px;
+    color: var(--fg-muted);
+    background: color-mix(in oklab, var(--fg) 5%, transparent);
+  }
+  :root[data-header="none"] .console[data-areas] .xs__btn:hover {
+    color: var(--fg);
+    background: color-mix(in oklab, var(--fg) 8%, transparent);
+  }
+  :root[data-header="none"] .console[data-areas] .xs__btn[data-active="true"] {
+    color: var(--accent-fg, #fff);
+    background: var(--accent);
+  }
+  :root[data-header="none"] .console[data-areas] .console__tools {
+    background: none !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  /* the frame: white, hairline; the page inside: soft grey */
+  :root[data-theme="light"][data-header="none"] .console[data-areas]::before {
+    background: #ffffff;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  :root[data-theme="light"][data-header="none"] .console[data-areas] .console__col {
+    background: #f7f7f8;
+  }
+  /* sidebar: plain rows (no ask box, no helper card) */
+  :root[data-header="none"] .console[data-areas] .rail__ask,
+  :root[data-header="none"] .console[data-areas] .rail__card {
+    display: none;
+  }
+}
+/* cards on the grey page: white, hairline, no blur, no glow */
+:root[data-theme="light"][data-header="none"] .console[data-areas] .glass,
+:root[data-theme="light"][data-header="none"] .console[data-areas] .panel.glass,
+:root[data-theme="light"][data-header="none"] .console[data-areas] .sheet {
+  background: #ffffff !important;
+  box-shadow: 0 1px 2px rgba(10, 12, 20, 0.04) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+:root[data-header="none"] .console[data-areas] .fnode {
+  border-radius: 16px;
+  box-shadow: 0 1px 2px rgba(10, 12, 20, 0.05);
+}
+@media (min-width: 1024px) {
+  :root[data-header="none"] .console[data-areas] .xs {
+    border: 0 !important;
+    background: none !important;
+    box-shadow: none !important;
+    outline: 0 !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  :root[data-header="none"] .console[data-areas] .xs::before,
+  :root[data-header="none"] .console[data-areas] .xs::after {
+    display: none !important;
+  }
+}
+
+/* sidebar: breathing room from the frame and from the page, and a clean folded state */
+@media (min-width: 1024px) {
+  .console[data-areas] .rnav {
+    padding-left: 10px;
+    padding-right: 12px;
+  }
+  .console[data-areas] .rail__top {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+  .console[data-areas] .console__col {
+    margin-left: 10px;
+  }
+  .console[data-areas][data-bare="true"] .console__col {
+    margin-left: 10px;
+  }
+  /* folded: headings become a thin divider, never a clipped grey block */
+  .console[data-areas][data-rail="true"] .rnav__group,
+  .console[data-areas][data-rail="true"] .rnav > .rnav__group:first-of-type {
+    height: 1px;
+    margin: 10px 18px 6px;
+    padding: 0;
+    overflow: hidden;
+    font-size: 0;
+    line-height: 0;
+    background: var(--glass-border);
+    color: transparent;
+  }
+  .console[data-areas][data-rail="true"] .rnav > .rnav__group:first-of-type {
+    display: none;
+  }
+}
+
+/* the flow canvas is a free space: drag the background to move around, wheel scrolls, Ctrl+wheel zooms */
+.flow__viewport {
+  position: relative;
+  display: block;
+  padding: 0;
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+}
+.flow__viewport[data-grab="true"] {
+  cursor: grabbing;
+  user-select: none;
+}
+.flow__stage {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+}
+.flow__viewport .fnode,
+.flow__viewport button {
+  cursor: pointer;
+}

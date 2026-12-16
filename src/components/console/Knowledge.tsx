@@ -30,6 +30,7 @@ import {
 } from "@/lib/platform";
 import { BotAvatar, Character } from "../character/Character";
 import {
+  DockFrame,
   FlowCanvas,
   FlowPanel,
   SheetFrame,
@@ -38,7 +39,8 @@ import {
   type FlowLayout,
   type FlowNode,
 } from "./Flow";
-import { fmtAgo, fmtNum } from "./ui";
+import { ConfirmDialog, DangerBtn, fmtAgo, fmtNum } from "./ui";
+import { useMinWidth } from "./useWide";
 
 /* Brand knowledge (BETA): the company teaches Musk who it is; the super admin turns it on. */
 
@@ -146,8 +148,10 @@ export function CompanyKnowledge({ c }: { c: Company }) {
   const close = useCallback(() => setPane(null), [setPane]);
   const profileRef = useRef<HTMLDivElement>(null);
   const sugRef = useRef<HTMLDivElement>(null);
+  const wide = useMinWidth(1280);
+  const [tab, setTab] = useState<"mapa" | "perfil" | "sugerencias">("mapa");
 
-  if (!k.enabled) return <BetaPitch c={c} requestedAt={k.requestedAt} />;
+  if (!k.enabled) return <div className="wspage"><BetaPitch c={c} requestedAt={k.requestedAt} /></div>;
 
   const kinds = Object.keys(SOURCE_KINDS) as SourceKind[];
   const relearnAll = () => ready.forEach((s) => relearnSource(s.id));
@@ -230,10 +234,12 @@ export function CompanyKnowledge({ c }: { c: Company }) {
       ghost: !k.profile,
       state: k.profile ? (k.profile.sample ? "warn" : "live") : undefined,
       onClick: () =>
-        profileRef.current?.scrollIntoView({
-          behavior: "smooth",
-          block: "start",
-        }),
+        wide
+          ? setTab("perfil")
+          : profileRef.current?.scrollIntoView({
+              behavior: "smooth",
+              block: "start",
+            }),
       label: "Ver el perfil de marca",
     };
     const sug: FlowNode = {
@@ -249,7 +255,9 @@ export function CompanyKnowledge({ c }: { c: Company }) {
       ghost: !k.suggestions.length,
       badge: k.suggestions.length ? String(k.suggestions.length) : undefined,
       onClick: () =>
-        sugRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }),
+        wide
+          ? setTab("sugerencias")
+          : sugRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }),
       label: "Ver las sugerencias",
     };
     const edges: FlowEdge[] = [
@@ -317,7 +325,189 @@ export function CompanyKnowledge({ c }: { c: Company }) {
     return { width: 848, height, nodes: [...srcNodes, hub, prof, sug], edges };
   };
 
+  const groups = [
+            {
+              id: "web",
+              title: "Sitio web",
+              short: "Sitio",
+              icon: ICON.web,
+              items: [
+                {
+                  id: "web",
+                  title: "Tu sitio",
+                  sub: SOURCE_KINDS.web.hint,
+                  icon: ICON.web,
+                  tone: TONE.web,
+                  onPick: () => setPane({ kind: "web" }),
+                },
+              ],
+            },
+            {
+              id: "crm",
+              title: "CRM",
+              short: "CRM",
+              icon: ICON.crm,
+              items: CRM_PROVIDERS.map((pv) => ({
+                id: pv,
+                title: pv,
+                sub: "Clientes, oportunidades y notas",
+                icon: ICON.crm,
+                tone: PROVIDER_TONE[pv],
+                onPick: () => setPane({ kind: "crm", provider: pv }),
+              })),
+            },
+            {
+              id: "docs",
+              title: "Documentos",
+              short: "Docs",
+              icon: ICON.docs,
+              items: [
+                {
+                  id: "docs",
+                  title: "Subir archivos",
+                  sub: SOURCE_KINDS.docs.hint,
+                  icon: ICON.docs,
+                  tone: TONE.docs,
+                  onPick: () => setPane({ kind: "docs" }),
+                },
+              ],
+            },
+            {
+              id: "drive",
+              title: "Drive y Notion",
+              short: "Drive",
+              icon: ICON.drive,
+              items: DRIVE_PROVIDERS.map((pv) => ({
+                id: pv,
+                title: pv,
+                sub: "Carpetas y espacios de trabajo",
+                icon: ICON.drive,
+                tone: PROVIDER_TONE[pv],
+                onPick: () => setPane({ kind: "drive", provider: pv }),
+              })),
+            },
+          ];
+
+  if (wide) {
+    const nSug = k.suggestions.length;
+    const view = pane
+      ? {
+          title: SOURCE_KINDS[pane.kind].label,
+          sub: SOURCE_KINDS[pane.kind].hint,
+          icon: ICON[pane.kind],
+          tone: pane.provider ? (PROVIDER_TONE[pane.provider] ?? TONE[pane.kind]) : TONE[pane.kind],
+        }
+      : null;
+    return (
+      <section className="kn wsroot" aria-label="Conocimiento de marca">
+        <div className="flowwrap">
+          <FlowPanel tiles title="Agrega una fuente" groups={groups} />
+          <div className="kmain">
+            <div className="kmain__bar">
+              <div role="tablist" aria-label="Qué ver" className="ktabs">
+                {(
+                  [
+                    ["mapa", "Mapa"],
+                    ["perfil", "Perfil de marca"],
+                    ["sugerencias", nSug ? `Sugerencias · ${nSug}` : "Sugerencias"],
+                  ] as const
+                ).map(([id, label]) => (
+                  <button key={id} type="button" role="tab" aria-selected={tab === id} className="ktab" onClick={() => setTab(id)}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <p className="kmain__note">Vista previa: el aprendizaje es simulado y tus archivos no salen de este navegador.</p>
+            </div>
+            {tab === "mapa" && (
+              <div className="kmain__body kmain__body--map">
+                <FlowCanvas
+          label="De dónde aprende Musk"
+          layout={layout}
+          run={{
+            label: learning ? "Aprendiendo…" : "Volver a aprender",
+            onClick: relearnAll,
+            busy: !!learning || !ready.length,
+          }}
+          status={
+            learning
+              ? `Estoy leyendo ${learning.label}… ${Math.round(learning.progress * 100)}%`
+              : k.profile
+                ? `Ya conozco a ${name}. Revisa lo que aprendí y corrige lo que no suene a ustedes.`
+                : "Conecta una fuente y aprendo cómo habla tu marca."
+          }
+        />
+              </div>
+            )}
+            {tab === "perfil" && (
+              <div className="kmain__body kmain__body--page">
+                <ProfileCard c={c} profile={k.profile} learning={!!learning} readyCount={ready.length} />
+              </div>
+            )}
+            {tab === "sugerencias" && (
+              <div className="kmain__body kmain__body--page">
+                <Suggestions c={c} list={k.suggestions} hasProfile={!!k.profile} />
+              </div>
+            )}
+          </div>
+          <aside className="fdock sheet glass" aria-label="Inspector">
+            {view ? (
+              <DockFrame key={`${pane?.kind}${pane?.provider ?? ""}`} title={view.title} sub={view.sub} icon={view.icon} tone={view.tone} onClose={close}>
+                <SourceSheet key={`${pane?.kind}${pane?.provider ?? ""}`} kind={pane!.kind} initialProvider={pane!.provider} company={c} sources={k.sources.filter((x) => x.kind === pane!.kind)} onDone={close} />
+              </DockFrame>
+            ) : (
+              <div className="ksum">
+                <div className="ksum__musk">
+                  <Character state={learning ? "thinking" : "idle"} mood={k.profile && !learning ? "happy" : "neutral"} size={84} interactive={false} label="Musk" />
+                  <div>
+                    <h2 className="ksum__title">{learning ? "Leyendo tus fuentes…" : k.profile ? `Ya conozco a ${name}` : "Enséñame sobre tu marca"}</h2>
+                    <p className="ksum__sub">
+                      {learning ? `${learning.label} · ${Math.round(learning.progress * 100)}%` : k.profile ? "Revisa lo que aprendí y corrige lo que no suene a ustedes." : "Conecta una fuente y aprendo cómo habla tu empresa."}
+                    </p>
+                  </div>
+                </div>
+                <ol className="ksum__steps">
+                  <li data-done={ready.length > 0}>
+                    <span className="ksum__dot" aria-hidden>{ready.length > 0 ? "✓" : "1"}</span>
+                    <span>
+                      <b>Conecta fuentes</b>
+                      <small>{k.sources.length ? `${ready.length} lista${ready.length === 1 ? "" : "s"} de ${k.sources.length}` : "Elige una en el panel de la izquierda"}</small>
+                    </span>
+                  </li>
+                  <li data-done={!!k.profile}>
+                    <span className="ksum__dot" aria-hidden>{k.profile ? "✓" : "2"}</span>
+                    <span>
+                      <b>Revisa tu perfil de marca</b>
+                      <small>{k.profile ? (k.profile.sample ? "Por revisar" : "Revisado") : "Aparece cuando termine de leer"}</small>
+                      {k.profile && (
+                        <button type="button" className="ksum__link" onClick={() => setTab("perfil")}>Abrir perfil</button>
+                      )}
+                    </span>
+                  </li>
+                  <li data-done={false}>
+                    <span className="ksum__dot" aria-hidden>3</span>
+                    <span>
+                      <b>Acepta sugerencias</b>
+                      <small>{nSug ? `${nSug} ${nSug === 1 ? "nueva" : "nuevas"} para ti` : "Ninguna por ahora"}</small>
+                      {nSug > 0 && (
+                        <button type="button" className="ksum__link" onClick={() => setTab("sugerencias")}>Ver sugerencias</button>
+                      )}
+                    </span>
+                  </li>
+                </ol>
+                <button type="button" className="cbtn cbtn--primary glass-pill ksum__cta" onClick={relearnAll} disabled={!!learning || !ready.length}>
+                  {learning ? "Aprendiendo…" : "Volver a aprender"}
+                </button>
+              </div>
+            )}
+          </aside>
+        </div>
+      </section>
+    );
+  }
+
   return (
+    <div className="wspage">
     <section className="kn" aria-label="Conocimiento de marca">
       <StartCards
         musk={
@@ -369,63 +559,7 @@ export function CompanyKnowledge({ c }: { c: Company }) {
                 : "Conecta una fuente y aprendo cómo habla tu marca."
           }
         />
-        <FlowPanel
-          title="Agrega una fuente"
-          groups={[
-            {
-              id: "web",
-              title: "Sitio web",
-              items: [
-                {
-                  id: "web",
-                  title: "Tu sitio",
-                  sub: SOURCE_KINDS.web.hint,
-                  icon: ICON.web,
-                  tone: TONE.web,
-                  onPick: () => setPane({ kind: "web" }),
-                },
-              ],
-            },
-            {
-              id: "crm",
-              title: "CRM",
-              items: CRM_PROVIDERS.map((pv) => ({
-                id: pv,
-                title: pv,
-                sub: "Clientes, oportunidades y notas",
-                icon: ICON.crm,
-                tone: PROVIDER_TONE[pv],
-                onPick: () => setPane({ kind: "crm", provider: pv }),
-              })),
-            },
-            {
-              id: "docs",
-              title: "Documentos",
-              items: [
-                {
-                  id: "docs",
-                  title: "Subir archivos",
-                  sub: SOURCE_KINDS.docs.hint,
-                  icon: ICON.docs,
-                  tone: TONE.docs,
-                  onPick: () => setPane({ kind: "docs" }),
-                },
-              ],
-            },
-            {
-              id: "drive",
-              title: "Drive y Notion",
-              items: DRIVE_PROVIDERS.map((pv) => ({
-                id: pv,
-                title: pv,
-                sub: "Carpetas y espacios de trabajo",
-                icon: ICON.drive,
-                tone: PROVIDER_TONE[pv],
-                onPick: () => setPane({ kind: "drive", provider: pv }),
-              })),
-            },
-          ]}
-        />
+        <FlowPanel title="Agrega una fuente" groups={groups} />
       </div>
       <p className="kn__note">
         Vista previa: el aprendizaje es simulado hasta que el backend esté
@@ -469,6 +603,7 @@ export function CompanyKnowledge({ c }: { c: Company }) {
         </SheetFrame>
       )}
     </section>
+    </div>
   );
 }
 
@@ -631,6 +766,7 @@ function SourceSheet({
   );
   const [files, setFiles] = useState<File[]>([]);
   const [err, setErr] = useState("");
+  const [askSrc, setAskSrc] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const connect = () => {
@@ -711,9 +847,9 @@ function SourceSheet({
                     <button type="button" onClick={() => relearnSource(s.id)}>
                       Volver a leer
                     </button>
-                    <button type="button" onClick={() => removeSource(s.id)}>
+                    <DangerBtn className="ksrc__rm" onClick={() => setAskSrc(s.id)}>
                       Quitar
-                    </button>
+                    </DangerBtn>
                   </span>
                 </div>
               )}
@@ -795,6 +931,16 @@ function SourceSheet({
           </button>
         </div>
       </div>
+      {askSrc && (
+        <ConfirmDialog
+          title={`¿Quitar «${sources.find((x) => x.id === askSrc)?.label ?? "esta fuente"}»?`}
+          effects={["Musk deja de leerla para aprender cómo habla tu marca.", "Se quita de tu lista de fuentes."]}
+          reversible="Puedes volver a conectarla, pero tendrá que leerse otra vez desde cero. Lo que Musk ya aprendió en tu perfil de marca no se borra."
+          confirmLabel="Quitar fuente"
+          onCancel={() => setAskSrc(null)}
+          onConfirm={() => (removeSource(askSrc), setAskSrc(null))}
+        />
+      )}
     </div>
   );
 }
