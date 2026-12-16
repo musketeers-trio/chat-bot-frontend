@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CHANNELS, areaInfo, restLabel, seatLabel, type Assistant, type Channel, type Env, type Look, type OfficeConfig, type Rest, type Seat } from "@/lib/assistants";
+import { CHANNELS, restLabel, seatLabel, type Assistant, type Channel, type Env, type Look, type OfficeConfig, type Rest, type Seat } from "@/lib/assistants";
 import type { Notice } from "@/lib/office-inbox";
 import type { TraceEvent } from "@/lib/office-trace";
 import { TONES, type Tone } from "@/lib/settings";
@@ -140,7 +140,7 @@ export function AssistantPanel({ a, cfg, list, notice, onOpenNotice, onSimulate,
 
       <Block title="Cuando no tiene nada que hacer">
         <p className="-mt-1 text-sm text-muted">{pending > 0 ? `Tiene ${pending === 1 ? "1 orden abierta" : `${pending} órdenes abiertas`}: se queda en su puesto hasta que las marques como hechas.` : "No tiene órdenes abiertas: sale solo a las zonas comunes y pasea entre ellas."} Este es el lugar que más le gusta.</p>
-        <Chips<Rest> label="Lugar favorito" value={a.rest} onPick={(v) => onChange({ rest: v })} options={(["cafe", "agua", ...(cfg.floors[areaInfo(cfg, a.areaId)?.floor ?? 0]?.zones ?? [])] as Rest[]).map((r) => ({ id: r, label: restLabel(env, r) }))} />
+        <Chips<Rest> label="Lugar favorito" value={a.rest} onPick={(v) => onChange({ rest: v })} options={(["cafe", "agua", ...cfg.commons] as Rest[]).map((r) => ({ id: r, label: restLabel(env, r) }))} />
       </Block>
 
       <Block title="Qué hace">

@@ -5,7 +5,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, type M
 import * as THREE from "three";
 import type { Env, ZoneId } from "@/lib/assistants";
 import { B, Ba, Cy, Side, Studs, To, type Cam } from "./bricks";
-import { CAFE, EXTRA, FH, POOL, ZW, type FloorPlan } from "./layout";
+import { EXTRA, FH, ZW, type FloorPlan, type Plaza as PlazaPlan } from "./layout";
 import { THEME, type Theme } from "./themes";
 
 /** The size of the plate being drawn. The props were placed for the original 8.7 x 10 plate: X and Z keep each one at its edge when the plate is bigger or smaller. */
@@ -535,11 +535,9 @@ function NeonSign({ x, z, c }: { x: number; z: number; c: string }) {
 
 /* ---------- the lounge: where an assistant with nothing to do goes ---------- */
 
-function Pool({ t, env }: { t: Theme; env: Env }) {
-  const { x, w, d } = POOL;
-  const z = useDims().zf - 1.7;
+function Pool({ t, env, w, d }: { t: Theme; env: Env; w: number; d: number }) {
   return (
-    <group position={[x, 0, z]}>
+    <group>
       {[
         [0, -d / 2 - 0.1, w + 0.4, 0.2],
         [0, d / 2 + 0.1, w + 0.4, 0.2],
@@ -567,10 +565,9 @@ function Pool({ t, env }: { t: Theme; env: Env }) {
   );
 }
 
-function Cafe({ t, cam }: { t: Theme; cam: MutableRefObject<Cam> }) {
-  const cz = useDims().zf - 2.4;
+function Cafe({ t, cam, at }: { t: Theme; cam: MutableRefObject<Cam>; at: [number, number] }) {
   return (
-    <group position={[CAFE.x, 0, cz]}>
+    <group>
       <B p={[0, 0.45, 0]} s={[2.6, 0.9, 0.55]} c={t.counter} />
       <B p={[0, 0.93, 0]} s={[2.74, 0.08, 0.7]} c="#f8fafc" />
       <B p={[-0.8, 1.15, 0]} s={[0.4, 0.38, 0.3]} c="#334155" />
@@ -579,7 +576,7 @@ function Cafe({ t, cam }: { t: Theme; cam: MutableRefObject<Cam> }) {
         <Cy key={cx} p={[cx, 1.03, 0.08]} r={0.07} h={0.12} c="#ffffff" seg={12} />
       ))}
       <Cy p={[0.95, 1.07, 0]} r={0.18} r2={0.1} h={0.2} c="#f59e0b" seg={12} />
-      <Side at={[CAFE.x, cz]} cam={cam}>
+      <Side at={at} cam={cam}>
         <B p={[0, 1.85, 0.05]} s={[2.9, 0.1, 0.9]} c={t.awning} rot={[0.22, 0, 0]} />
         {[-1.1, -0.37, 0.37, 1.1].map((sx) => (
           <B key={sx} p={[sx, 1.85, 0.08]} s={[0.36, 0.115, 0.92]} c="#f8fafc" rot={[0.22, 0, 0]} />
@@ -929,18 +926,35 @@ function Gym() {
 
 const ZONE_ART: Record<ZoneId, () => React.JSX.Element> = { cancha: Court, juegos: Games, jardin: Garden, gym: Gym };
 
-function Zones({ plan }: { plan: FloorPlan }) {
+/** The shared plaza: one plate in front of the offices with the pool, the café and the extra areas. Everybody walks here when they have nothing to do. */
+export function Plaza({ plaza, env, cam }: { plaza: PlazaPlan; env: Env; cam: MutableRefObject<Cam> }) {
+  const t = THEME[env];
+  const { w: W, d: D } = plaza;
   return (
-    <>
-      {plan.zones.map((z) => {
-        const Art = ZONE_ART[z.id];
-        return (
-          <group key={z.id} position={[z.xc, 0, plan.stripZ]}>
-            <Art />
-          </group>
-        );
-      })}
-    </>
+    <DimsCtx.Provider value={{ W, D, zf: D / 2 }}>
+      <group position={[plaza.cx, 0, plaza.cz]}>
+        <B p={[0, -0.15, 0]} s={[W, 0.3, D]} c={t.base} r={0.45} />
+        {t.under && <B p={[0, -0.6, 0]} s={[W - 0.12, 0.6, D - 0.12]} c={t.under} r={0.8} />}
+        <Studs x0={-W / 2 + 0.25} x1={W / 2 - 0.25} z0={-D / 2 + 0.25} z1={D / 2 - 0.25} y={0.035} color={t.stud} />
+        {plaza.items.map((it) => {
+          const x = it.x - plaza.cx;
+          const z = it.z - plaza.cz;
+          return (
+            <group key={it.id} position={[x, 0, z]}>
+              {it.id === "agua" ? (
+                <Pool t={t} env={env} w={it.w - 0.4} d={it.d - 0.4} />
+              ) : it.id === "cafe" ? (
+                <group scale={it.s}>
+                  <Cafe t={t} cam={cam} at={[x, z + 0.01]} />
+                </group>
+              ) : (
+                <group scale={it.s}>{ZONE_ART[it.id]()}</group>
+              )}
+            </group>
+          );
+        })}
+      </group>
+    </DimsCtx.Provider>
   );
 }
 
@@ -1013,9 +1027,6 @@ export function Floor({ env, plan, ox, oz, accent, cam, logo = "", name = "" }: 
         {plan.areas.length > 1 &&
           plan.areas.map((ap, i) => <B key={ap.id} p={[ap.x0 + ap.w / 2, 0.07, ap.z0 + ap.d / 2 - 0.1]} s={[ap.w + 0.5, 0.1, ap.d]} c={RUGS[i % RUGS.length]} op={0.38} cast={false} />)}
         <Decor env={env} accent={accent} cam={cam} />
-        <Pool t={t} env={env} />
-        <Cafe t={t} cam={cam} />
-        <Zones plan={plan} />
         {(logo || name) && <Sign logo={logo} name={name} />}
       </group>
     </DimsCtx.Provider>

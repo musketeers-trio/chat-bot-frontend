@@ -110,11 +110,9 @@ export function Office({ companyId, companyName, actor, apps }: { companyId: str
   const anchors = useMemo(() => {
     const out: { id: string; pos: [number, number, number] }[] = [];
     if (hireAt) out.push({ id: "hire", pos: hireAt });
+    for (const it of lay.plaza.items) out.push({ id: `zone:${it.id}`, pos: zoneSpot(it.id, lay) });
     for (const f of lay.shown) {
       if (mode === "solo") {
-        out.push({ id: `zone:cafe:${f}`, pos: zoneSpot("cafe", f, lay) });
-        out.push({ id: `zone:agua:${f}`, pos: zoneSpot("agua", f, lay) });
-        for (const z of lay.plans[f].zones) out.push({ id: `zone:${z.id}:${f}`, pos: zoneSpot(z.id, f, lay) });
         if (lay.plans[f].areas.length > 1) for (const ap of lay.plans[f].areas) out.push({ id: `area:${ap.id}`, pos: areaSpot(f, ap, lay) });
       } else {
         const o = lay.origin(f);
@@ -234,18 +232,12 @@ export function Office({ companyId, companyName, actor, apps }: { companyId: str
                   <span data-anchor="me" className="ome olabel" aria-hidden>
                     Tú
                   </span>
+                  {lay.plaza.items.map((it) => (
+                    <span key={`z${it.id}`} data-anchor={`zone:${it.id}`} className="olabel ozone" aria-hidden>
+                      {it.id === "cafe" || it.id === "agua" ? ENVS[viewEnv][it.id] : ZONES[it.id].label}
+                    </span>
+                  ))}
                   {mode === "solo" && lay.shown.flatMap((f) => [
-                    <span key={`c${f}`} data-anchor={`zone:cafe:${f}`} className="olabel ozone" aria-hidden>
-                      {ENVS[viewEnv].cafe}
-                    </span>,
-                    <span key={`a${f}`} data-anchor={`zone:agua:${f}`} className="olabel ozone" aria-hidden>
-                      {ENVS[viewEnv].agua}
-                    </span>,
-                    ...lay.plans[f].zones.map((z) => (
-                      <span key={`z${z.id}${f}`} data-anchor={`zone:${z.id}:${f}`} className="olabel ozone" aria-hidden>
-                        {ZONES[z.id].label}
-                      </span>
-                    )),
                     ...(lay.plans[f].areas.length > 1 ? lay.plans[f].areas.map((ap) => (
                       <span key={ap.id} data-anchor={`area:${ap.id}`} className="olabel oarea" aria-hidden>
                         {config.floors[f].areas.find((x) => x.id === ap.id)?.name}

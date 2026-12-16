@@ -8,7 +8,7 @@ import { areaInfo, envOf, seatKey, type Assistant, type Env } from "@/lib/assist
 import { B, Cam, Cy, Studs, To, type Live } from "./bricks";
 import { PERSON, SEAT, SINK, blocked, deskAt, findPath, obstacles, slide, type FloorPlan, type Layout, type Place, type Rect, type Spot } from "./layout";
 import { ArmsSit, ArmsStand, Cup, Face, LegsSit, LegsStand, Scarf, Torso, sleeveOf, turnTo, useBadge } from "./Minifig";
-import { Floor, Tower } from "./Scenery";
+import { Floor, Plaza, Tower } from "./Scenery";
 import { THEME, type Theme } from "./themes";
 import type { Look } from "@/lib/assistants";
 
@@ -287,21 +287,16 @@ const hash = (s: string) => {
   return h;
 };
 
-/** The way out of a desk to a spot in the lounge, and back. Areas that are not on the last row go round by the corridor. */
-const isExtra = (zone: string) => zone !== "cafe" && zone !== "agua";
-/** Points between the desk and a common area. The extra areas (court, games…) are reached down the left corridor, round the pool and the café. */
-const outPoints = (pl: Place, zone: string): Spot[] => {
-  const viaCorr = !pl.direct || isExtra(zone);
-  return [{ x: pl.gapX, z: pl.seat.z }, { x: pl.gapX, z: pl.laneZ }, ...(viaCorr ? [{ x: pl.corrX, z: pl.laneZ }, { x: pl.corrX, z: pl.loungeLane }] : []), ...(isExtra(zone) ? [{ x: pl.corrX, z: pl.stripZ }] : [])];
-};
-const wayOut = (pl: Place, zone: string, to: Spot): Spot[] => [...outPoints(pl, zone), to];
-const wayBack = (pl: Place, from: string): Spot[] => [...outPoints(pl, from).reverse(), pl.seat];
-/** From one common area to another: the lounge ones are side by side; to or from an extra one you go along the front strip. */
-const wayBetween = (pl: Place, from: string, to: string, spot: Spot, here: Spot): Spot[] => {
-  if (!isExtra(from) && !isExtra(to)) return [spot];
-  if (isExtra(from) && isExtra(to)) return [{ x: spot.x, z: here.z }, spot];
-  return [{ x: here.x, z: pl.stripZ }, { x: spot.x, z: pl.stripZ }, spot];
-};
+/** The way from a desk to a common area: out of the office, along the street, to the plaza. Areas that are not on the last row go round by the corridor. */
+const outPoints = (pl: Place, to: Spot): Spot[] => [
+  { x: pl.gapX, z: pl.seat.z },
+  { x: pl.gapX, z: pl.laneZ },
+  ...(pl.direct ? [] : [{ x: pl.corrX, z: pl.laneZ }, { x: pl.corrX, z: pl.loungeLane }]),
+  ...pl.exit,
+  { x: to.x, z: pl.plazaTop + 0.3 },
+];
+const wayOut = (pl: Place, to: Spot): Spot[] => [...outPoints(pl, to), to];
+const wayBack = (pl: Place, from: Spot): Spot[] => [...outPoints(pl, from).reverse(), pl.seat];
 
 function Person({ a, place, busy, waiting, initial, selected, fresh, reduced, accent, cam, live, onSelect }: { a: Assistant; place: Place; busy: boolean; waiting: boolean; initial: string; selected: boolean; fresh: boolean; reduced: boolean; accent: string; cam: MutableRefObject<Cam>; live: MutableRefObject<Live>; onSelect: (id: string) => void }) {
   const root = useRef<THREE.Group>(null);
@@ -374,7 +369,7 @@ function Person({ a, place, busy, waiting, initial, selected, fresh, reduced, ac
       m.key = key;
       m.sig = place.sig;
     } else if (m.key !== key) {
-      route.current = m.key === "work" ? wayOut(place, m.zone, spot) : working ? wayBack(place, m.key) : wayBetween(place, m.key, m.zone, spot, { x: p.x, z: p.z });
+      route.current = m.key === "work" ? wayOut(place, spot) : working ? wayBack(place, place.spots[m.key] ?? spot) : [spot];
       m.key = key;
     }
 
@@ -523,7 +518,7 @@ function Player({ lay, look, cam, live, keysOn, nav, onNear, noticeIds, reduced 
   const plan = lay.plans[floor];
   const rects = useMemo(() => obstacles(plan), [plan]);
   const badge = useBadge("T", look.shirt);
-  const spawn = useMemo<Spot>(() => ({ x: 0.9, z: plan.zf - 0.8 }), [plan]);
+  const spawn = useMemo<Spot>(() => ({ x: 0.9, z: plan.zf - 0.7 }), [plan]);
 
   useEffect(() => {
     const keys = nav.keys;
@@ -593,7 +588,7 @@ function Player({ lay, look, cam, live, keysOn, nav, onNear, noticeIds, reduced 
     }
     const at = w.at(floor, plan, rects, spawn);
 
-    const pl = { x0: o.x - 3.7, x1: o.x - 0.1, z0: o.z + plan.zf - 2.9, z1: o.z + plan.zf - 0.5 };
+    const pl = { x0: 0, x1: 0, z0: 0, z1: 0 };
     const wx = o.x + at.x;
     const wz = o.z + at.z;
     const swim = wx > pl.x0 && wx < pl.x1 && wz > pl.z0 && wz < pl.z1;
@@ -739,6 +734,29 @@ function Ground({ lay, night }: { lay: Layout; night: boolean }) {
           </mesh>
         );
       })}
+      {lay.view.mode === "all" && (() => {
+        const { cw, ch, cols, rows } = lay.grid;
+        const lane = night ? "#a7adbd" : "#c3c7d2";
+        const gw = cols * cw - (cw - 0) + (cw - 3.2); // width of the block of offices
+        const top = -(rows * ch - 3.2) / 2;
+        const bottom = lay.plaza.top;
+        const out: React.JSX.Element[] = [];
+        for (let r = 0; r < rows; r++) {
+          const z = (r - (rows - 1) / 2) * ch + ch / 2;
+          const zz = r === rows - 1 ? (top + (rows * ch - 3.2) + bottom) / 2 - 0 : z;
+          out.push(<mesh key={`h${r}`} position={[0, 0.02, r === rows - 1 ? (bottom - (bottom - (rows * ch - 3.2) / 2) / 2) : zz]} receiveShadow><boxGeometry args={[cols * cw - 1.2, 0.03, 1.5]} /><meshStandardMaterial color={lane} roughness={0.9} /></mesh>);
+        }
+        for (let c = 0; c < cols; c++) {
+          const x = ((c % cols) - (cols - 1) / 2) * cw + cw / 2;
+          out.push(<mesh key={`v${c}`} position={[x, 0.02, (top + bottom) / 2]} receiveShadow><boxGeometry args={[1.5, 0.03, bottom - top - 1.2]} /><meshStandardMaterial color={lane} roughness={0.9} /></mesh>);
+        }
+        void gw;
+        return out;
+      })()}
+      <mesh position={[lay.plaza.cx, 0.012, lay.plaza.cz]} receiveShadow>
+        <boxGeometry args={[lay.plaza.w + 1.6, 0.03, lay.plaza.d + 1.6]} />
+        <meshStandardMaterial color={stone} roughness={0.9} />
+      </mesh>
       {trees.map((tr) => (
         <group key={tr.k} position={[tr.x, 0, tr.z]} scale={tr.s}>
           <mesh position={[0, 0.45, 0]} castShadow>
@@ -796,6 +814,13 @@ export default function OfficeScene({ logos, list, busyIds, waitingIds, layout: 
       <directionalLight position={[8, 18, 6]} intensity={night ? 1.2 : 1.6} castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-26} shadow-camera-right={26} shadow-camera-top={26} shadow-camera-bottom={-26} shadow-bias={-0.0004} />
       {(lay.view.mode === "all" || (below.length === 0 && env === "oficina")) && <Ground lay={lay} night={night} />}
       {lay.view.mode === "solo" && below.length > 0 && <Tower below={below} t={t} />}
+      <Plaza plaza={lay.plaza} env={cfg.env} cam={cam} />
+      {lay.view.mode === "solo" && (
+        <mesh position={[0, 0.02, lay.plaza.top - 1.3]} receiveShadow>
+          <boxGeometry args={[3.2, 0.08, 2.9]} />
+          <meshStandardMaterial color={t.base} roughness={0.8} />
+        </mesh>
+      )}
       {lay.shown.map((f) => {
         const plan = lay.plans[f];
         const o = lay.origin(f);

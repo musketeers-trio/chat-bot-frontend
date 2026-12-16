@@ -12,8 +12,12 @@ export const DZ = 2.7;
 export const FH = 5;
 /** Depth of the lounge strip */
 export const LOUNGE = 3;
+/** Open strip in front of each office, where its people leave for the shared plaza */
+export const FRONT = 1.4;
+/** Street between the offices and the plaza */
+export const STREET = 2.6;
 /** Space between plates when every floor is shown at once */
-export const GAP = 2.5;
+export const GAP = 3.2;
 export const PADX = 1.2;
 export const PADT = 1.2;
 export const AREA_GAP = 1.1;
@@ -69,21 +73,17 @@ export type FloorPlan = {
   /** Front edge of the plate and the lane that opens onto the lounge */
   zf: number;
   loungeLane: number;
-  /** Extra common areas, left to right, and the row of the strip where people stand */
-  zones: { id: ZoneId; xc: number; x0: number; x1: number }[];
-  stripZ: number;
 };
 
-export function planFloor(f: FloorCfg, index: number, commons: ZoneId[] = []): FloorPlan {
+export function planFloor(f: FloorCfg, index: number): FloorPlan {
   const groups: FloorCfg["areas"][] = [];
   for (let i = 0; i < f.areas.length; i += PER_ROW) groups.push(f.areas.slice(i, i + PER_ROW));
   const dims = groups.map((g) => {
     const as = g.map((a) => ({ cols: colsFor(a.desks), rows: Math.ceil(a.desks / colsFor(a.desks)) }));
     return { as, w: as.reduce((n, a) => n + a.cols * DX, 0) + (g.length - 1) * AREA_GAP, depth: Math.max(...as.map((a) => a.rows)) * DZ };
   });
-  const zs = commons;
-  const w = Math.max(MIN_W, 2 * PADX + Math.max(...dims.map((g) => g.w)), zs.length ? 2 * PADX + zs.length * ZW : 0);
-  const d = PADT + dims.reduce((n, g) => n + g.depth, 0) + (groups.length - 1) * ROW_GAP + 0.4 + LOUNGE + (zs.length ? EXTRA : 0);
+  const w = Math.max(MIN_W, 2 * PADX + Math.max(...dims.map((g) => g.w)));
+  const d = PADT + dims.reduce((n, g) => n + g.depth, 0) + (groups.length - 1) * ROW_GAP + 0.4 + FRONT;
   const areas: AreaPlan[] = [];
   let top = -d / 2 + PADT;
   let n = 0;
@@ -97,12 +97,7 @@ export function planFloor(f: FloorCfg, index: number, commons: ZoneId[] = []): F
     });
     top += dims[gi].depth + ROW_GAP;
   });
-  const zf = d / 2 - (zs.length ? EXTRA : 0);
-  const zones = zs.map((id, i) => {
-    const x0 = -(zs.length * ZW) / 2 + i * ZW;
-    return { id, xc: x0 + ZW / 2, x0, x1: x0 + ZW };
-  });
-  return { index, name: f.name, w, d, areas, corrX: -w / 2 + 0.55, zf, loungeLane: areas[areas.length - 1].laneZ, zones, stripZ: zf + EXTRA / 2 };
+  return { index, name: f.name, w, d, areas, corrX: -w / 2 + 0.55, zf: d / 2, loungeLane: areas[areas.length - 1].laneZ };
 }
 
 /** Desk number `slot` of an area: where the desk is, and the aisle gap beside it. */
@@ -113,31 +108,69 @@ export function deskAt(ap: AreaPlan, slot: number): { x: number; z: number; gapX
   return { x, z: ap.z0 + 1.3 + row * DZ, gapX: col === ap.cols - 1 && ap.cols > 1 ? x - DX / 2 : x + DX / 2 };
 }
 
-/** The pool and the café, in plate coordinates (they hang from the front edge, so they never move with the desks) */
-export const POOL = { x: -1.9, w: 3.6, d: 2.4 };
-export const CAFE = { x: 2.7 };
-export const poolZ = (p: FloorPlan) => p.zf - 1.7;
-export const cafeZ = (p: FloorPlan) => p.zf - 2.4;
+/* ---------- the shared plaza: one place for the whole campus (pool, court, café…) ---------- */
 
-/** A spot in the lounge for the n-th assistant of a floor. Up to 6 get the roomy original spots; more pack in closer. */
-function loungeSpot(zone: "cafe" | "agua", n: number, crowd: number, p: FloorPlan): Spot {
-  const dense = crowd > 6;
-  if (zone === "agua") {
-    const z0 = p.zf - 2.2;
-    if (!dense) return { x: -2.9 + (n % 3) * 1, z: z0 + Math.floor((n % 6) / 3) * 1 };
-    const c = n % 15;
-    return { x: -3.2 + (c % 5) * 0.62 + Math.floor(n / 15) * 0.1, z: z0 - 0.1 + Math.floor(c / 5) * 0.62 };
+export type PlazaId = "agua" | "cafe" | ZoneId;
+/** One common area, centred at (x, z) of the world, with the size of its tile and the scale its art is drawn at */
+export type PlazaItem = { id: PlazaId; x: number; z: number; w: number; d: number; s: number };
+export type Plaza = { cx: number; cz: number; w: number; d: number; /** Where it starts (the edge facing the offices) */ top: number; items: PlazaItem[] };
+
+const ITEM: Record<PlazaId, { w: number; d: number; s: number }> = {
+  agua: { w: 6.4, d: 4.4, s: 1 },
+  cafe: { w: 4.4, d: 2.6, s: 1.4 },
+  cancha: { w: ZW * 1.3 + 0.2, d: EXTRA * 1.3 + 0.2, s: 1.3 },
+  juegos: { w: ZW * 1.2 + 0.2, d: EXTRA * 1.2 + 0.2, s: 1.2 },
+  jardin: { w: ZW * 1.2 + 0.2, d: EXTRA * 1.2 + 0.2, s: 1.2 },
+  gym: { w: ZW * 1.2 + 0.2, d: EXTRA * 1.2 + 0.2, s: 1.2 },
+};
+export const PLAZA_MIN_W = 20;
+const PLAZA_PAD = 1.1;
+const ITEM_GAP = 0.7;
+
+/** Lays the common areas out in rows no wider than `width`; positions are relative to the plaza's centre. */
+function planPlaza(commons: ZoneId[], width: number) {
+  const ids: PlazaId[] = ["agua", "cafe", ...commons];
+  const rows: PlazaId[][] = [[]];
+  let used = 0;
+  for (const id of ids) {
+    const need = ITEM[id].w + (rows[rows.length - 1].length ? ITEM_GAP : 0);
+    if (rows[rows.length - 1].length && used + need > width - 2 * PLAZA_PAD) {
+      rows.push([]);
+      used = 0;
+    }
+    rows[rows.length - 1].push(id);
+    used += ITEM[id].w + (rows[rows.length - 1].length > 1 ? ITEM_GAP : 0);
   }
-  const z0 = p.zf - 1.6;
-  if (!dense) return { x: 1.5 + (n % 3) * 1.1, z: z0 + Math.floor((n % 6) / 3) * 1 };
-  const c = n % 15;
-  return { x: 1.3 + (c % 5) * 0.6 + Math.floor(n / 15) * 0.1, z: z0 - 0.1 + Math.floor(c / 5) * 0.55 };
+  const rowW = rows.map((r) => r.reduce((n, id) => n + ITEM[id].w, 0) + (r.length - 1) * ITEM_GAP);
+  const rowD = rows.map((r) => Math.max(...r.map((id) => ITEM[id].d)));
+  const w = Math.max(width, Math.max(...rowW) + 2 * PLAZA_PAD);
+  const d = 2 * PLAZA_PAD + rowD.reduce((n, v) => n + v, 0) + (rows.length - 1) * ITEM_GAP;
+  const items: PlazaItem[] = [];
+  let z = -d / 2 + PLAZA_PAD;
+  rows.forEach((r, ri) => {
+    let x = -rowW[ri] / 2;
+    for (const id of r) {
+      const it = ITEM[id];
+      items.push({ id, x: x + it.w / 2, z: z + rowD[ri] / 2, w: it.w, d: it.d, s: it.s });
+      x += it.w + ITEM_GAP;
+    }
+    z += rowD[ri] + ITEM_GAP;
+  });
+  return { w, d, items };
 }
 
-/** A spot in an extra common area for the n-th assistant of a floor: a small grid around its middle. */
-function zoneGridSpot(zone: { xc: number }, n: number, p: FloorPlan): Spot {
-  const c = n % 6;
-  return { x: zone.xc - 1.1 + (c % 3) * 1.1, z: p.stripZ - 0.45 + Math.floor(c / 3) * 0.95 };
+/** A spot in a common area for the n-th assistant of the campus, so nobody stands on someone else. */
+function plazaSpot(it: PlazaItem, n: number): Spot {
+  if (it.id === "agua") {
+    const c = n % 12;
+    return { x: it.x + ((c % 4) - 1.5) * 1.3 + Math.floor(n / 12) * 0.1, z: it.z + (Math.floor(c / 4) - 1) * 1.0 };
+  }
+  if (it.id === "cafe") {
+    const c = n % 6;
+    return { x: it.x + ((c % 3) - 1) * 1.2 + Math.floor(n / 6) * 0.1, z: it.z + 1.0 + Math.floor(c / 3) * 0.6 };
+  }
+  const c = n % 8;
+  return { x: it.x + ((c % 4) - 1.5) * 1.3 + Math.floor(n / 8) * 0.1, z: it.z + (Math.floor(c / 4) - 0.5) * 1.1 };
 }
 
 export type Layout = {
@@ -147,12 +180,15 @@ export type Layout = {
   shown: number[];
   focus: number;
   origin: (floor: number) => Spot;
+  plaza: Plaza;
+  /** How the offices are laid out in the campus view (one column, one row when only one is shown) */
+  grid: { cw: number; ch: number; cols: number; rows: number };
   /** What the camera has to fit */
   bounds: { cx: number; cz: number; w: number; d: number };
 };
 
 export function buildLayout(cfg: OfficeConfig, v: View): Layout {
-  const plans = cfg.floors.map((f, i) => planFloor(f, i, cfg.commons));
+  const plans = cfg.floors.map((f, i) => planFloor(f, i));
   const focus = Math.min(Math.max(0, v.focus), plans.length - 1);
   const view: View = { mode: v.mode, focus };
   const n = plans.length;
@@ -160,9 +196,18 @@ export function buildLayout(cfg: OfficeConfig, v: View): Layout {
   const ch = Math.max(...plans.map((p) => p.d)) + GAP;
   const cols = n <= 3 ? n : Math.ceil(Math.sqrt(n));
   const rows = Math.ceil(n / cols);
-  const origin = (floor: number): Spot => (v.mode === "all" ? { x: ((floor % cols) - (cols - 1) / 2) * cw, z: (Math.floor(floor / cols) - (rows - 1) / 2) * ch } : { x: 0, z: 0 });
-  const bounds = v.mode === "all" ? { cx: 0, cz: 0, w: cols * cw - GAP + 7, d: rows * ch - GAP + 7 } : { cx: 0, cz: 0, w: plans[focus].w + 6, d: plans[focus].d + 6 };
-  return { view, plans, shown: v.mode === "all" ? plans.map((p) => p.index) : [focus], focus, origin, bounds };
+  const all = v.mode === "all";
+  const origin = (floor: number): Spot => (all ? { x: ((floor % cols) - (cols - 1) / 2) * cw, z: (Math.floor(floor / cols) - (rows - 1) / 2) * ch } : { x: 0, z: 0 });
+  const gridW = all ? cols * cw - GAP : plans[focus].w;
+  const gridTop = all ? -(rows * ch - GAP) / 2 : -plans[focus].d / 2;
+  const gridBottom = all ? (rows * ch - GAP) / 2 : plans[focus].d / 2;
+  const pp = planPlaza(cfg.commons, Math.max(PLAZA_MIN_W, gridW));
+  const top = gridBottom + STREET;
+  const cz = top + pp.d / 2;
+  const plaza: Plaza = { cx: 0, cz, w: pp.w, d: pp.d, top, items: pp.items.map((it) => ({ ...it, z: cz + it.z })) };
+  const bottom = top + pp.d;
+  const bounds = { cx: 0, cz: (gridTop + bottom) / 2, w: Math.max(gridW, pp.w) + 7, d: bottom - gridTop + 7 };
+  return { view, plans, shown: all ? plans.map((p) => p.index) : [focus], focus, origin, plaza, grid: all ? { cw, ch, cols, rows } : { cw: 0, ch: 0, cols: 1, rows: 1 }, bounds };
 }
 
 /** Everything an assistant needs to know about where it can be, in world coordinates. */
@@ -179,9 +224,11 @@ export type Place = {
   direct: boolean;
   /** Its own spot in each common area (so nobody stands on someone else) */
   spots: Record<string, Spot>;
-  /** Every common area on this floor, in the order they are visited, and the row of the front strip */
+  /** Every common area, in the order they are visited */
   zones: string[];
-  stripZ: number;
+  /** From the front of its office to the street, and where the plaza starts (world z) */
+  exit: Spot[];
+  plazaTop: number;
   /** The pool: whoever walks in sinks to the waist */
   pool: { x0: number; x1: number; z0: number; z1: number };
   /** Changes when the assistant's desk or the view changes, so the scene can tell "moved house" from "walked" */
@@ -190,46 +237,43 @@ export type Place = {
 
 export function placements(list: Assistant[], cfg: OfficeConfig, lay: Layout): Map<string, Place> {
   const out = new Map<string, Place>();
-  const perFloor = new Map<number, Assistant[]>();
-  for (const a of list) {
-    const f = areaInfo(cfg, a.areaId)?.floor ?? 0;
-    perFloor.set(f, [...(perFloor.get(f) ?? []), a]);
-  }
-  for (const [floor, group] of perFloor) {
+  const pz = lay.plaza;
+  const pool = pz.items.find((i) => i.id === "agua");
+  list.forEach((a, rank) => {
+    const info = areaInfo(cfg, a.areaId);
+    const floor = info?.floor ?? 0;
     const plan = lay.plans[floor];
-    if (!plan) continue;
+    const ap = info && plan?.areas[info.areaIndex];
+    if (!plan || !ap) return;
     const o = lay.origin(floor);
-    group.forEach((a, rank) => {
-      const info = areaInfo(cfg, a.areaId);
-      const ap = info && plan.areas[info.areaIndex];
-      if (!ap) return;
-      const d = deskAt(ap, a.slot);
-      const c = loungeSpot("cafe", rank, group.length, plan);
-      const w = loungeSpot("agua", rank, group.length, plan);
-      const pz = poolZ(plan);
-      out.set(a.id, {
-        floor,
-        seat: { x: o.x + d.x, z: o.z + d.z - SEAT },
-        gapX: o.x + d.gapX,
-        laneZ: o.z + ap.laneZ,
-        corrX: o.x + plan.corrX,
-        loungeLane: o.z + plan.loungeLane,
-        direct: ap.direct,
-        spots: {
-          cafe: { x: o.x + c.x, z: o.z + c.z },
-          agua: { x: o.x + w.x, z: o.z + w.z },
-          ...Object.fromEntries(plan.zones.map((zn) => {
-            const g = zoneGridSpot(zn, rank, plan);
-            return [zn.id, { x: o.x + g.x, z: o.z + g.z }];
-          })),
-        },
-        zones: ["cafe", "agua", ...plan.zones.map((zn) => zn.id)],
-        stripZ: o.z + plan.stripZ,
-        pool: { x0: o.x + POOL.x - POOL.w / 2, x1: o.x + POOL.x + POOL.w / 2, z0: o.z + pz - POOL.d / 2, z1: o.z + pz + POOL.d / 2 },
-        sig: `${floor}|${ap.id}|${a.slot}|${lay.view.mode}|${plan.w.toFixed(1)}|${plan.d.toFixed(1)}`,
-      });
+    const d = deskAt(ap, a.slot);
+    const gapX = o.x + d.gapX;
+    const corrX = o.x + plan.corrX;
+    const exitX = ap.direct ? gapX : corrX;
+    const exit: Spot[] = [{ x: exitX, z: o.z + plan.d / 2 + 0.5 }];
+    const lastRow = lay.view.mode !== "all" || Math.floor(floor / lay.grid.cols) === lay.grid.rows - 1;
+    if (!lastRow) {
+      // Offices in the upper rows go along the street between rows, down the gap between columns, then to the plaza.
+      const sz = o.z + lay.grid.ch / 2;
+      const chx = o.x + lay.grid.cw / 2;
+      exit.push({ x: exitX, z: sz }, { x: chx, z: sz }, { x: chx, z: pz.top - 0.6 });
+    }
+    out.set(a.id, {
+      floor,
+      seat: { x: o.x + d.x, z: o.z + d.z - SEAT },
+      gapX,
+      laneZ: o.z + ap.laneZ,
+      corrX,
+      loungeLane: o.z + plan.loungeLane,
+      direct: ap.direct,
+      spots: Object.fromEntries(pz.items.map((it) => [it.id, plazaSpot(it, rank)])),
+      zones: pz.items.map((it) => it.id),
+      exit,
+      plazaTop: pz.top,
+      pool: pool ? { x0: pool.x - pool.w / 2 + 0.3, x1: pool.x + pool.w / 2 - 0.3, z0: pool.z - pool.d / 2 + 0.3, z1: pool.z + pool.d / 2 - 0.3 } : { x0: 0, x1: 0, z0: 0, z1: 0 },
+      sig: `${floor}|${ap.id}|${a.slot}|${lay.view.mode}|${plan.w.toFixed(1)}|${plan.d.toFixed(1)}|${pz.cz.toFixed(1)}|${pz.w.toFixed(1)}`,
     });
-  }
+  });
   return out;
 }
 
@@ -243,13 +287,11 @@ export function hireSpot(cfg: OfficeConfig, lay: Layout, seat: Seat): [number, n
   return [o.x + d.x, 1.45, o.z + d.z - SEAT];
 }
 
-/** Where the names of the two rest places hang. */
-export const zoneSpot = (zone: string, floor: number, lay: Layout): [number, number, number] => {
-  const o = lay.origin(floor);
-  const p = lay.plans[floor];
-  const extra = p.zones.find((z) => z.id === zone);
-  if (extra) return [o.x + extra.xc, 0.3, o.z + p.stripZ + EXTRA / 2 - 0.35];
-  return zone === "cafe" ? [o.x + CAFE.x, 1.75, o.z + cafeZ(p)] : [o.x + POOL.x, 0.35, o.z + poolZ(p) + POOL.d / 2 + 0.2];
+/** Where the names of the common areas hang (they are shared by the whole campus). */
+export const zoneSpot = (zone: string, lay: Layout): [number, number, number] => {
+  const it = lay.plaza.items.find((i) => i.id === zone);
+  if (!it) return [0, 0.3, lay.plaza.cz];
+  return zone === "cafe" ? [it.x, 1.9, it.z] : [it.x, 0.35, it.z + it.d / 2 - 0.1];
 };
 
 /** Where the name of an area hangs: at the middle of the back of its block. */
@@ -271,7 +313,6 @@ export function obstacles(p: FloorPlan): Rect[] {
       out.push({ x0: d.x - 0.7, x1: d.x + 0.7, z0: d.z - 1.2, z1: d.z + 0.45 });
     }
   }
-  out.push({ x0: CAFE.x - 1.45, x1: CAFE.x + 1.45, z0: cafeZ(p) - 0.4, z1: cafeZ(p) + 0.4 });
   return out;
 }
 
