@@ -110,6 +110,7 @@
   inset: 0;
   overflow: hidden;
   pointer-events: none;
+  z-index: 2;
 }
 .olabel {
   position: absolute;

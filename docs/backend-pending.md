@@ -104,3 +104,12 @@ Lo que el backend aún no tiene y el frontend ya llama o espera:
 | 18 | Guardar `startOpen` y `skillIds` de cada Dot | Dot abierto por defecto y skills asignadas | Solo se guardan en el navegador (demo) |
 
 Antes de subir a producción: confirmar que `NEXT_PUBLIC_API_URL`, `BACKEND_URL`, `BACKEND_API_KEY` y `AUTH_SECRET` existen en Vercel y que el backend (Render) responde en `/api/v1/me`.
+
+## Datos que hoy viven solo en el navegador (prototipo de la consola)
+
+Hay que llevarlos al backend para que sobrevivan entre dispositivos y personas:
+
+- **Oficinas por app**: `FloorCfg.appId` y `FloorCfg.env` (ambiente propio de cada oficina). Clave local `cb.office.cfg.v2.<companyId>`.
+- **Logo de cada app**: se sube al crear la app (Conexión → Apps → Nueva app) y se guarda como imagen reducida (PNG, máx. 512 px) en `cb.logo.v1.<companyId>:<appId>`. Necesita un campo `logo` por app (subida de archivo + URL).
+- **Skills por app** (`skillIds`), **reglas por skill** (`confirm`, `readOnly`, `extra`) y **posición de las skills en el lienzo** (`skillPos`): hoy en el store local de `appgraph`.
+- La oficina muestra las skills y reglas de su app en modo solo lectura; se editan en Conexión.

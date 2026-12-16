@@ -469,7 +469,7 @@ export function Office({ companyId, companyName, actor, apps }: { companyId: str
 
         {hiring && <Hire list={list} cfg={config} preferred={free} initial={initial} onCancel={() => setHiring(false)} onHire={onHire} />}
         {editingMe && <MyLook look={myLook} initial={initial} onSave={(l) => (saveMyLook(companyId, l), setEditingMe(false))} onClose={() => setEditingMe(false)} />}
-        {organizing && <OrganizeDialog byApp={!!apps} only={apps && mode === "solo" ? view.focus : undefined} cfg={config} list={list} ops={{ addFloor, renameFloor, setZones, addArea, updateArea, removeArea, removeFloor }} onClose={() => setOrganizing(false)} />}
+        {organizing && <OrganizeDialog companyId={companyId} byApp={!!apps} only={apps && mode === "solo" ? view.focus : undefined} cfg={config} list={list} ops={{ addFloor, renameFloor, setZones, addArea, updateArea, removeArea, removeFloor }} onClose={() => setOrganizing(false)} />}
         {noticeOpen && <NoticeDialog notice={noticeOpen} a={list.find((a) => a.id === noticeOpen.assistantId)} initial={initial} onAnswer={answer} onClose={() => setNoticeId(null)} onGo={() => (setNoticeId(null), select(noticeOpen.assistantId), goTo(noticeOpen.assistantId))} />}
       </div>
   ) : null;
@@ -638,7 +638,7 @@ export function Office({ companyId, companyName, actor, apps }: { companyId: str
       )}
       {hiring && <Hire list={list} cfg={config} preferred={free} initial={initial} onCancel={() => setHiring(false)} onHire={onHire} />}
       {editingMe && <MyLook look={myLook} initial={initial} onSave={(l) => (saveMyLook(companyId, l), setEditingMe(false))} onClose={() => setEditingMe(false)} />}
-      {organizing && <OrganizeDialog byApp={!!apps} only={apps && mode === "solo" ? view.focus : undefined} cfg={config} list={list} ops={{ addFloor, renameFloor, setZones, addArea, updateArea, removeArea, removeFloor }} onClose={() => setOrganizing(false)} />}
+      {organizing && <OrganizeDialog companyId={companyId} byApp={!!apps} only={apps && mode === "solo" ? view.focus : undefined} cfg={config} list={list} ops={{ addFloor, renameFloor, setZones, addArea, updateArea, removeArea, removeFloor }} onClose={() => setOrganizing(false)} />}
       {noticeOpen && <NoticeDialog notice={noticeOpen} a={list.find((a) => a.id === noticeOpen.assistantId)} initial={initial} onAnswer={answer} onClose={() => setNoticeId(null)} onGo={() => (setNoticeId(null), select(noticeOpen.assistantId), goTo(noticeOpen.assistantId))} />}
     </div>
   );

@@ -1045,7 +1045,7 @@ function KeysPanel({
         Con una key tu app le habla a Maker. Se muestra completa solo al crearla.
       </p>
       <form
-        className="mt-4 flex flex-col gap-2 sm:flex-row"
+        className="mt-4 flex flex-col gap-3"
         onSubmit={(e) => {
           e.preventDefault();
           if (!label.trim()) return;
@@ -1085,22 +1085,43 @@ function KeysPanel({
             im.src = url;
           }}
         />
-        <button type="button" className="cbtn glass-pill flex items-center gap-2" onClick={() => logoRef.current?.click()} data-tip="Aparece en la oficina de esta app" data-tip-pos="top">
-          {logoPrev ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={logoPrev} alt="" width={20} height={20} style={{ objectFit: "contain" }} />
-          ) : null}
-          {logoPrev ? "Cambiar logo" : "Logo (opcional)"}
-        </button>
-        <input
-          aria-label="Nombre de la nueva app"
-          placeholder="Nombre de la app, ej. Producción"
-          className="input !py-2.5 flex-1"
-          value={label}
-          onChange={(e) => setLabel(e.target.value)}
-        />
+        <label className="flex flex-col gap-1.5 text-sm font-medium" htmlFor="newapp-name">
+          Nombre de la app
+          <input
+            id="newapp-name"
+            placeholder="Ej. Producción"
+            className="input !py-2.5"
+            value={label}
+            onChange={(e) => setLabel(e.target.value)}
+          />
+        </label>
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            className="grid shrink-0 place-items-center overflow-hidden rounded-2xl border border-dashed"
+            style={{ width: 56, height: 56, borderColor: "var(--glass-border)", background: "var(--glass-solid)" }}
+            onClick={() => logoRef.current?.click()}
+            aria-label={logoPrev ? "Cambiar el logo de la app" : "Subir el logo de la app"}
+          >
+            {logoPrev ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={logoPrev} alt="" width={44} height={44} style={{ objectFit: "contain", maxWidth: 44, maxHeight: 44 }} />
+            ) : (
+              <span aria-hidden style={{ fontSize: 22, lineHeight: 1 }}>+</span>
+            )}
+          </button>
+          <div className="min-w-0 text-sm">
+            <p className="font-medium">Logo <span className="text-muted font-normal">(opcional)</span></p>
+            <p className="text-muted">Se ve en la oficina de esta app.</p>
+            {logoPrev && (
+              <button type="button" className="mt-0.5 underline text-muted" onClick={() => (setLogoFile(null), setLogoPrev(""))}>
+                Quitar
+              </button>
+            )}
+          </div>
+        </div>
         <button
-          className="cbtn cbtn--primary glass-pill"
+          className="cbtn cbtn--primary glass-pill w-full justify-center"
           type="submit"
           disabled={!label.trim()}
         >

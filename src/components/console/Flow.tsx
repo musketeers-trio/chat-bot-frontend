@@ -392,7 +392,7 @@ export function FlowCanvas({
         ref={box}
         className="flow__viewport"
         data-grab={grab ? "true" : undefined}
-        style={{ minHeight: planeH + 32 }}
+        style={{ height: Math.min(Math.min(planeH, L.height * fit) + 32, hWin ? Math.max(380, hWin - 270) : 9999) }}
         onPointerDown={(e) => {
           if (e.button !== 0 || (e.target as HTMLElement).closest("button, a, input, [role=button], .fnode")) return;
           drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
