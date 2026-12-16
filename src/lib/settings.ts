@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { COSTUMES, type Costume } from "./costumes";
 import type { SeasonPref } from "./season";
+import { isEmbedPath } from "./embed-look";
 
 export type Tone = "cercano" | "profesional" | "divertido" | "calmado";
 export type HeaderStyle = "gradient" | "solid" | "none";
@@ -171,6 +172,19 @@ async function putRemote(value: Settings) {
   } catch {}
 }
 
+/** Inside a host's iframe there is no signed-in person: defaults only, no settings requests at all. */
+const localOnly = () => typeof location !== "undefined" && isEmbedPath(location.pathname);
+
+let seeded = "";
+/** Embed pages only: wear the company's look (costume, season, tone, accent...). Never saved anywhere. */
+export function seedEmbedSettings(patch: Partial<Settings>) {
+  if (!localOnly()) return;
+  const key = JSON.stringify(patch);
+  if (key === seeded) return;
+  seeded = key;
+  cache = sanitize({ ...DEFAULTS, ...patch });
+}
+
 /** Reads the person's settings once (backend mode). */
 function loadRemote(): Promise<void> {
   loading ??= (async () => {
@@ -222,7 +236,7 @@ export function getSettings(): Settings {
 function subscribe(cb: () => void) {
   window.addEventListener(EVENT, cb);
   if (BACKEND) {
-    if (!loaded) void loadRemote();
+    if (!loaded && !localOnly()) void loadRemote();
     return () => window.removeEventListener(EVENT, cb);
   }
   const onStorage = (e: StorageEvent) => {
@@ -239,6 +253,7 @@ function subscribe(cb: () => void) {
 }
 
 function saveSoon() {
+  if (localOnly()) return;
   if (!BACKEND) {
     try {
       localStorage.setItem(LOCAL_KEY, JSON.stringify(cache));
@@ -320,7 +335,7 @@ export function shade(hex: string, dh: number, dl: number) {
 }
 
 /** Supporting tones derived from the brand color (glows, light bars). */
-function toneVars(accent: string): Record<string, string> {
+export function toneVars(accent: string): Record<string, string> {
   return {
     "--c1": `color-mix(in oklab, ${accent} 45%, white)`,
     "--c2": accent,

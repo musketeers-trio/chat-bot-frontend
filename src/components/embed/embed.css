@@ -1,0 +1,32 @@
+/* The embedded chat lives in a small iframe: no decorative extras, and the page never scrolls. */
+html[data-embed] .snow {
+  display: none;
+}
+html[data-embed] body {
+  background: var(--bg);
+}
+
+/* The launcher iframe is just the floating Musk: transparent, so only the Orb shows on the host page. */
+html[data-embed="launcher"],
+html[data-embed="launcher"] body {
+  background: transparent !important;
+  color-scheme: normal;
+}
+.embed-launcher {
+  display: grid;
+  place-items: center;
+  width: 100vw;
+  height: 100vh;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  border-radius: 9999px;
+}
+.embed-launcher:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: -6px;
+}
+.embed-launcher > * {
+  pointer-events: none;
+}
