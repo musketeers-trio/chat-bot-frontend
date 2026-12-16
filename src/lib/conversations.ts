@@ -3,6 +3,17 @@
 import { useCallback, useSyncExternalStore } from "react";
 import { toHistory } from "./history.ts";
 
+/** A file shared in a message. Images keep a small preview; documents only their name, type and size. */
+export type Attachment = {
+  id: string;
+  kind: "image" | "doc";
+  name: string;
+  type: string;
+  size: number;
+  /** Small JPEG data URL (images only), for the thread */
+  preview?: string;
+};
+
 export type Message = {
   id: string;
   role: "user" | "assistant";
@@ -12,6 +23,7 @@ export type Message = {
   via: "text" | "voice";
   suggestions?: string[];
   error?: boolean;
+  attachments?: Attachment[];
   /** Written by a person from the company (human handoff), not by the assistant. */
   author?: "human";
   /** The turn ended before the answer was complete. */
@@ -32,8 +44,12 @@ export type Conversation = {
 
 const EMPTY: Conversation[] = [];
 
+/** Backend configured (NEXT_PUBLIC_API_URL): the database is the source of truth; otherwise this browser. */
+const BACKEND = !!process.env.NEXT_PUBLIC_API_URL;
+const LOCAL_KEY = "cb.conversations.v1";
+
 /*
- * The person's conversations live in the backend database: the list comes from
+ * With a backend, the person's conversations live in the database: the list comes from
  * /api/backend/conversations, messages are read when a thread is opened, and the backend saves
  * each message itself while the bot answers. Only an in-memory copy is kept here.
  * What the backend does not keep: whether a turn was spoken ("via") and the suggestion chips.
@@ -44,10 +60,27 @@ let cache: Conversation[] | null = null;
 let listLoaded = false;
 const listeners = new Set<() => void>();
 
-const read = (): Conversation[] => cache ?? EMPTY;
+function read(): Conversation[] {
+  if (cache) return cache;
+  if (BACKEND) return EMPTY;
+  try {
+    const raw = localStorage.getItem(LOCAL_KEY);
+    cache = raw ? (JSON.parse(raw) as Conversation[]) : [];
+  } catch {
+    cache = [];
+  }
+  return cache;
+}
 
 function write(next: Conversation[]) {
   cache = next;
+  if (!BACKEND) {
+    try {
+      localStorage.setItem(LOCAL_KEY, JSON.stringify(next));
+    } catch {
+      // storage full or blocked: keep working in memory
+    }
+  }
   listeners.forEach((l) => l());
 }
 
@@ -92,6 +125,7 @@ async function loadList() {
 
 /** Reads the messages of a thread the first time it is opened. */
 export async function loadMessages(id: string): Promise<void> {
+  if (!BACKEND) return; // local threads always carry their messages
   const found = read().find((c) => c.id === id);
   if (!found || found.messagesLoaded) return;
   const rows = await api<unknown[]>(`/${id}/messages`);
@@ -107,6 +141,7 @@ export async function loadMessages(id: string): Promise<void> {
 
 /** Starts the thread in the database and returns its id (the id used from then on). */
 export async function createRemoteConversation(title: string): Promise<string> {
+  if (!BACKEND) return uid();
   const created = await api<{ id: string }>("", { method: "POST" });
   if (!created) throw new Error("No pude crear la conversación. Inténtalo de nuevo.");
   void api(`/${created.id}`, { method: "PATCH", body: JSON.stringify({ title }) });
@@ -115,6 +150,11 @@ export async function createRemoteConversation(title: string): Promise<string> {
 
 /** Forget what was read for the previous person (sign-out, or signing in as someone else). */
 export function resetConversations() {
+  if (!BACKEND) {
+    cache = null;
+    listeners.forEach((l) => l());
+    return;
+  }
   listLoaded = false;
   write([]);
   if (listeners.size > 0) {
@@ -125,12 +165,25 @@ export function resetConversations() {
 
 function subscribe(cb: () => void) {
   listeners.add(cb);
-  if (!listLoaded) {
-    listLoaded = true;
-    void loadList();
+  if (BACKEND) {
+    if (!listLoaded) {
+      listLoaded = true;
+      void loadList();
+    }
+    return () => {
+      listeners.delete(cb);
+    };
   }
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === LOCAL_KEY) {
+      cache = null;
+      cb();
+    }
+  };
+  window.addEventListener("storage", onStorage);
   return () => {
     listeners.delete(cb);
+    window.removeEventListener("storage", onStorage);
   };
 }
 
@@ -141,7 +194,7 @@ export function titleFrom(text: string) {
   return t.length > 42 ? `${t.slice(0, 42)}…` : t || "Nueva conversación";
 }
 
-/** The person's conversations, newest first (in the backend database). */
+/** The person's conversations, newest first (in the backend database, or in this browser without one). */
 export function useConversations() {
   const list = useSyncExternalStore(subscribe, read, () => EMPTY);
 
@@ -152,6 +205,7 @@ export function useConversations() {
 
   const remove = useCallback((id: string) => {
     write(read().filter((c) => c.id !== id));
+    if (!BACKEND) return;
     // If the backend refused (or was unreachable) the thread is still there: show it again.
     void api(`/${id}`, { method: "DELETE" }).then((done) => (done ? undefined : loadList()));
   }, []);
@@ -177,4 +231,49 @@ export function groupByDay(list: Conversation[], now: number) {
     else groups[3].items.push(c);
   }
   return groups.filter((g) => g.items.length);
+}
+
+/* ---------- search ---------- */
+
+/** lower case, no accents: "Canción" and "cancion" match */
+const fold = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+export type SearchHit = {
+  conv: Conversation;
+  /** where it matched: in the title, or a piece of a message around the match */
+  inTitle: boolean;
+  snippet: { before: string; match: string; after: string } | null;
+};
+
+/** Conversations whose title or messages contain the query, newest first. */
+export function searchConversations(list: Conversation[], query: string): SearchHit[] {
+  const q = fold(query.trim());
+  if (!q) return [];
+  const hits: SearchHit[] = [];
+  for (const conv of list) {
+    const inTitle = fold(conv.title).includes(q);
+    let snippet: SearchHit["snippet"] = null;
+    for (const m of conv.messages) {
+      const text = m.content.replace(/\s+/g, " ");
+      const at = fold(text).indexOf(q);
+      if (at < 0) continue;
+      const start = Math.max(0, at - 28);
+      snippet = {
+        before: (start > 0 ? "…" : "") + text.slice(start, at),
+        match: text.slice(at, at + q.length),
+        after: text.slice(at + q.length, at + q.length + 60) + (at + q.length + 60 < text.length ? "…" : ""),
+      };
+      break;
+    }
+    if (inTitle || snippet) hits.push({ conv, inTitle, snippet });
+  }
+  return hits;
+}
+
+/** Split a title around the query for highlighting. */
+export function highlight(text: string, query: string): { before: string; match: string; after: string } | null {
+  const q = fold(query.trim());
+  const at = q ? fold(text).indexOf(q) : -1;
+  if (at < 0) return null;
+  return { before: text.slice(0, at), match: text.slice(at, at + q.length), after: text.slice(at + q.length) };
 }

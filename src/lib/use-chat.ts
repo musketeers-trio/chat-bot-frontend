@@ -1,7 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { startRun } from "./api";
+import { isMockRun, mockStream, startRun, takeMockSuggestions, type ChatTurn } from "./api";
+import { toStored, type OutgoingFile } from "./attachments";
+import { startTalkingEnvelope } from "./voice-level";
+import { getSettings } from "./settings";
 import { createRemoteConversation, loadMessages, titleFrom, uid, useConversations, type Conversation, type Message } from "./conversations";
 import type { BotState } from "@/components/character/Character";
 import { sayFiller, speak, speechSupport } from "./speech";
@@ -71,9 +74,9 @@ export function useChat() {
   }, []);
 
   const send = useCallback(
-    async (text: string, opts: SendOptions): Promise<string | null> => {
+    async (text: string, opts: SendOptions, files: OutgoingFile[] = []): Promise<string | null> => {
       const content = text.trim();
-      if (!content) return null;
+      if (!content && !files.length) return null;
 
       abortRef.current?.abort(); // stops listening to a previous run; it does not cancel it
       const ctrl = new AbortController();
@@ -81,14 +84,14 @@ export function useChat() {
 
       const now = Date.now();
       const existing = store.get(activeRef.current);
-      const userMsg: Message = { id: uid(), role: "user", content, createdAt: now, via: opts.via };
+      const userMsg: Message = { id: uid(), role: "user", content, createdAt: now, via: opts.via, ...(files.length ? { attachments: files.map(toStored) } : {}) };
       let newId = uid();
       let createError: Error | null = null;
       if (!existing) {
         // The thread is created in the database first: its id is the one used from now on.
         setBotState("thinking");
         try {
-          newId = await createRemoteConversation(titleFrom(content));
+          newId = await createRemoteConversation(titleFrom(content || files[0]?.name || ""));
         } catch (err) {
           createError = err as Error; // shown below like any other failed turn
         }
@@ -96,7 +99,7 @@ export function useChat() {
       }
       let conv: Conversation = existing
         ? { ...existing, updatedAt: now, messages: [...existing.messages, userMsg] }
-        : { id: newId, title: titleFrom(content), createdAt: now, updatedAt: now, messages: [userMsg], messagesLoaded: true };
+        : { id: newId, title: titleFrom(content || files[0]?.name || ""), createdAt: now, updatedAt: now, messages: [userMsg], messagesLoaded: true };
       store.upsert(conv);
       setActiveId(conv.id);
       setBotState("thinking");
@@ -117,7 +120,22 @@ export function useChat() {
       let started = false;
       try {
         if (createError) throw createError;
-        const begun = await startRun({ conversationId: conv.id, message: content }, ctrl.signal);
+        const settings = getSettings();
+        const begun = await startRun(
+          {
+            conversationId: conv.id,
+            message: content,
+            // Used only by the demo reply (no backend): the backend keeps its own history.
+            history: conv.messages.slice(-12).filter((m) => m.content).map((m): ChatTurn => ({ role: m.role, content: m.content })),
+            tone: settings.tone,
+            userName: settings.userName,
+            files: files.map(({ name, type, size, kind, data, text }) => ({ name, type, size, kind, data, text })),
+          },
+          ctrl.signal,
+        );
+        const demo = isMockRun(begun.runId);
+        // Silent demo reply: a fake talking mouth while the words appear
+        const envelope = demo && textMode && !aloud ? startTalkingEnvelope() : null;
         run.runId = begun.runId;
         started = true;
         publish();
@@ -125,8 +143,9 @@ export function useChat() {
         if (run.stopRequested) void cancelRun(begun.runId).catch(() => undefined);
 
         let spoke = false;
-        for await (const ev of streamRun(begun.runId, { signal: ctrl.signal })) {
+        for await (const ev of demo ? mockStream(begun.runId, ctrl.signal) : streamRun(begun.runId, { signal: ctrl.signal })) {
           run.view = applyRunEvent(run.view, ev);
+          if (ev.event === "message.delta") envelope?.pulse();
           if (!spoke && (run.view.approval || runText(run.view))) {
             spoke = true;
             filler?.cancel(); // the real answer (or a question for the person) has begun
@@ -136,6 +155,7 @@ export function useChat() {
           if (run.view.done) break; // `done` is the last event: settle exactly once, below
         }
         filler?.cancel();
+        envelope?.stop();
 
         const { status, error } = run.view;
         const answer = runText(run.view).trim();
@@ -154,7 +174,7 @@ export function useChat() {
           if (answer) push({ role: "assistant", content: answer });
           push({ role: "assistant", content: humanError(error).text, error: true });
         } else if (answer) {
-          push({ role: "assistant", content: answer, suggestions: [] });
+          push({ role: "assistant", content: answer, suggestions: demo ? takeMockSuggestions(begun.runId) : [] });
         } else if (run.view.tools.length === 0) {
           push({ role: "assistant", content: "El asistente no envió respuesta.", error: true });
         }
@@ -178,9 +198,15 @@ export function useChat() {
         const partial = runText(run.view).trim();
         runRef.current = null;
         if (detached) {
-          // Left the thread or started another turn: the run keeps going on the backend. Re-read
-          // the thread when it is opened again so the answer is there.
-          if (started) store.upsert({ ...conv, messagesLoaded: false });
+          if (run.runId && isMockRun(run.runId)) {
+            // A demo run has no server behind it: keep what was shown so far.
+            if (run.stopRequested) push({ role: "assistant", content: partial || "…", status: "cancelled" });
+            store.upsert(conv);
+          } else if (started) {
+            // Left the thread or started another turn: the run keeps going on the backend. Re-read
+            // the thread when it is opened again so the answer is there.
+            store.upsert({ ...conv, messagesLoaded: false });
+          }
           setBotState("idle");
           return null;
         }
@@ -211,6 +237,10 @@ export function useChat() {
       return;
     }
     r.stopRequested = true;
+    if (r.runId && isMockRun(r.runId)) {
+      abortRef.current?.abort(); // nothing to cancel on a server: stop listening
+      return;
+    }
     publish({ stopping: true });
     if (r.runId) {
       const id = r.runId;

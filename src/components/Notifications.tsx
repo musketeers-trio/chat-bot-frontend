@@ -39,13 +39,13 @@ function notesFor(p: Platform, email: string, role: "super" | "company", tickets
       go: { s: "resumen" },
       tone: "ok",
       unread: true,
-      onRead: () => void ackCompany(),
+      onRead: () => void ackCompany(c.id),
     });
-  for (const t of tickets.filter((x) => x.unread).slice(0, 3)) out.push(help(t, "/empresa"));
   if (c.status === "approved" && activeKeys(keysOf(p, c.id)).length === 0)
     out.push({ id: "key", title: "Crea tu primera key", body: "Sin key tu app no puede conectarse a Musk.", href: panelHref("/empresa", { s: "keys" }), go: { s: "keys" }, tone: "warn" });
   if (c.status === "approved" && !c.byok)
     out.push({ id: "ai", title: "Conecta tu proveedor de IA", body: "Musk responde con tu propia key de IA.", href: panelHref("/empresa", { s: "ia" }), go: { s: "ia" }, tone: "warn" });
+  for (const t of tickets.filter((x) => x.unread).slice(0, 3)) out.push(help(t, "/empresa"));
   return out;
 }
 

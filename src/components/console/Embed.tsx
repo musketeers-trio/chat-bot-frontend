@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { apiBaseUrl, apiIsLive } from "@/lib/api";
 import { backendSnippet, copyText, mintEndpoint, CHAT_ORIGIN_PLACEHOLDER, RESPONSE_EXAMPLE, widgetSnippet, type BackendSnippetKind } from "@/lib/embed-snippets";
 import { goToPanel } from "@/lib/panel-nav";
+import { EmbedSettings } from "./EmbedSettings";
 import { Tabs } from "./ui";
 
 /** A code block with a copy button. `disabled` shows the text but blocks copying (feature not shipped). */
@@ -116,6 +117,8 @@ export function Embed({ companyId }: { companyId?: string }) {
         <ValueRow label="URL del chat" value={origin ?? CHAT_ORIGIN_PLACEHOLDER} disabled={!origin} hint="De aquí se carga embed.js y el chat (paso 2)." />
         <ValueRow label="ID de la empresa" value={companyId ?? ""} disabled={!companyId} hint="Es el valor de company en MuskChat.init. No es un secreto." />
       </section>
+
+      <EmbedSettings />
 
       <section className="glass panel" aria-labelledby="embed-step1">
         <h2 id="embed-step1" className="text-lg font-semibold">

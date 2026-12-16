@@ -1,11 +1,13 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useLiquidGlass } from "@/lib/liquid-glass";
 import { groupByDay, type Conversation } from "@/lib/conversations";
+import { SearchModal } from "./SearchModal";
 import { useSession } from "@/lib/auth";
 import { useSettings } from "@/lib/settings";
 import { BotAvatar } from "../character/Character";
-import { IconHelp, IconPanel, IconPlus, IconTrash, IconX } from "../icons";
+import { IconHelp, IconPanel, IconPlus, IconSearch, IconTrash, IconX } from "../icons";
 import { startTour } from "../Tour";
 
 type Props = {
@@ -40,6 +42,22 @@ export function Sidebar({
   const [{ name }] = useSettings();
   const session = useSession();
   const groups = groupByDay(conversations, now);
+  const asideRef = useRef<HTMLElement>(null);
+  const [searching, setSearching] = useState(false);
+
+  // ⌘K / Ctrl+K anywhere, or "/" when not typing, opens the search window
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const typing = e.target instanceof HTMLElement && e.target.closest("input, textarea, [contenteditable='true']") !== null;
+      const k = (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k";
+      if (!k && !(e.key === "/" && !typing)) return;
+      e.preventDefault();
+      setSearching(true);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  useLiquidGlass(asideRef, { bezel: 22, depth: 30, extra: "blur(14px) saturate(1.9)" });
 
   return (
     <>
@@ -50,6 +68,7 @@ export function Sidebar({
         }`}
       />
       <aside
+        ref={asideRef}
         data-mini={collapsed}
         className={`group/side glass slide-in-left fixed inset-y-3 left-3 z-40 flex w-[280px] flex-col rounded-3xl p-3 transition-[transform,width] duration-300 ease-out lg:static lg:inset-auto lg:z-auto lg:h-full lg:translate-x-0 ${
           collapsed ? "lg:w-[76px]" : ""
@@ -64,6 +83,18 @@ export function Sidebar({
               {name}
             </span>
           </div>
+          <div className="flex items-center gap-1 lg:group-data-[mini=true]/side:flex-col">
+          <button
+            type="button"
+            onClick={() => setSearching(true)}
+            className="grid size-9 place-items-center rounded-xl text-muted transition hover:bg-[var(--glass-strong)] hover:text-fg"
+            aria-label="Buscar conversaciones"
+            aria-keyshortcuts="Meta+K Control+K"
+            data-tip="Buscar · ⌘K"
+            data-tip-pos="bottom"
+          >
+            <IconSearch size={18} />
+          </button>
           <button
             onClick={onToggleCollapsed}
             className="hidden size-9 place-items-center rounded-xl text-muted transition hover:bg-[var(--glass-strong)] hover:text-fg lg:grid"
@@ -81,12 +112,13 @@ export function Sidebar({
           >
             <IconX />
           </button>
+          </div>
         </div>
 
         <button
           onClick={onNew}
           title="Nueva conversación"
-          className="mb-4 flex h-11 items-center justify-center gap-2 rounded-2xl bg-black px-4 text-sm font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,.18),0_8px_20px_-8px_rgba(0,0,0,.6)] ring-1 ring-white/10 transition hover:bg-neutral-800 active:scale-[0.98] lg:group-data-[mini=true]/side:px-0"
+          className="glass-pill mb-4 flex h-11 items-center justify-center gap-2 rounded-full px-4 text-sm font-medium lg:group-data-[mini=true]/side:px-0"
         >
           <IconPlus size={16} className="shrink-0" />
           <span className="truncate lg:group-data-[mini=true]/side:hidden">
@@ -114,9 +146,9 @@ export function Sidebar({
                       <button
                         onClick={() => onSelect(c.id)}
                         title={c.title}
-                        className={`relative flex w-full items-center gap-2 rounded-xl py-2 pr-9 pl-3.5 text-left text-sm transition ${
+                        className={`relative flex w-full items-center gap-2 rounded-full py-2 pr-9 pl-3.5 text-left text-sm transition ${
                           isActive
-                            ? "bg-[var(--glass-strong)] font-medium text-fg"
+                            ? "bg-[var(--glass-strong)] font-medium text-fg shadow-[inset_0_0_0_1px_var(--glass-border),0_4px_14px_-8px_rgba(10,20,48,.25)]"
                             : "text-muted hover:bg-[var(--glass-solid)] hover:text-fg"
                         }`}
                         aria-current={isActive ? "page" : undefined}
@@ -148,6 +180,15 @@ export function Sidebar({
             </div>
           ))}
         </nav>
+
+        {searching && (
+          <SearchModal
+            conversations={conversations}
+            activeId={activeId}
+            onClose={() => setSearching(false)}
+            onSelect={(id) => onSelect(id)}
+          />
+        )}
 
         {session && (
           <div className="mt-2 flex items-center justify-between gap-2 border-t border-line px-3 pt-3 lg:group-data-[mini=true]/side:hidden">

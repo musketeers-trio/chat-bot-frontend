@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { CompanyStatus } from "@/lib/platform";
+import { useLiquidGlass } from "@/lib/liquid-glass";
 
 /* Small building blocks shared by both consoles. Text only: no icons. */
 
@@ -57,14 +59,14 @@ export function Tabs<T extends string>({
           tabIndex={value === t.id ? 0 : -1}
           onClick={() => onChange(t.id)}
           className={`flex flex-1 items-center justify-center gap-2 rounded-full px-4 py-1.5 text-sm whitespace-nowrap transition sm:flex-none ${
-            value === t.id ? "bg-[var(--fg)] font-medium text-[var(--bg)] shadow" : "text-muted hover:text-fg"
+            value === t.id ? "liquid-chip font-medium" : "text-muted hover:text-fg"
           }`}
         >
           {t.label}
           {t.badge !== undefined && t.badge !== "" && (
             <span
               className={`grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-[11px] font-semibold tabular-nums ${
-                t.hot ? "bg-[var(--accent)] text-white" : value === t.id ? "bg-[color-mix(in_oklab,var(--bg)_22%,transparent)]" : "bg-[color-mix(in_oklab,var(--fg)_12%,transparent)] text-muted"
+                t.hot ? "bg-[var(--accent)] text-white" : value === t.id ? "bg-white/25 text-white" : "bg-[color-mix(in_oklab,var(--fg)_12%,transparent)] text-muted"
               }`}
             >
               {t.badge}
@@ -169,3 +171,32 @@ export const fmtAgo = (t: number) => {
   return d < 30 ? `hace ${d} d` : fmtDate(t);
 };
 export const fmtNum = (n: number) => new Intl.NumberFormat("es-CO").format(n);
+
+/**
+ * Side sheet: the detail of something opens over the list instead of navigating away.
+ * Escape, the close button or a tap outside closes it; focus moves in and back.
+ */
+export function Sheet({ label, onClose, children }: { label: string; onClose: () => void; children: React.ReactNode }) {
+  const ref = useRef<HTMLElement>(null);
+  useLiquidGlass(ref, { bezel: 24, depth: 30, extra: "blur(26px) saturate(1.8)" });
+  useEffect(() => {
+    const back = document.activeElement as HTMLElement | null;
+    ref.current?.focus();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      back?.focus?.();
+    };
+  }, [onClose]);
+  if (typeof document === "undefined") return null;
+  return createPortal(
+    <>
+      <div className="sheet-scrim" onClick={onClose} aria-hidden />
+      <aside ref={ref} className="sheet glass" role="dialog" aria-modal="true" aria-label={label} tabIndex={-1}>
+        {children}
+      </aside>
+    </>,
+    document.body,
+  );
+}

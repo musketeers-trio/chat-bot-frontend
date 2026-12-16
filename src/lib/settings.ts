@@ -28,6 +28,8 @@ export type Settings = {
   costume: Costume;
   /** Seasonal decoration (Christmas…). "auto" follows the calendar */
   season: SeasonPref;
+  /** Settings revision, for one-time migrations */
+  rev?: number;
   /** Small on/off preferences of the interface (sound, collapsed sidebar, tours seen...), by key */
   prefs: Record<string, boolean>;
   theme: "dark" | "light";
@@ -43,8 +45,9 @@ export const DEFAULTS: Settings = {
   tone: "cercano",
   voiceId: "",
   wakeWord: false,
-  costume: "burbuja",
+  costume: "liquido",
   season: "auto",
+  rev: 2,
   prefs: {},
   theme: "light",
 };
@@ -83,6 +86,18 @@ const HEX = /^#[0-9a-f]{6}$/i;
 
 function sanitize(raw: Partial<Settings>): Settings {
   const s = { ...DEFAULTS, ...raw };
+  // rev 2: "Líquido" became the default character. Saved settings from before it
+  // still carry the old default (Burbuja), so they move to the new one once.
+  if ((raw.rev ?? 1) < 2) {
+    if (s.costume === "burbuja") s.costume = "liquido";
+    s.rev = 2;
+  }
+  // rev 2: "Líquido" became the default character. Saved settings from before it
+  // still carry the old default (Burbuja), so they move to the new one once.
+  if ((raw.rev ?? 1) < 2) {
+    if (s.costume === "burbuja") s.costume = "liquido";
+    s.rev = 2;
+  }
   if (!HEX.test(s.accent)) s.accent = DEFAULTS.accent;
   s.name = DEFAULTS.name;
   if (!["auto", "navidad", "off"].includes(s.season)) s.season = DEFAULTS.season;
@@ -100,15 +115,19 @@ function sanitize(raw: Partial<Settings>): Settings {
 }
 
 /*
- * The settings belong to the signed-in person and live in the backend database
- * (/api/backend/me/settings). The screen keeps a copy in memory so a color picker stays instant;
- * changes are saved a moment after the last one. Nothing is kept in the browser.
+ * Two modes, decided at build time by NEXT_PUBLIC_API_URL:
+ *  - Backend: the settings belong to the signed-in person and live in the backend database
+ *    (/api/backend/me/settings). The screen keeps a copy in memory so a color picker stays
+ *    instant; changes are saved a moment after the last one. Nothing is kept in the browser.
+ *  - Local (no backend): this browser's localStorage, as in the prototype.
  */
+const BACKEND = !!process.env.NEXT_PUBLIC_API_URL;
 const REMOTE = "/api/backend/me/settings";
+const LOCAL_KEY = "cb.settings.v1";
 const SAVE_DELAY_MS = 500;
 
 let loading: Promise<void> | null = null;
-let loaded = false;
+let loaded = !BACKEND; // local settings are known right away
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 
 async function fetchRemote(): Promise<Partial<Settings> | null | undefined> {
@@ -132,7 +151,20 @@ async function putRemote(value: Settings) {
   } catch {}
 }
 
-/** Reads the person's settings once. */
+/** Inside a host's iframe there is no signed-in person: defaults only, no settings requests at all. */
+const localOnly = () => typeof location !== "undefined" && isEmbedPath(location.pathname);
+
+let seeded = "";
+/** Embed pages only: wear the company's look (costume, season, tone, accent...). Never saved anywhere. */
+export function seedEmbedSettings(patch: Partial<Settings>) {
+  if (!localOnly()) return;
+  const key = JSON.stringify(patch);
+  if (key === seeded) return;
+  seeded = key;
+  cache = sanitize({ ...DEFAULTS, ...patch });
+}
+
+/** Reads the person's settings once (backend mode). */
 function loadRemote(): Promise<void> {
   loading ??= (async () => {
     const remote = await fetchRemote();
@@ -149,7 +181,7 @@ function loadRemote(): Promise<void> {
 
 /** Saves a change still waiting for its delay (call before signing out). */
 export async function flushSettings() {
-  if (saveTimer === undefined || !loaded || !cache) return;
+  if (!BACKEND || saveTimer === undefined || !loaded || !cache) return;
   clearTimeout(saveTimer);
   saveTimer = undefined;
   await putRemote(cache);
@@ -161,36 +193,52 @@ export function forgetSettings() {
   saveTimer = undefined;
   cache = null;
   loading = null;
-  loaded = false;
+  loaded = !BACKEND;
   window.dispatchEvent(new Event(EVENT));
 }
 
 export function getSettings(): Settings {
-  cache ??= sanitize({});
+  if (cache) return cache;
+  if (BACKEND) {
+    cache = sanitize({});
+    return cache;
+  }
+  try {
+    const raw = localStorage.getItem(LOCAL_KEY);
+    cache = sanitize(raw ? (JSON.parse(raw) as Partial<Settings>) : {});
+  } catch {
+    cache = DEFAULTS;
+  }
   return cache;
-}
-
-/** Inside a host's iframe there is no signed-in person: defaults only, no settings requests at all. */
-const localOnly = () => typeof location !== "undefined" && isEmbedPath(location.pathname);
-
-let seeded = "";
-/** Embed pages only: wear the company's look (costume, season, tone, accent...). Never saved anywhere. */
-export function seedEmbedSettings(patch: Partial<Settings>) {
-  if (!localOnly()) return;
-  const key = JSON.stringify(patch);
-  if (key === seeded) return;
-  seeded = key;
-  cache = sanitize({ ...DEFAULTS, ...patch });
 }
 
 function subscribe(cb: () => void) {
   window.addEventListener(EVENT, cb);
-  if (!loaded && !localOnly()) void loadRemote();
-  return () => window.removeEventListener(EVENT, cb);
+  if (BACKEND) {
+    if (!loaded && !localOnly()) void loadRemote();
+    return () => window.removeEventListener(EVENT, cb);
+  }
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === LOCAL_KEY) {
+      cache = null;
+      cb();
+    }
+  };
+  window.addEventListener("storage", onStorage); // other tabs (chat ⇄ studio)
+  return () => {
+    window.removeEventListener(EVENT, cb);
+    window.removeEventListener("storage", onStorage);
+  };
 }
 
-function saveRemoteSoon() {
+function saveSoon() {
   if (localOnly()) return;
+  if (!BACKEND) {
+    try {
+      localStorage.setItem(LOCAL_KEY, JSON.stringify(cache));
+    } catch {}
+    return;
+  }
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
     // Never overwrite the saved settings with defaults before they were read.
@@ -202,13 +250,20 @@ function saveRemoteSoon() {
 
 export function updateSettings(patch: Partial<Settings>) {
   cache = sanitize({ ...getSettings(), ...patch });
-  saveRemoteSoon();
+  saveSoon();
   window.dispatchEvent(new Event(EVENT));
 }
 
 export function resetSettings() {
-  cache = sanitize({});
-  saveRemoteSoon();
+  if (!BACKEND) {
+    try {
+      localStorage.removeItem(LOCAL_KEY);
+    } catch {}
+    cache = null;
+  } else {
+    cache = sanitize({});
+    saveSoon();
+  }
   window.dispatchEvent(new Event(EVENT));
 }
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { reconcile } from "./platform-store";
 import { toKey, type BackendKey } from "./console-map";
 
 /**
@@ -8,13 +9,17 @@ import { toKey, type BackendKey } from "./console-map";
  * companies and their approval status, platform API keys, the company's own
  * AI-provider key (BYOK), rules and limits, and an activity log.
  *
- * Everything is read from and written to the backend database through /api/backend/*; nothing is
- * kept in the browser. The screens read an in-memory copy that is refreshed after every change
- * and every few seconds, so a decision made by the other role shows up on its own.
+ * Two modes, decided at build time by NEXT_PUBLIC_API_URL (the same switch the sign-in uses):
+ *  - REMOTE (backend configured): everything is read from and written to the backend database
+ *    through /api/backend/*; nothing is kept in the browser. The screens read an in-memory copy
+ *    refreshed after every change and every few seconds, so a decision made by the other role
+ *    shows up on its own. This is what production uses.
+ *  - LOCAL (no backend): a prototype stored in localStorage so both roles can be tried in one
+ *    browser, with demo companies. It is NOT where real data lives.
+ * Either way every action below returns a promise, so the screens do not care which mode runs.
  *   - API key secrets are shown once and never kept; only prefix + last 4.
  *   - The provider key (BYOK) is never kept either; only provider, model and last 4.
  */
-
 export type CompanyStatus = "pending" | "approved" | "rejected" | "suspended";
 export type Provider = "openai" | "anthropic" | "google";
 
@@ -68,6 +73,143 @@ export const PROVIDERS: Record<Provider, { label: string; models: string[] }> = 
 };
 
 export const DEFAULT_CAP: Limits = { rpm: 300, monthlyTokens: 2_000_000 };
+const DEFAULT_LIMITS: Limits = { rpm: 60, monthlyTokens: 500_000 };
+const NO_RULES: Rules = { onlyMyBusiness: false, noPrices: false, handoff: false, hidePersonalData: false, extra: "" };
+
+/** True when a backend is configured: then the database is the only source of truth. */
+export const REMOTE = !!process.env.NEXT_PUBLIC_API_URL;
+
+const STORE = "cb.platform.v1";
+const EVENT = "cb-platform";
+const DAY = 86_400_000;
+
+type Secret = { secret: string; label: string };
+
+/* ---------- seed (so the super admin has something to review) ---------- */
+
+function seed(): Platform {
+  const now = Date.now();
+  const company = (c: Partial<Company> & Pick<Company, "id" | "name" | "domain" | "adminEmail" | "status">): Company => ({
+    createdAt: now - 3 * DAY,
+    cap: { ...DEFAULT_CAP },
+    limits: { ...DEFAULT_LIMITS },
+    rules: { ...NO_RULES },
+    byok: null,
+    ...c,
+  });
+  return {
+    companies: [
+      company({
+        id: "c_acme",
+        name: "Acme",
+        domain: "acme.co",
+        adminEmail: "ana@acme.co",
+        status: "approved",
+        createdAt: now - 21 * DAY,
+        decidedAt: now - 20 * DAY,
+        byok: { provider: "anthropic", model: "claude-sonnet-5-5", last4: "k3Qa", updatedAt: now - 18 * DAY },
+        rules: { ...NO_RULES, onlyMyBusiness: true, hidePersonalData: true },
+      }),
+      company({ id: "c_nubex", name: "Nubex", domain: "nubex.io", adminEmail: "laura@nubex.io", status: "pending", createdAt: now - 1 * DAY }),
+      company({ id: "c_lumo", name: "Lumo", domain: "lumo.app", adminEmail: "diego@lumo.app", status: "pending", createdAt: now - 4 * 3_600_000 }),
+      company({
+        id: "c_orbita",
+        name: "Orbita",
+        domain: "orbita.com",
+        adminEmail: "sofia@orbita.com",
+        status: "rejected",
+        createdAt: now - 9 * DAY,
+        decidedAt: now - 8 * DAY,
+        reason: "No pudimos verificar el dominio de la empresa.",
+      }),
+      company({
+        id: "c_pixel",
+        name: "Pixel",
+        domain: "pixel.dev",
+        adminEmail: "mario@pixel.dev",
+        status: "suspended",
+        createdAt: now - 40 * DAY,
+        decidedAt: now - 2 * DAY,
+        reason: "Uso por encima del límite acordado.",
+      }),
+    ],
+    keys: [
+      { id: "k_1", companyId: "c_acme", label: "Producción", prefix: "mk_live_", last4: "9fT2", createdAt: now - 19 * DAY, createdBy: "super" },
+      { id: "k_2", companyId: "c_acme", label: "Staging", prefix: "mk_live_", last4: "Qw7x", createdAt: now - 7 * DAY, createdBy: "company" },
+    ],
+    log: [
+      { id: "l_1", at: now - 20 * DAY, text: "Aprobaste a Acme" },
+      { id: "l_2", at: now - 8 * DAY, text: "Rechazaste a Orbita" },
+      { id: "l_3", at: now - 2 * DAY, text: "Suspendiste a Pixel" },
+    ],
+  };
+}
+
+/* ---------- store ---------- */
+
+let cache: Platform | undefined;
+
+function read(): Platform {
+  if (cache) return cache;
+  let raw: string | null = null;
+  try {
+    raw = localStorage.getItem(STORE);
+  } catch {}
+  const r = reconcile(raw, seed);
+  cache = r.platform;
+  if (r.backup !== undefined) {
+    try {
+      localStorage.setItem(`${STORE}.backup`, r.backup);
+    } catch {}
+  }
+  if (JSON.stringify(cache) !== raw) persist(cache);
+  return cache;
+}
+
+function persist(p: Platform) {
+  try {
+    localStorage.setItem(STORE, JSON.stringify(p));
+  } catch {}
+}
+
+function commit(next: Platform) {
+  cache = next;
+  persist(next);
+  window.dispatchEvent(new Event(EVENT));
+}
+
+function subscribe(cb: () => void) {
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === STORE) {
+      cache = undefined;
+      cb();
+    }
+  };
+  window.addEventListener(EVENT, cb);
+  window.addEventListener("storage", onStorage);
+  return () => {
+    window.removeEventListener(EVENT, cb);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
+
+/** `undefined` until the first read (and on the server). */
+export function usePlatform(): Platform | undefined {
+  return useSyncExternalStore(REMOTE ? remoteSubscribe : subscribe, REMOTE ? remoteRead : read, () => undefined);
+}
+
+const uid = (p: string) => `${p}_${Math.random().toString(36).slice(2, 10)}`;
+const withLog = (p: Platform, text: string): LogEntry[] => [{ id: uid("l"), at: Date.now(), text }, ...p.log].slice(0, 60);
+
+function patchCompany(id: string, fn: (c: Company) => Company, logText?: string) {
+  const p = read();
+  commit({
+    ...p,
+    companies: p.companies.map((c) => (c.id === id ? fn(c) : c)),
+    log: logText ? withLog(p, logText) : p.log,
+  });
+}
 
 /* ---------- selectors ---------- */
 
@@ -75,14 +217,10 @@ export const DEFAULT_CAP: Limits = { rpm: 300, monthlyTokens: 2_000_000 };
 export const companyByEmail = (p: Platform, email: string) => p.companies.find((c) => c.adminEmail.toLowerCase() === email.toLowerCase());
 export const keysOf = (p: Platform, companyId: string) => p.keys.filter((k) => k.companyId === companyId);
 export const activeKeys = (ks: ApiKey[]) => ks.filter((k) => !k.revokedAt);
+/** Used by the local sign-in stand-in only. With a backend, the backend answers this on its own. */
+export const accountExists = (email: string) => companyByEmail(read(), email) !== undefined;
 
-/** `undefined` until the first read from the backend (and on the server). */
-export function usePlatform(): Platform | undefined {
-  return useSyncExternalStore(remoteSubscribe, remoteRead, () => undefined);
-}
-
-
-type Secret = { secret: string; label: string };
+/* ---------- remote mode (the backend database) ---------- */
 
 class ConsoleError extends Error {
   constructor(
@@ -165,14 +303,13 @@ function onVisible() {
 
 const remoteRead = () => remote;
 
-/** Forget everything read for the previous person (sign-out, or signing in as someone else). */
 /**
  * Where a company lands after signing in: the chat once it is approved (notices wait in the
  * bell); its panel while it is in review, rejected or suspended, or if the state can't be read.
  */
 export async function companyLanding(email: string): Promise<"/" | "/empresa"> {
   try {
-    const p = await callConsole<Platform>("GET", "state");
+    const p = REMOTE ? await callConsole<Platform>("GET", "state") : read();
     return companyByEmail(p, email)?.status === "approved" ? "/" : "/empresa";
   } catch {
     return "/empresa";
@@ -180,6 +317,10 @@ export async function companyLanding(email: string): Promise<"/" | "/empresa"> {
 }
 
 export function resetPlatform() {
+  if (!REMOTE) {
+    cache = undefined;
+    return;
+  }
   remote = undefined;
   remoteJson = "";
   remoteError = null;
@@ -203,6 +344,7 @@ export function clearPlatformError() {
   remoteError = null;
   emit();
 }
+
 
 /** Runs a change, then re-reads. On failure it shows the message and returns `undefined`. */
 async function mutate<T>(fn: () => Promise<T>): Promise<T | undefined> {
@@ -238,51 +380,237 @@ const remoteActions = {
     }),
 };
 
-/* ---------- the actions the screens call (always promises) ---------- */
 
-/** Runs a change that returns nothing: `true` when it went through. */
-const flag = (fn: () => Promise<unknown>): Promise<boolean> => mutate(async () => (await fn(), true)).then(Boolean);
+const remoteFlag = (fn: () => Promise<unknown>): Promise<boolean> => mutate(async () => (await fn(), true)).then(Boolean);
+
+/* ---------- local mode (prototype in this browser) ---------- */
+
+/** Registration: creates the company as "pending" review. */
+export function createCompany(email: string, name: string): Company {
+  const p = read();
+  const domain = email.split("@")[1]?.toLowerCase() ?? "";
+  const c: Company = {
+    id: uid("c"),
+    name: name.trim(),
+    domain,
+    adminEmail: email,
+    status: "pending",
+    createdAt: Date.now(),
+    cap: { ...DEFAULT_CAP },
+    limits: { ...DEFAULT_LIMITS },
+    rules: { ...NO_RULES },
+    byok: null,
+  };
+  commit({ ...p, companies: [c, ...p.companies], log: withLog(p, `${c.name} pidió acceso`) });
+  return c;
+}
+
+const nameOf = (id: string) => read().companies.find((c) => c.id === id)?.name ?? "la empresa";
+
+const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+function randomSecret(len = 32) {
+  const bytes = crypto.getRandomValues(new Uint8Array(len));
+  return Array.from(bytes, (b) => ALPHABET[b % ALPHABET.length]).join("");
+}
+
+function localCreateKey(companyId: string, label: string, by: "super" | "company"): { key: ApiKey; secret: string } {
+  if (read().companies.find((c) => c.id === companyId)?.status !== "approved") throw new Error("La empresa no está activa.");
+  const secret = "mk_live_" + randomSecret();
+  const key: ApiKey = {
+    id: uid("k"),
+    companyId,
+    label: label.trim() || "Sin nombre",
+    prefix: "mk_live_",
+    last4: secret.slice(-4),
+    createdAt: Date.now(),
+    createdBy: by,
+  };
+  const p = read();
+  const who = by === "super" ? "Emitiste" : `${nameOf(companyId)} creó`;
+  commit({ ...p, keys: [key, ...p.keys], log: withLog(p, `${who} la key "${key.label}" para ${nameOf(companyId)}`) });
+  return { key, secret };
+}
+
+function localApprove(id: string, opts?: { cap?: Limits; keyLabel?: string }): { ok: boolean; secret?: Secret } {
+  patchCompany(
+    id,
+    (c) => {
+      const cap = opts?.cap ?? c.cap;
+      return {
+        ...c,
+        status: "approved",
+        decidedAt: Date.now(),
+        reason: undefined,
+        notice: "approved",
+        cap,
+        limits: { rpm: Math.min(c.limits.rpm, cap.rpm), monthlyTokens: Math.min(c.limits.monthlyTokens, cap.monthlyTokens) },
+      };
+    },
+    `Aprobaste a ${nameOf(id)}`,
+  );
+  if (!opts?.keyLabel?.trim()) return { ok: true };
+  const r = localCreateKey(id, opts.keyLabel, "super");
+  return { ok: true, secret: { secret: r.secret, label: r.key.label } };
+}
+
+/**
+ * The super admin creates a company directly: it is born approved, with the account that will
+ * administer it (its first sign-in is with that email). Optionally issues a first key.
+ * Local mode only: the backend has no endpoint for this yet (see docs/backend-pending.md).
+ */
+export function createCompanyBySuper(v: { name: string; domain: string; adminEmail: string; keyLabel?: string }):
+  | { ok: true; company: Company; secret?: Secret }
+  | { ok: false; message: string } {
+  if (REMOTE) return { ok: false, message: "Crear una empresa desde aquí estará disponible cuando el servidor lo permita. Por ahora la empresa pide acceso desde Registro y tú la apruebas." };
+  const p = read();
+  const name = v.name.replace(/\s+/g, " ").trim();
+  const email = v.adminEmail.trim().toLowerCase();
+  const domain = v.domain.trim().toLowerCase().replace(/^[a-z]+:\/\//, "").replace(/[/?#].*$/, "");
+  if (name.length < 2 || name.length > 60) return { ok: false, message: "El nombre necesita entre 2 y 60 caracteres." };
+  if (!/^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/.test(domain)) return { ok: false, message: "Escribe el sitio web, por ejemplo acme.com." };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, message: "El correo del administrador no parece válido." };
+  if (companyByEmail(p, email)) return { ok: false, message: "Ese correo ya administra otra empresa." };
+  if (p.companies.some((c) => c.name.toLowerCase() === name.toLowerCase())) return { ok: false, message: "Ya existe una empresa con ese nombre." };
+  const now = Date.now();
+  const c: Company = {
+    id: uid("c"),
+    name,
+    domain,
+    adminEmail: email,
+    status: "approved",
+    createdAt: now,
+    decidedAt: now,
+    notice: "approved",
+    cap: { ...DEFAULT_CAP },
+    limits: { ...DEFAULT_LIMITS },
+    rules: { ...NO_RULES },
+    byok: null,
+  };
+  commit({ ...p, companies: [c, ...p.companies], log: withLog(p, `Creaste a ${name}`) });
+  const secret = v.keyLabel?.trim() ? localCreateKey(c.id, v.keyLabel, "super") : undefined;
+  return { ok: true, company: c, secret: secret ? { secret: secret.secret, label: secret.key.label } : undefined };
+}
+
+/* ---------- the actions the screens call (always promises, in either mode) ---------- */
 
 /** `ok` is false when the backend refused (the reason is shown as a banner). */
-export const approveCompany = (id: string, opts?: { cap?: Limits; keyLabel?: string }): Promise<{ ok: boolean; secret?: Secret }> =>
-  remoteActions.approve(id, opts);
+export const approveCompany = async (id: string, opts?: { cap?: Limits; keyLabel?: string }): Promise<{ ok: boolean; secret?: Secret }> =>
+  REMOTE ? remoteActions.approve(id, opts) : localApprove(id, opts);
 
-export const createKey = (companyId: string, label: string): Promise<{ key: ApiKey; secret: string } | undefined> =>
-  remoteActions.createKey(companyId, label);
+/** Creates a platform API key. The full secret is returned once and never stored. */
+export const createKey = async (companyId: string, label: string, by: "super" | "company" = "company"): Promise<{ key: ApiKey; secret: string } | undefined> => {
+  if (REMOTE) return remoteActions.createKey(companyId, label);
+  try {
+    return localCreateKey(companyId, label, by);
+  } catch {
+    return undefined;
+  }
+};
 
-export const revokeKey = (id: string): Promise<boolean> => flag(() => callConsole("POST", `keys/${id}/revoke`, {}));
+export const revokeKey = async (id: string, by: "super" | "company" = "company"): Promise<boolean> => {
+  if (REMOTE) return remoteFlag(() => callConsole("POST", `keys/${id}/revoke`, {}));
+  const p = read();
+  const k = p.keys.find((x) => x.id === id);
+  if (!k) return false;
+  const who = by === "super" ? "Revocaste" : `${nameOf(k.companyId)} revocó`;
+  commit({
+    ...p,
+    keys: p.keys.map((x) => (x.id === id ? { ...x, revokedAt: Date.now() } : x)),
+    log: withLog(p, `${who} la key "${k.label}" de ${nameOf(k.companyId)}`),
+  });
+  return true;
+};
 
-export const ackCompany = (): Promise<boolean> => flag(() => callConsole("POST", "company/acknowledge", {}));
+/** The company has read the notice. */
+export const ackCompany = async (id: string): Promise<boolean> => {
+  if (REMOTE) return remoteFlag(() => callConsole("POST", "company/acknowledge", {}));
+  patchCompany(id, (c) => ({ ...c, notice: undefined }));
+  return true;
+};
 
-export const rejectCompany = (id: string, reason: string): Promise<boolean> =>
-  flag(() => callConsole("POST", `companies/${id}/reject`, { reason }));
+export const rejectCompany = async (id: string, reason: string): Promise<boolean> => {
+  if (REMOTE) return remoteFlag(() => callConsole("POST", `companies/${id}/reject`, { reason }));
+  patchCompany(id, (c) => ({ ...c, status: "rejected", decidedAt: Date.now(), reason: reason.trim() }), `Rechazaste a ${nameOf(id)}`);
+  return true;
+};
 
-export const suspendCompany = (id: string, reason: string): Promise<boolean> =>
-  flag(() => callConsole("POST", `companies/${id}/suspend`, { reason }));
+export const suspendCompany = async (id: string, reason: string): Promise<boolean> => {
+  if (REMOTE) return remoteFlag(() => callConsole("POST", `companies/${id}/suspend`, { reason }));
+  patchCompany(id, (c) => ({ ...c, status: "suspended", decidedAt: Date.now(), reason: reason.trim() }), `Suspendiste a ${nameOf(id)}`);
+  return true;
+};
 
-export const reactivateCompany = (id: string): Promise<boolean> => flag(() => callConsole("POST", `companies/${id}/reactivate`, {}));
+export const reactivateCompany = async (id: string): Promise<boolean> => {
+  if (REMOTE) return remoteFlag(() => callConsole("POST", `companies/${id}/reactivate`, {}));
+  patchCompany(id, (c) => ({ ...c, status: "approved", decidedAt: Date.now(), reason: undefined, notice: "reactivated" }), `Reactivaste a ${nameOf(id)}`);
+  return true;
+};
 
-export const setCap = (id: string, cap: Limits): Promise<boolean> => flag(() => callConsole("PUT", `companies/${id}/cap`, { cap: limitsBody(cap) }));
-
-export const saveByok = (v: { provider: Provider; model: string; secret: string }): Promise<boolean> => flag(() => callConsole("PUT", "company/byok", v));
-
-export const removeByok = (): Promise<boolean> => flag(() => callConsole("DELETE", "company/byok"));
-
-export const saveRules = (rules: Rules, limits: Limits): Promise<boolean> =>
-  flag(() =>
-    callConsole("PUT", "company/rules", {
-      rules: {
-        only_my_business: rules.onlyMyBusiness,
-        no_prices: rules.noPrices,
-        handoff: rules.handoff,
-        hide_personal_data: rules.hidePersonalData,
-        extra: rules.extra,
-      },
-      limits: limitsBody(limits),
-    }),
+export const setCap = async (id: string, cap: Limits): Promise<boolean> => {
+  if (REMOTE) return remoteFlag(() => callConsole("PUT", `companies/${id}/cap`, { cap: limitsBody(cap) }));
+  patchCompany(
+    id,
+    (c) => ({ ...c, cap, limits: { rpm: Math.min(c.limits.rpm, cap.rpm), monthlyTokens: Math.min(c.limits.monthlyTokens, cap.monthlyTokens) } }),
+    `Cambiaste el tope de ${nameOf(id)}`,
   );
+  return true;
+};
+
+/** Saves the provider choice. The key itself is NOT kept in the browser: with a backend it goes to the key vault. */
+export const saveByok = async (companyId: string, v: { provider: Provider; model: string; secret: string }): Promise<boolean> => {
+  if (REMOTE) return remoteFlag(() => callConsole("PUT", "company/byok", v));
+  if (read().companies.find((c) => c.id === companyId)?.status !== "approved") return false;
+  patchCompany(
+    companyId,
+    (c) => ({ ...c, byok: { provider: v.provider, model: v.model, last4: v.secret.trim().slice(-4), updatedAt: Date.now() } }),
+    `${nameOf(companyId)} conectó su proveedor de IA`,
+  );
+  return true;
+};
+
+export const removeByok = async (companyId: string): Promise<boolean> => {
+  if (REMOTE) return remoteFlag(() => callConsole("DELETE", "company/byok"));
+  patchCompany(companyId, (c) => ({ ...c, byok: null }), `${nameOf(companyId)} quitó su proveedor de IA`);
+  return true;
+};
+
+export const saveRules = async (companyId: string, rules: Rules, limits: Limits): Promise<boolean> => {
+  if (REMOTE) {
+    return remoteFlag(() =>
+      callConsole("PUT", "company/rules", {
+        rules: {
+          only_my_business: rules.onlyMyBusiness,
+          no_prices: rules.noPrices,
+          handoff: rules.handoff,
+          hide_personal_data: rules.hidePersonalData,
+          extra: rules.extra,
+        },
+        limits: limitsBody(limits),
+      }),
+    );
+  }
+  patchCompany(
+    companyId,
+    (c) => ({
+      ...c,
+      rules,
+      limits: { rpm: Math.min(limits.rpm, c.cap.rpm), monthlyTokens: Math.min(limits.monthlyTokens, c.cap.monthlyTokens) },
+    }),
+    `${nameOf(companyId)} actualizó sus reglas y límites`,
+  );
+  return true;
+};
+
+/** A rejected company fixes its data and asks again. */
+export const resubmitCompany = async (companyId: string): Promise<boolean> => {
+  if (REMOTE) return remoteFlag(() => callConsole("POST", "company/resubmit", {}));
+  patchCompany(companyId, (c) => ({ ...c, status: "pending", reason: undefined, decidedAt: undefined }), `${nameOf(companyId)} pidió revisión otra vez`);
+  return true;
+};
 
 /** The company edits its own name and website. The sign-in email is not editable here. */
-export const saveProfile = (v: { name: string; domain: string }): Promise<boolean> => flag(() => callConsole("PUT", "company/profile", v));
-
-export const resubmitCompany = (): Promise<boolean> => flag(() => callConsole("POST", "company/resubmit", {}));
+export const saveProfile = async (companyId: string, v: { name: string; domain: string }): Promise<boolean> => {
+  if (REMOTE) return remoteFlag(() => callConsole("PUT", "company/profile", v));
+  patchCompany(companyId, (c) => ({ ...c, name: v.name, domain: v.domain }), `${nameOf(companyId)} actualizó su perfil`);
+  return true;
+};

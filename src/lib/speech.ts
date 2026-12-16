@@ -271,11 +271,20 @@ function playMeasured(url: string, opts: SpeakOptions, revoke: boolean): SpeakHa
     const ctx = audioCtx;
     const delayMs = () => ((ctx.outputLatency || 0) + (ctx.baseLatency || 0)) * 1000;
     const queue: { t: number; v: number }[] = [];
+    let shape = 0.5;
     const tick = () => {
       analyser.getByteFrequencyData(bins);
       let sum = 0;
       for (let i = lo; i <= hi; i++) sum += bins[i];
       const energy = sum / (hi - lo + 1) / 255;
+      // where the energy sits in the speech band tells the vowel: low = round (o, u), high = wide (e, i)
+      let weighted = 0;
+      for (let i = lo; i <= hi; i++) weighted += bins[i] * i * hz;
+      if (sum > 0) {
+        const centroid = weighted / sum;
+        shape += ((Math.min(1, Math.max(0, (centroid - 600) / 1500))) - shape) * 0.25;
+        voiceLevel.setShape(shape);
+      }
       // gate + gentle curve: pauses close the mouth, syllables open it
       const v = Math.min(1, Math.max(0, (energy - 0.12) * 1.7));
       const now = performance.now();

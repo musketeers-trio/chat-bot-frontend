@@ -50,7 +50,7 @@ describe("the lists stay in step with the app's own", () => {
     for (const h of HEADER_IDS) assert.ok(settings.includes(`"${h}"`), h);
     for (const t of TONE_IDS) assert.ok(settings.includes(`"${t}"`), t);
     for (const s of SEASON_IDS) assert.ok(season.includes(`"${s}"`), s);
-    assert.equal(COSTUMES.length, 8);
+    assert.equal(COSTUMES.length, 9);
   });
 });
 
