@@ -136,7 +136,7 @@ function Rig({ lay, cam, reduced, cmd, live, px }: { lay: Layout; cam: MutableRe
     invalidate();
   }, [lay, cam, invalidate]);
 
-  // Mouse and touch: drag moves the scene, right-drag or Shift-drag turns it, the wheel and a pinch zoom.
+  // Mouse and touch: drag turns the scene all the way round (360°), right-drag or Shift-drag moves it, the wheel and a pinch zoom.
   useEffect(() => {
     const el = gl.domElement;
     const c = cam.current;
@@ -181,7 +181,7 @@ function Rig({ lay, cam, reduced, cmd, live, px }: { lay: Layout; cam: MutableRe
         const dy = e.clientY - p.y;
         if (mode === "turn") {
           c.spin(-dx * 0.008);
-          c.polar = Math.min(1.12, Math.max(0.62, c.polar + dy * 0.004));
+          c.polar = Math.min(1.25, Math.max(0.5, c.polar + dy * 0.004));
         } else panBy(dx, dy);
         invalidate();
       }
@@ -201,7 +201,7 @@ function Rig({ lay, cam, reduced, cmd, live, px }: { lay: Layout; cam: MutableRe
         c.moved = false;
         sx = e.clientX;
         sy = e.clientY;
-        mode = e.button === 2 || e.button === 1 || e.shiftKey ? "turn" : "pan";
+        mode = e.button === 2 || e.button === 1 || e.shiftKey ? "pan" : "turn";
         window.addEventListener("pointermove", move);
         window.addEventListener("pointerup", up);
         window.addEventListener("pointercancel", up);

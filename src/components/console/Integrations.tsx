@@ -61,6 +61,7 @@ import { ConfirmDialog, DangerBtn, Field, fmtAgo, fmtDate } from "./ui";
 type Go = (s: "conocimiento" | "reglas" | "logs") => void;
 type Pane =
   | { kind: "keys" }
+  | { kind: "newapp" }
   | { kind: "ia"; provider?: Provider }
   | { kind: "code" }
   | { kind: "skills"; create?: boolean; editId?: string; preset?: string }
@@ -333,7 +334,7 @@ export function Integrations({
         tone: TONE.app,
         ghost: !key,
         state: key ? (test.state === "ok" ? "live" : test.state === "fail" ? "warn" : undefined) : undefined,
-        onClick: () => setPane({ kind: "keys" }),
+        onClick: () => setPane({ kind: key ? "keys" : "newapp" }),
         label: key ? `App ${key.label}: sus keys` : "Crear tu primera app",
       });
       nodes.push({
@@ -562,7 +563,7 @@ export function Integrations({
 
   const ALL_SKILLS = { id: "*", slug: "todas las skills", description: "", enabled: true } as unknown as Skill;
   const paneSkill = pane?.kind === "skillrules" ? (pane.skillId === "*" ? ALL_SKILLS : skills.find((s) => s.id === pane.skillId)) : undefined;
-  const view = !pane
+  const view = !pane || pane.kind === "newapp"
     ? null
     : pane.kind === "keys"
       ? {
@@ -571,7 +572,7 @@ export function Integrations({
           icon: <IconKey size={22} />,
           tone: TONE.app,
           body: (
-            <KeysPanel c={c} p={p} onSecret={(s) => (onSecret(s), close())} />
+            <KeysPanel c={c} p={p} onSecret={(s) => (onSecret(s), close())} bare mode="list" onNew={() => setPane({ kind: "newapp" })} />
           ),
         }
       : pane.kind === "ia"
@@ -652,7 +653,7 @@ export function Integrations({
         ? `${keys.length} ${keys.length === 1 ? "activa" : "activas"}`
         : "Paso 1",
       done: done.keys,
-      onClick: () => setPane({ kind: "keys" }),
+      onClick: () => setPane({ kind: done.keys ? "keys" : "newapp" }),
     },
     {
       id: "ai",
@@ -831,7 +832,7 @@ export function Integrations({
                   sub: "Ponle nombre y crea su key",
                   icon: <IconKey size={18} />,
                   tone: TONE.app,
-                  onPick: () => setPane({ kind: "keys" }),
+                  onPick: () => setPane({ kind: "newapp" }),
                 },
                 {
                   id: "code",
@@ -921,7 +922,7 @@ export function Integrations({
         />
         {wide && (
           <aside className="fdock sheet glass" aria-label="Inspector">
-            {view && pane?.kind !== "keys" ? (
+            {view ? (
               <DockFrame
                 key={pane?.kind}
                 title={view.title}
@@ -945,12 +946,12 @@ export function Integrations({
         )}
       </div>
 
-      {pane?.kind === "keys" && (
-        <Modal title="Tus apps" subtitle="Crea una app nueva y copia o elimina las keys de las que ya tienes." onClose={close} labelId="apps-title">
-          <KeysPanel c={c} p={p} onSecret={(s) => (onSecret(s), close())} bare />
+      {pane?.kind === "newapp" && (
+        <Modal title="Nueva app" subtitle="Ponle logo y nombre. Después recibes su key, que se muestra completa una sola vez." onClose={close} labelId="apps-title">
+          <KeysPanel c={c} p={p} onSecret={(s) => (onSecret(s), close())} bare mode="create" />
         </Modal>
       )}
-      {!wide && view && pane?.kind !== "keys" && (
+      {!wide && view && (
         <SheetFrame
           title={view.title}
           sub={view.sub}
@@ -1028,10 +1029,14 @@ function KeysPanel({
   p,
   onSecret,
   bare,
+  mode = "both",
+  onNew,
 }: {
   c: CompanyT;
   p: Platform;
   bare?: boolean;
+  mode?: "both" | "create" | "list";
+  onNew?: () => void;
   onSecret: (s: { secret: string; label: string }) => void;
 }) {
   const ks = keysOf(p, c.id);
@@ -1056,6 +1061,12 @@ function KeysPanel({
           </p>
         </>
       )}
+      {mode === "list" && onNew && (
+        <button type="button" className="cbtn cbtn--primary glass-pill w-full justify-center" onClick={onNew}>
+          + Nueva app
+        </button>
+      )}
+      {mode !== "list" && (
       <form
         className="mt-4 flex flex-col gap-3"
         onSubmit={(e) => {
@@ -1097,16 +1108,6 @@ function KeysPanel({
             im.src = url;
           }}
         />
-        <label className="flex flex-col gap-1.5 text-sm font-medium" htmlFor="newapp-name">
-          Nombre de la app
-          <input
-            id="newapp-name"
-            placeholder="Ej. Producción"
-            className="input !py-2.5"
-            value={label}
-            onChange={(e) => setLabel(e.target.value)}
-          />
-        </label>
         <div className="flex items-center gap-3">
           <button
             type="button"
@@ -1132,6 +1133,16 @@ function KeysPanel({
             )}
           </div>
         </div>
+        <label className="flex flex-col gap-1.5 text-sm font-medium" htmlFor="newapp-name">
+          Nombre de la app
+          <input
+            id="newapp-name"
+            placeholder="Ej. Producción"
+            className="input !py-2.5"
+            value={label}
+            onChange={(e) => setLabel(e.target.value)}
+          />
+        </label>
         <button
           className="cbtn cbtn--primary glass-pill w-full justify-center"
           type="submit"
@@ -1140,12 +1151,13 @@ function KeysPanel({
           Crear app
         </button>
       </form>
-      {logoErr && (
+      )}
+      {mode !== "list" && logoErr && (
         <p role="alert" className="mt-2 text-sm" style={{ color: "var(--danger, #e5484d)" }}>
           {logoErr}
         </p>
       )}
-      {ks.length > 0 && (
+      {mode !== "create" && ks.length > 0 && (
         <div className="kfilter" role="tablist" aria-label="Filtrar keys">
           {(
             [
@@ -1160,7 +1172,7 @@ function KeysPanel({
           ))}
         </div>
       )}
-      <div className="mt-2">
+      {mode !== "create" && <div className="mt-2">
         {ks.length === 0 && <p className="py-6 text-center text-sm text-muted">Aún no tienes keys.</p>}
         {ks.length > 0 && shown.length === 0 && <p className="py-6 text-center text-sm text-muted">{show === "active" ? "No tienes keys activas." : "No tienes keys revocadas."}</p>}
         {shown.map((k) => (
@@ -1174,7 +1186,7 @@ function KeysPanel({
               )}
           </KeyRow>
         ))}
-      </div>
+      </div>}
       {sureId && (
         <ConfirmDialog
           title={`¿Revocar la key «${ks.find((k) => k.id === sureId)?.label ?? ""}»?`}
