@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { goToPanel } from "@/lib/panel-nav";
+import { goToPanel, onPanelGo } from "@/lib/panel-nav";
 import { COSTUMES } from "@/lib/costumes";
 import { addFromCatalog, addUploaded, detectEmotion, EMOTION_IDS, EMOTIONS, emotionReady, faceFor, FRAME_IDS, FRAMES, framesFor, generateEmotionImage, generateFrameImage, imageFromFile, MAX_AVATARS, removeAvatar, saveAvatar, useAvatars, type Anim, type Avatar, type EmotionCfg, type EmotionId, type FrameId } from "@/lib/avatars";
+import { useDots } from "@/lib/dots";
 import { Character } from "../character/Character";
 import { startTalkingEnvelope } from "@/lib/voice-level";
 import { FrameStack, FxFace, LiveFace } from "./AvatarFx";
-import { Field, Switch } from "./ui";
+import { ConfirmDialog, Crumbs, DangerBtn, Field, Switch } from "./ui";
 
 /** One avatar in one emotion: an uploaded image, or the Orb with its matching mood. */
 export function AvatarView({ avatar, emotion = "neutral", size = 96, live = false, speaking = false }: { avatar: Avatar | undefined; emotion?: EmotionId; size?: number; live?: boolean; speaking?: boolean }) {
@@ -57,127 +58,135 @@ export function MiniSwitch({ checked, onChange, label }: { checked: boolean; onC
  */
 export function Avatars({ companyId, canOpenDots = false }: { companyId: string; canOpenDots?: boolean }) {
   const avatars = useAvatars(companyId);
-  const [selId, setSelId] = useState("");
-  const [adding, setAdding] = useState(false);
-  const [edit, setEdit] = useState<Edit | null>(null); // unsaved changes of the selected avatar
-  const [pending, setPending] = useState<string | null>(null); // avatar the person tried to open with unsaved changes
+  const dots = useDots(companyId);
+  const [mode, setMode] = useState<string | null>(null); // null = the list, "new" = creating, else the id being edited
+  const [edit, setEdit] = useState<Edit | null>(null); // unsaved changes of the open avatar
   const [flash, setFlash] = useState("");
   const [error, setError] = useState("");
+  const [askLeave, setAskLeave] = useState(false);
+  useEffect(() => onPanelGo("avatares", () => (setMode(null), setEdit(null), setAskLeave(false))), []); // tapping "Avatares" in the sidebar goes back to the list
 
-  const sel = avatars.find((a) => a.id === selId) ?? avatars[0];
+  const sel = mode && mode !== "new" ? avatars.find((a) => a.id === mode) : undefined;
   const draft: Edit | null = sel ? (edit && edit.id === sel.id ? edit : editOf(sel)) : null;
   const dirty = !!(sel && draft && !same(draft, editOf(sel)));
-  const full = avatars.length >= MAX_AVATARS;
 
-  function open(id: string) {
-    if (id === sel?.id) return;
-    if (dirty) return setPending(id);
-    setSelId(id);
-    setEdit(null);
-    setFlash("");
-    setError("");
-  }
+  const goList = () => (setMode(null), setEdit(null), setFlash(""), setError(""), setAskLeave(false));
+  const back = () => (dirty ? setAskLeave(true) : goList());
+  const openAvatar = (id: string) => (setMode(id), setEdit(null), setFlash(""), setError(""));
 
-  function save(thenOpen?: string) {
+  function save() {
     if (!sel || !draft) return;
     const r = saveAvatar(companyId, sel.id, draft);
     if (!r.ok) return setError(r.message);
     setError("");
     setEdit(null);
-    setPending(null);
-    if (thenOpen) {
-      setSelId(thenOpen);
-      setFlash("");
-    } else setFlash("Guardado");
+    setFlash("Guardado.");
   }
 
-  function discard(thenOpen?: string) {
-    setEdit(null);
-    setError("");
-    setPending(null);
-    if (thenOpen) setSelId(thenOpen);
+  if (mode === "new") {
+    return (
+      <div className="dted" aria-label="Nuevo avatar">
+        <header className="dted__head">
+          <div className="dted__crumbs">
+            <button type="button" className="dted__back" onClick={goList}>
+              ← Volver a Avatares
+            </button>
+            <Crumbs items={[{ label: "Inicio", onClick: () => goToPanel({ s: "resumen" }) }, { label: "Avatares", onClick: goList }, { label: "Nuevo avatar" }]} />
+          </div>
+          <h2 className="dted__title">Nuevo avatar</h2>
+        </header>
+        <div className="dted__main avnew">
+          <Create companyId={companyId} onCreated={openAvatar} />
+        </div>
+      </div>
+    );
   }
 
-  const created = (id: string) => {
-    setAdding(false);
-    setSelId(id);
-    setEdit(null);
-    setFlash("");
-  };
+  if (sel && draft) {
+    return (
+      <>
+        <Editor
+          key={sel.id}
+          companyId={companyId}
+          saved={sel}
+          draft={draft}
+          dirty={dirty}
+          flash={flash}
+          error={error}
+          onChange={(e) => (setEdit(e), setFlash(""), setError(""))}
+          onPatch={(fn) => (setEdit((prev) => fn(prev && prev.id === sel.id ? prev : editOf(sel))), setFlash(""), setError(""))}
+          onSave={save}
+          onDiscard={() => (setEdit(null), setError(""))}
+          onDeleted={goList}
+          onOpenDots={canOpenDots ? () => goToPanel({ s: "dots" }) : undefined}
+          onBack={back}
+        />
+        {askLeave && (
+          <ConfirmDialog
+            title="¿Salir sin guardar?"
+            effects={[`Los cambios que hiciste en «${sel.name}» se pierden.`]}
+            reversible="No se pueden recuperar. Si quieres conservarlos, vuelve y pulsa «Guardar cambios»."
+            confirmLabel="Salir sin guardar"
+            onCancel={() => setAskLeave(false)}
+            onConfirm={goList}
+          />
+        )}
+      </>
+    );
+  }
 
   return (
-    <div className="grid gap-5">
-      <section className="glass panel" aria-label="Avatares">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="min-w-0 flex-1">
-            <h2 className="text-lg font-semibold">Avatares</h2>
-            <p className="mt-1 max-w-2xl text-sm text-muted">El avatar es la cara de tus Dots. Crea uno, decide cómo se ve cuando está contento, molesto o pensativo, y guarda. Luego lo eliges en el Dot que quieras.</p>
-          </div>
-          <button className="cbtn cbtn--primary glass-pill" onClick={() => setAdding((v) => !v)} aria-expanded={adding} disabled={full && !adding}>
-            {adding ? "Cerrar" : "Nuevo avatar"}
-          </button>
+    <section className="dtlist" aria-label="Avatares">
+      <header className="dthead">
+        <div className="min-w-0 flex-1">
+          <p className="dthead__sub">La cara de tus Dots. Crea uno, decide cómo se ve en cada emoción y guarda; luego lo eliges en el Dot que quieras.</p>
         </div>
-        {full && !adding && <p className="mt-3 text-sm text-muted">Llegaste al máximo de {MAX_AVATARS} avatares. Borra uno para crear otro.</p>}
-        {adding && <Create companyId={companyId} onCreated={created} />}
-      </section>
-
-      {avatars.length === 0 ? (
-        !adding && (
-          <section className="glass panel text-center" aria-label="Sin avatares">
-            <p className="text-[15px] font-medium">Aún no tienes avatares</p>
-            <p className="mt-1 text-sm text-muted">Empieza con uno del catálogo o sube la imagen de tu marca.</p>
-            <button className="cbtn cbtn--primary glass-pill mt-4" onClick={() => setAdding(true)}>
-              Crear el primero
+        <span className="dthead__count tabular-nums" aria-label={`${avatars.length} de ${MAX_AVATARS} avatares`}>
+          {avatars.length}/{MAX_AVATARS}
+        </span>
+        <button type="button" className="cbtn cbtn--primary glass-pill" onClick={() => setMode("new")} disabled={avatars.length >= MAX_AVATARS}>
+          + Nuevo avatar
+        </button>
+      </header>
+      <ul className="dtgrid avgrid">
+        {avatars.map((a) => {
+          const used = dots.filter((d) => d.avatarId === a.id).length;
+          const faces = EMOTION_IDS.filter((e) => a.emotions[e].enabled).length;
+          return (
+            <li key={a.id} className="dtcard">
+              <button type="button" className="dtcard__main" onClick={() => openAvatar(a.id)} aria-label={`Editar ${a.name}`}>
+                <span className="dtcard__stage avcard__stage">
+                  <AvatarView avatar={a} size={84} />
+                </span>
+                <span className="dtcard__body">
+                  <span className="dtcard__name">{a.name}</span>
+                  <span className="dtcard__meta">{a.source === "subido" ? "Imagen propia" : "Del catálogo"}</span>
+                  <span className="dtcard__chips">
+                    <span>{faces} {faces === 1 ? "emoción" : "emociones"}</span>
+                    {a.anim && Object.keys(a.anim).length > 0 && <span>Animado</span>}
+                  </span>
+                </span>
+              </button>
+              <div className="dtcard__foot">
+                <span className="dtcard__state" data-on={used > 0}>
+                  <i aria-hidden />
+                  {used > 0 ? `En ${used} ${used === 1 ? "Dot" : "Dots"}` : "Sin usar"}
+                </span>
+              </div>
+            </li>
+          );
+        })}
+        {avatars.length < MAX_AVATARS && (
+          <li>
+            <button type="button" className="dtnew" onClick={() => setMode("new")}>
+              <span className="dtnew__plus" aria-hidden>+</span>
+              <b>{avatars.length === 0 ? "Crea tu primer avatar" : "Nuevo avatar"}</b>
+              <small>{avatars.length === 0 ? "Elige uno del catálogo o sube la imagen de tu marca." : "Del catálogo o con la imagen de tu marca."}</small>
             </button>
-          </section>
-        )
-      ) : (
-        <div className="grid items-start gap-5 lg:grid-cols-[240px_minmax(0,1fr)]">
-          <nav className="glass panel !p-3 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto" aria-label="Mis avatares">
-            <p className="px-2 pb-2 text-xs font-medium uppercase tracking-wide text-subtle">
-              Mis avatares · {avatars.length}/{MAX_AVATARS}
-            </p>
-            <ul className="grid gap-1.5">
-              {avatars.map((a) => (
-                <li key={a.id}>
-                  <button
-                    onClick={() => open(a.id)}
-                    aria-current={sel?.id === a.id ? "true" : undefined}
-                    className="flex w-full items-center gap-3 rounded-2xl border border-transparent px-2 py-2 text-left transition hover:bg-[var(--glass-strong)] aria-[current=true]:border-[var(--accent)] aria-[current=true]:bg-[var(--glass-strong)]"
-                  >
-                    <AvatarView avatar={a} size={44} />
-                    <span className="min-w-0">
-                      <span className="block truncate text-[14.5px] font-medium">{a.name}</span>
-                      <span className="block text-xs text-subtle">{a.source === "subido" ? "Imagen propia" : "Catálogo"}</span>
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </nav>
-
-          {sel && draft && (
-            <Editor
-              key={sel.id}
-              companyId={companyId}
-              saved={sel}
-              draft={draft}
-              dirty={dirty}
-              flash={flash}
-              error={error}
-              onChange={(e) => (setEdit(e), setFlash(""), setError(""))}
-              onPatch={(fn) => (setEdit((prev) => fn(prev && prev.id === sel.id ? prev : editOf(sel))), setFlash(""), setError(""))}
-              onSave={() => save()}
-              onDiscard={() => discard()}
-              onDeleted={() => (setSelId(""), setEdit(null))}
-              onOpenDots={canOpenDots ? () => goToPanel({ s: "dots" }) : undefined}
-              pending={pending ? avatars.find((a) => a.id === pending)?.name : undefined}
-              onPending={{ save: () => save(pending ?? undefined), discard: () => discard(pending ?? undefined), stay: () => setPending(null) }}
-            />
-          )}
-        </div>
-      )}
-    </div>
+          </li>
+        )}
+      </ul>
+    </section>
   );
 }
 
@@ -284,8 +293,7 @@ function Editor({
   onDiscard,
   onDeleted,
   onOpenDots,
-  pending,
-  onPending,
+  onBack,
 }: {
   companyId: string;
   saved: Avatar;
@@ -299,8 +307,7 @@ function Editor({
   onDiscard: () => void;
   onDeleted: () => void;
   onOpenDots?: () => void;
-  pending?: string;
-  onPending: { save: () => void; discard: () => void; stay: () => void };
+  onBack: () => void;
 }) {
   const [msg, setMsg] = useState("");
   const [forced, setForced] = useState<EmotionId | null>(null);
@@ -318,6 +325,8 @@ function Editor({
     };
   }, [talking]);
   const [asking, setAsking] = useState(false);
+  const [tab, setTab] = useState<"emociones" | "cara" | "animacion">("emociones");
+  const [openE, setOpenE] = useState<EmotionId | null>(null);
   const [upError, setUpError] = useState("");
   const [busy, setBusy] = useState<EmotionId | null>(null); // the emotion being drawn by the AI
   const [genErr, setGenErr] = useState("");
@@ -388,96 +397,51 @@ function Editor({
     setE(e, { image: img.data });
   }
 
+  const tabs = [["emociones", "Emociones"], ...(saved.source === "subido" ? ([["cara", "Imagen"], ["animacion", "Animación"]] as const) : [])] as const;
+  const title = draft.name.trim() || saved.name;
+
   return (
-    <section className="glass panel grid gap-6" aria-label={`Editar ${saved.name}`}>
-      {pending && (
-        <div role="alertdialog" aria-label="Cambios sin guardar" className="rounded-2xl border border-[var(--accent)] p-4">
-          <p className="text-sm font-medium">Tienes cambios sin guardar en {saved.name}. ¿Qué hacemos antes de abrir {pending}?</p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button className="cbtn cbtn--primary glass-pill !h-9 !px-4 !text-sm" onClick={onPending.save} disabled={!nameOk}>
-              Guardar y abrir
-            </button>
-            <button className="cbtn !h-9 !px-4 !text-sm" onClick={onPending.discard}>
-              Descartar cambios
-            </button>
-            <button className="cbtn !h-9 !px-4 !text-sm" onClick={onPending.stay}>
-              Seguir editando
-            </button>
-          </div>
+    <div className="dted" aria-label={`Editar ${saved.name}`}>
+      <header className="dted__head">
+        <div className="dted__crumbs">
+          <button type="button" className="dted__back" onClick={onBack}>
+            ← Volver a Avatares
+          </button>
+          <Crumbs items={[{ label: "Inicio", onClick: () => goToPanel({ s: "resumen" }) }, { label: "Avatares", onClick: onBack }, { label: title }]} />
         </div>
-      )}
-
-      <div className="flex flex-wrap items-end gap-3">
-        {saved.source === "subido" && (
-          <div className="flex items-center gap-3 rounded-2xl border border-line px-3 py-2">
-            {draft.image && (
-              // eslint-disable-next-line @next/next/no-img-element -- a small data URL the company uploaded
-              <img src={draft.image} alt="Imagen base" className="size-12 rounded-xl object-contain" />
-            )}
-            <label className="cbtn !h-9 !px-4 !text-sm cursor-pointer" data-tip="Reemplaza la imagen base por otra PNG; se aplica al guardar" data-tip-pos="top">
-              Cambiar imagen
-              <input type="file" accept={ACCEPT} className="sr-only" onChange={(ev) => (void replaceBase(ev.target.files?.[0]), (ev.target.value = ""))} />
-            </label>
+        <h2 className="dted__title">{title}</h2>
+        {tabs.length > 1 && (
+          <div role="tablist" aria-label="Qué editar" className="ktabs">
+            {tabs.map(([id, label]) => (
+              <button key={id} type="button" role="tab" aria-selected={tab === id} className="ktab" onClick={() => setTab(id)}>
+                {label}
+                {id === "emociones" && missing.length > 0 && <i className="avtabs__dot" aria-label={`faltan ${missing.length} caras`} />}
+              </button>
+            ))}
           </div>
         )}
-        <div className="min-w-[220px] flex-1">
-          <Field label="Nombre">{({ id }) => <input id={id} className="input !py-2.5" maxLength={40} value={draft.name} onChange={(e) => onChange({ ...draft, name: e.target.value })} />}</Field>
-        </div>
-        {onOpenDots && (
-          <button className="cbtn !h-10 !px-4 !text-sm" onClick={onOpenDots} data-tip="Elige este avatar dentro de un Dot" data-tip-pos="top">
-            Usarlo en un Dot
-          </button>
-        )}
-        {asking ? (
-          <span className="flex flex-wrap items-center gap-2">
-            <span className="text-sm text-muted">Los Dots que lo usan quedarán sin avatar.</span>
-            <button className="cbtn !h-10 !px-4 !text-sm" onClick={() => (removeAvatar(companyId, saved.id), onDeleted())}>
-              Sí, borrar
-            </button>
-            <button className="cbtn !h-10 !px-4 !text-sm" onClick={() => setAsking(false)}>
-              Cancelar
-            </button>
-          </span>
-        ) : (
-          <button className="cbtn !h-10 !px-4 !text-sm" onClick={() => setAsking(true)}>
-            Borrar avatar
-          </button>
-        )}
-      </div>
+      </header>
 
+      <div className="dted__cols">
+        <div className="dted__main">
+          <div className="dtsec avdetail">
+            <div className="avname">
+              <div className="min-w-[150px] flex-1">
+                <Field label="Nombre">{({ id }) => <input id={id} className="input !py-2.5" maxLength={40} value={draft.name} onChange={(e) => onChange({ ...draft, name: e.target.value })} />}</Field>
+              </div>
+              {onOpenDots && (
+                <button type="button" className="cbtn" onClick={onOpenDots} data-tip="Elige este avatar dentro de un Dot" data-tip-pos="top">
+                  Usarlo en un Dot
+                </button>
+              )}
+            </div>
       {upError && (
         <p role="alert" className="-mt-3 text-sm text-[var(--danger,#e11d48)]">
           {upError}
         </p>
       )}
-
-      <div className="grid gap-6 xl:grid-cols-[260px_minmax(0,1fr)]">
-        <div className="grid content-start justify-items-center gap-3 self-start rounded-2xl border border-line p-4 xl:sticky xl:top-4 xl:max-h-[calc(100dvh-2rem)] xl:overflow-y-auto">
-          <h3 className="text-sm font-semibold">Así se ve</h3>
-          <AvatarView avatar={view} emotion={shown} size={132} live speaking={talking} />
-          <p className="text-sm font-medium" role="status">
-            {EMOTIONS[shown].label}
-          </p>
-          <button type="button" className="cbtn !h-8 !px-3.5 !text-[13px]" aria-pressed={talking} onClick={() => setTalking((v) => !v)} data-tip="Mira cómo se mueve cuando habla; sigue el cursor y respira" data-tip-pos="top">
-            {talking ? "Hablando…" : "Hacerlo hablar"}
-          </button>
-          <Field label="Escribe como un cliente" hint="Verás qué cara pone según lo que diga.">
-            {({ id, describedBy }) => <input id={id} aria-describedby={describedBy} className="input !py-2" value={msg} onChange={(e) => (setMsg(e.target.value), setForced(null))} placeholder="Gracias, es urgente…" />}
-          </Field>
-          <div className="w-full">
-            <p className="mb-1.5 text-center text-xs text-subtle">o míralo en una emoción</p>
-            <div className="flex flex-wrap justify-center gap-1.5" role="group" aria-label="Ver una emoción">
-              {EMOTION_IDS.filter((e) => draft.emotions[e].enabled).map((e) => (
-                <button key={e} aria-pressed={forced === e} onClick={() => setForced(forced === e ? null : e)} className="rounded-full border border-line px-2.5 py-1 text-xs transition hover:bg-[var(--glass-strong)] aria-pressed:border-[var(--accent)] aria-pressed:font-medium">
-                  {EMOTIONS[e].label}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-
         <div className="grid content-start gap-3">
-          {saved.source === "subido" && (
+          {tab === "animacion" && saved.source === "subido" && (
             <div className="rounded-2xl border border-line px-4 py-3">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                 <div className="min-w-0 flex-1">
@@ -528,11 +492,11 @@ function Editor({
               )}
             </div>
           )}
+          {tab === "emociones" && (<>
           <div>
             <h3 className="text-[15px] font-semibold">Emociones</h3>
-            <p className="mt-1 text-sm text-muted">Activa las que quieras. Cuando el cliente escribe alguna de sus palabras, el avatar cambia de cara. Si ninguna coincide, se ve neutral.</p>
+            <p className="mt-1 text-sm text-muted">Activa las que quieras. Si ninguna coincide con lo que escribe el cliente, se ve neutral.</p>
           </div>
-          {saved.source === "subido" && <MoodPick value={draft.baseMood} onChange={(m) => onChange({ ...draft, baseMood: m })} />}
           {saved.source === "subido" && (missing.length > 0 || busy || genErr) && (
             <div role="note" className="rounded-2xl border border-[#f59e0b] bg-[rgba(245,158,11,0.08)] px-4 py-2.5 text-sm">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -565,22 +529,14 @@ function Editor({
               )}
             </div>
           )}
-          {saved.source === "subido" && (
-            <Switch
-              checked={draft.auto}
-              onChange={(v) => onChange({ ...draft, auto: v })}
-              label="Adaptar mi imagen a cada emoción"
-              hint="Solo si tu imagen tiene cara neutral: el sistema cambia el color y el movimiento y añade detalles (brillos, una lágrima…). No cambia la cara del personaje."
-            />
-          )}
-          {saved.source === "catalogo" && <p className="rounded-2xl border border-line px-4 py-3 text-sm text-muted">Este avatar del catálogo solo tiene tres caras: feliz, molesto/triste y neutral. Para dar una imagen distinta a cada emoción, sube la tuya con &ldquo;Nuevo avatar&rdquo;.</p>}
+          {saved.source === "catalogo" && <p className="rounded-xl bg-[color-mix(in_oklab,var(--fg)_5%,transparent)] px-3 py-2 text-[13px] text-muted">Catálogo: 3 caras (feliz, molesto/triste, neutral). Sube tu imagen para tener una por emoción.</p>}
           <ul className="grid gap-2">
             {EMOTION_IDS.map((e) => {
               const c = draft.emotions[e];
               return (
                 <li key={e} className="rounded-2xl border border-line px-4 py-3" data-off={!c.enabled || undefined}>
                   <div className="flex flex-wrap items-center gap-3">
-                    <button className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => setForced(e)} aria-label={`Ver ${EMOTIONS[e].label}`}>
+                    <button type="button" className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => (setForced(e), c.enabled && setOpenE(openE === e ? null : e))} aria-expanded={c.enabled ? openE === e : undefined} aria-label={`Ver ${EMOTIONS[e].label}`}>
                       <AvatarView avatar={view} emotion={e} size={40} />
                       <span className="min-w-0">
                         <span className="block text-[15px] font-semibold">{EMOTIONS[e].label}</span>
@@ -591,17 +547,18 @@ function Editor({
                           </span>
                         )}
                       </span>
+                      {c.enabled && (e !== "neutral" || saved.source === "subido") && <span className="avchev" data-open={openE === e || undefined} aria-hidden>›</span>}
                     </button>
                     {e === "neutral" ? <span className="text-sm text-muted">Siempre activa</span> : <MiniSwitch checked={c.enabled} onChange={(v) => setE(e, { enabled: v })} label={`Usar ${EMOTIONS[e].label}`} />}
                   </div>
-                  {c.enabled && e !== "neutral" && (
+                  {c.enabled && openE === e && e !== "neutral" && (
                     <div className="mt-3">
                       <Field label="Palabras que la activan" hint="Separadas por comas. No importan mayúsculas ni tildes.">
                         {({ id, describedBy }) => <input id={id} aria-describedby={describedBy} className="input !py-2" maxLength={300} value={c.triggers} onChange={(ev) => setE(e, { triggers: ev.target.value })} />}
                       </Field>
                     </div>
                   )}
-                  {c.enabled && saved.source === "subido" && (
+                  {c.enabled && openE === e && saved.source === "subido" && (
                     <div className="mt-3 flex flex-wrap items-center gap-3">
                       {c.image && (
                         // eslint-disable-next-line @next/next/no-img-element -- a small data URL the company uploaded
@@ -629,32 +586,91 @@ function Editor({
               );
             })}
           </ul>
-        </div>
-      </div>
-
-      {/* A small floating pill: calm when everything is saved, and it grows the buttons only when there is something to save */}
-      <div className="pointer-events-none sticky bottom-4 z-10 flex justify-center">
-        <div
-          role="group"
-          aria-label="Guardar"
-          className="pointer-events-auto flex max-w-full items-center gap-3 rounded-full border border-[var(--glass-border)] bg-[var(--glass-strong)] py-1.5 pl-4 pr-1.5 shadow-[0_18px_40px_-16px_rgba(10,20,48,0.5),inset_0_1px_0_var(--glass-edge)] backdrop-blur-2xl transition-all"
-        >
-          <span aria-hidden className="size-2 flex-none rounded-full transition-colors" style={{ background: error ? "#e11d48" : dirty ? "#f59e0b" : "#22c55e", boxShadow: `0 0 0 4px ${error ? "rgba(225,29,72,.16)" : dirty ? "rgba(245,158,11,.18)" : "rgba(34,197,94,.16)"}` }} />
-          <p className={`min-w-0 text-sm ${dirty || error ? "font-medium" : "text-muted"} ${dirty ? "" : "pr-3"}`} role="status">
-            {error || (dirty ? (nameOk ? "Cambios sin guardar" : "Ponle un nombre de al menos 2 letras") : flash || "Todo guardado")}
-          </p>
-          {dirty && (
-            <>
-              <button className="rounded-full px-3 py-2 text-sm text-muted transition hover:text-[var(--fg)]" onClick={onDiscard}>
-                Descartar
-              </button>
-              <button className="cbtn cbtn--primary glass-pill !h-10 !px-5" onClick={onSave} disabled={!nameOk}>
-                Guardar
-              </button>
-            </>
+          </>)}
+          {tab === "cara" && saved.source === "subido" && (
+            <div className="grid gap-4">
+        {saved.source === "subido" && (
+          <div className="flex items-center gap-3 rounded-2xl border border-line px-3 py-3">
+            {draft.image && (
+              // eslint-disable-next-line @next/next/no-img-element -- a small data URL the company uploaded
+              <img src={draft.image} alt="Imagen base" className="size-12 rounded-xl object-contain" />
+            )}
+            <label className="cbtn !h-9 !px-4 !text-sm cursor-pointer" data-tip="Reemplaza la imagen base por otra PNG; se aplica al guardar" data-tip-pos="top">
+              Cambiar imagen
+              <input type="file" accept={ACCEPT} className="sr-only" onChange={(ev) => (void replaceBase(ev.target.files?.[0]), (ev.target.value = ""))} />
+            </label>
+          </div>
+        )}
+              <MoodPick value={draft.baseMood} onChange={(m) => onChange({ ...draft, baseMood: m })} />
+          {saved.source === "subido" && (
+            <Switch
+              checked={draft.auto}
+              onChange={(v) => onChange({ ...draft, auto: v })}
+              label="Adaptar mi imagen a cada emoción"
+              hint="Solo si tu imagen tiene cara neutral: el sistema cambia el color y el movimiento y añade detalles (brillos, una lágrima…). No cambia la cara del personaje."
+            />
+          )}
+            </div>
           )}
         </div>
+          </div>
+        </div>
+
+        <aside className="dted__side">
+          <section className="dtprev avprev" aria-label="Vista previa">
+            <h2>Vista previa</h2>
+            <div className="avstage__box">
+                    <AvatarView avatar={view} emotion={shown} size={220} live speaking={talking} />
+          <p className="text-sm font-medium" role="status">
+            {EMOTIONS[shown].label}
+          </p>
+          <button type="button" className="cbtn !h-8 !px-3.5 !text-[13px]" aria-pressed={talking} onClick={() => setTalking((v) => !v)} data-tip="Mira cómo se mueve cuando habla; sigue el cursor y respira" data-tip-pos="top">
+            {talking ? "Hablando…" : "Hacerlo hablar"}
+          </button>
+          <Field label="Escribe como un cliente" hint="Verás qué cara pone según lo que diga.">
+            {({ id, describedBy }) => <input id={id} aria-describedby={describedBy} className="input !py-2" value={msg} onChange={(e) => (setMsg(e.target.value), setForced(null))} placeholder="Gracias, es urgente…" />}
+          </Field>
+          <div className="w-full">
+            <p className="mb-1.5 text-center text-xs text-subtle">o míralo en una emoción</p>
+            <div className="flex flex-wrap justify-center gap-1.5" role="group" aria-label="Ver una emoción">
+              {EMOTION_IDS.filter((e) => draft.emotions[e].enabled).map((e) => (
+                <button key={e} aria-pressed={forced === e} onClick={() => setForced(forced === e ? null : e)} className="rounded-full border border-line px-2.5 py-1 text-xs transition hover:bg-[var(--glass-strong)] aria-pressed:border-[var(--accent)] aria-pressed:font-medium">
+                  {EMOTIONS[e].label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+          </section>
+        </aside>
       </div>
-    </section>
+
+      <footer className="dted__foot">
+        <p role={error ? "alert" : "status"} className="dted__msg" data-error={!!error || undefined}>
+          {error || (dirty ? (nameOk ? "Tienes cambios sin guardar." : "Ponle un nombre de al menos 2 letras.") : flash || "Todo guardado.")}
+        </p>
+        <DangerBtn className="!h-10 !px-4 !text-sm" onClick={() => setAsking(true)}>
+          Borrar avatar
+        </DangerBtn>
+        {dirty && (
+          <button type="button" className="cbtn !h-10 !px-4 !text-sm" onClick={onDiscard}>
+            Descartar
+          </button>
+        )}
+        <button type="button" className="cbtn cbtn--primary glass-pill !h-10 !px-6" onClick={onSave} disabled={!dirty || !nameOk}>
+          Guardar cambios
+        </button>
+      </footer>
+      {asking && (
+          <ConfirmDialog
+            title={`¿Borrar el avatar «${saved.name}»?`}
+            effects={["Los Dots que lo usan se quedan sin avatar y muestran el personaje de Musk.", "Se borran sus imágenes y las caras de cada emoción."]}
+            reversible="No se puede deshacer. Para recuperarlo tendrías que subir o elegir el avatar otra vez."
+            confirmLabel="Borrar avatar"
+            onCancel={() => setAsking(false)}
+            onConfirm={() => (removeAvatar(companyId, saved.id), onDeleted())}
+          />
+        )}
+    </div>
   );
 }

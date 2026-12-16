@@ -7,6 +7,10 @@ import { isEmbedPath } from "./embed-look";
 
 export type Tone = "cercano" | "profesional" | "divertido" | "calmado";
 export type HeaderStyle = "gradient" | "solid" | "none";
+/** How cards and frames feel: flat (hairline, like a tool), glass (frosted blur) or liquid (blur + light rim). */
+export type Surface = "flat" | "glass" | "liquid";
+/** Animated wallpaper behind the panel */
+export type AmbientStyle = "aurora" | "off";
 
 export type Settings = {
   /** Assistant name: fixed, it's the product ("Musk") */
@@ -19,6 +23,14 @@ export type Settings = {
   accent: string;
   /** Top of the screen: Device-Key-like gradient wash, flat tint, or neutral */
   header: HeaderStyle;
+  /** Surface style of frames and cards */
+  surface: Surface;
+  /** 0–100: how much of the brand color tints the canvas, frame and cards */
+  tint: number;
+  /** Animated liquid wallpaper (aurora) or none */
+  ambient: AmbientStyle;
+  /** 0–100: intensity of the wallpaper */
+  ambientLevel: number;
   tone: Tone;
   /** "" = server default; "browser:<name>" = a browser voice; else a provider voice id */
   voiceId: string;
@@ -41,7 +53,11 @@ export const DEFAULTS: Settings = {
   subtitle: "Escríbeme o háblame con el botón de voz. Guardo cada conversación para que la retomes cuando quieras.",
   starters: ["¿Qué puedes hacer?", "Dame una idea creativa", "Ayúdame a escribir un correo", "Resume un texto por mí"],
   accent: "#1951fc",
-  header: "gradient",
+  header: "none",
+  surface: "glass",
+  tint: 30,
+  ambient: "aurora",
+  ambientLevel: 55,
   tone: "cercano",
   voiceId: "",
   wakeWord: false,
@@ -65,6 +81,12 @@ export const ACCENTS: { label: string; hex: string }[] = [
   { label: "Turquesa", hex: "#0d9488" },
   { label: "Grafito", hex: "#334155" },
 ];
+
+export const SURFACES: Record<Surface, { label: string; hint: string }> = {
+  flat: { label: "Plano", hint: "Líneas finas, sin blur" },
+  glass: { label: "Cristal", hint: "Vidrio esmerilado" },
+  liquid: { label: "Líquido", hint: "Blur y borde de luz" },
+};
 
 export const HEADERS: Record<HeaderStyle, { label: string; hint: string }> = {
   gradient: { label: "Degradado", hint: "Color que se funde" },
@@ -92,13 +114,12 @@ function sanitize(raw: Partial<Settings>): Settings {
     if (s.costume === "burbuja") s.costume = "liquido";
     s.rev = 2;
   }
-  // rev 2: "Líquido" became the default character. Saved settings from before it
-  // still carry the old default (Burbuja), so they move to the new one once.
-  if ((raw.rev ?? 1) < 2) {
-    if (s.costume === "burbuja") s.costume = "liquido";
-    s.rev = 2;
-  }
   if (!HEX.test(s.accent)) s.accent = DEFAULTS.accent;
+  if (!["flat", "glass", "liquid"].includes(s.surface)) s.surface = DEFAULTS.surface;
+  if (!["aurora", "off"].includes(s.ambient)) s.ambient = DEFAULTS.ambient;
+  const pct = (v: unknown, d: number) => (typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.min(100, Math.round(v))) : d);
+  s.tint = pct(s.tint, DEFAULTS.tint);
+  s.ambientLevel = pct(s.ambientLevel, DEFAULTS.ambientLevel);
   s.name = DEFAULTS.name;
   if (!["auto", "navidad", "off"].includes(s.season)) s.season = DEFAULTS.season;
   if (!COSTUMES.some((c) => c.id === s.costume)) s.costume = DEFAULTS.costume; // the app's name can't be changed
@@ -343,7 +364,11 @@ export function useApplyLook() {
       root.style.setProperty(k, v);
     }
     root.dataset.header = s.header;
-  }, [s.accent, s.header]);
+    root.dataset.surface = s.surface;
+    root.dataset.ambient = s.ambient;
+    root.style.setProperty("--tint", String(s.tint / 100));
+    root.style.setProperty("--amb", String(s.ambientLevel / 100));
+  }, [s.accent, s.header, s.surface, s.ambient, s.tint, s.ambientLevel]);
   // The saved theme applies once the settings are read (before that: light, or what was picked).
   useEffect(() => {
     if (ready) document.documentElement.dataset.theme = s.theme;

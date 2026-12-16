@@ -43,7 +43,7 @@ export function Messages({ messages, live, thinking, onSuggestion, onDecide, bus
   const showFollowUps = !busy && last?.role === "assistant" && !!last.suggestions?.length;
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 pt-4 pb-6 sm:px-6">
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-5 px-4 pt-4 pb-6 sm:px-6">
       {messages.map((m) =>
         m.tool ? (
           <ToolLine key={m.id} state={m.tool.state} skill={m.tool.skill} live={polite} company={approvalBy === "company"} />

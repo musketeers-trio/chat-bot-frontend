@@ -10,7 +10,7 @@ import { playReply } from "@/lib/dot-player";
 import { EMOTION_INSTRUCTION, SAMPLE_REPLY } from "@/lib/emotion-tags";
 import { cleanOrigin, createDot, DOT_COLORS, EMPTY_DRAFT, embedSnippet, MAX_DOTS, MAX_ORIGINS, originAllowed, removeDot, setDotActive, updateDot, useDots, type Dot, type DotDraft, type DotPosition } from "@/lib/dots";
 import { AvatarView, MiniSwitch } from "./Avatars";
-import { Field, Switch } from "./ui";
+import { ConfirmDialog, Crumbs, DangerBtn, Field, Switch } from "./ui";
 
 type Scope = { id: string; name: string };
 
@@ -29,42 +29,57 @@ export function Dots({ company, canOpenAvatars = false }: { company: Scope; canO
   }
 
   return (
-    <section className="glass panel" aria-label="Dots">
-      <div className="flex flex-wrap items-center gap-3">
+    <section className="dtlist" aria-label="Dots">
+      <header className="dthead">
         <div className="min-w-0 flex-1">
-          <h2 className="text-lg font-semibold">Dots</h2>
-          <p className="mt-1 text-sm text-muted">Ayudantes que pones dentro de tus propias plataformas: tu sitio, tu tienda o tu intranet. Cada uno con su avatar, su saludo y los sitios donde puede funcionar.</p>
+          <p className="dthead__sub">Ayudantes que pones dentro de tus plataformas: tu sitio, tu tienda o tu intranet. Cada uno con su avatar, su saludo y los sitios donde funciona.</p>
         </div>
+        <span className="dthead__count tabular-nums" aria-label={`${dots.length} de ${MAX_DOTS} Dots`}>
+          {dots.length}/{MAX_DOTS}
+        </span>
         <button className="cbtn cbtn--primary glass-pill" onClick={() => setEditing("new")} disabled={dots.length >= MAX_DOTS}>
-          Nuevo Dot
+          + Nuevo Dot
         </button>
-      </div>
-      {dots.length === 0 ? (
-        <p className="mt-6 text-sm text-muted">Aún no tienes Dots. Crea el primero y copia el código a tu sitio web.</p>
-      ) : (
-        <ul className="mt-4 grid gap-2">
-          {dots.map((d) => (
-            <li key={d.id} className="flex items-center gap-3 rounded-2xl border border-line px-4 py-4 transition hover:bg-[var(--glass-strong)]">
-              <button type="button" onClick={() => setEditing(d.id)} aria-label={`Editar ${d.name}`} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-                <AvatarView avatar={avatars.find((a) => a.id === d.avatarId)} size={40} />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[15px] font-semibold">
-                    {d.name}
-                    {!d.active && <span className="ml-2 text-xs font-normal text-subtle">Pausado</span>}
-                  </span>
-                  <span className="block truncate text-[13px] text-muted">
-                    {d.platform || "Sin plataforma"} · {d.origins.length} {d.origins.length === 1 ? "sitio" : "sitios"}
-                  </span>
+      </header>
+      <ul className="dtgrid">
+        {dots.map((d) => (
+          <li key={d.id} className="dtcard" data-off={!d.active || undefined}>
+            <button type="button" onClick={() => setEditing(d.id)} aria-label={`Editar ${d.name}`} className="dtcard__main">
+              <span className="dtcard__stage" style={{ ["--dot" as string]: d.color }}>
+                <span className="dtcard__bubble" style={{ background: d.color }}>
+                  <AvatarView avatar={avatars.find((a) => a.id === d.avatarId)} size={46} />
                 </span>
-              </button>
-              <button type="button" className="cbtn glass-pill flex-none" onClick={() => setEditing(d.id)}>
-                Editar
-              </button>
+              </span>
+              <span className="dtcard__body">
+                <span className="dtcard__name">{d.name}</span>
+                <span className="dtcard__meta">{d.platform || "Sin plataforma"}</span>
+                <span className="dtcard__chips">
+                  <span>{d.origins.length} {d.origins.length === 1 ? "sitio" : "sitios"}</span>
+                  {d.voice && <span>Voz</span>}
+                  {d.emotions && <span>Emociones</span>}
+                  {d.skillIds.length > 0 && <span>{d.skillIds.length} {d.skillIds.length === 1 ? "habilidad" : "habilidades"}</span>}
+                </span>
+              </span>
+            </button>
+            <div className="dtcard__foot">
+              <span className="dtcard__state" data-on={d.active}>
+                <i aria-hidden />
+                {d.active ? "Activo" : "Pausado"}
+              </span>
               <MiniSwitch checked={d.active} onChange={(v) => setDotActive(company.id, d.id, v)} label={`Activar ${d.name}`} />
-            </li>
-          ))}
-        </ul>
-      )}
+            </div>
+          </li>
+        ))}
+        {dots.length < MAX_DOTS && (
+          <li>
+            <button type="button" className="dtnew" onClick={() => setEditing("new")}>
+              <span className="dtnew__plus" aria-hidden>+</span>
+              <b>{dots.length === 0 ? "Crea tu primer Dot" : "Nuevo Dot"}</b>
+              <small>{dots.length === 0 ? "Lo creas aquí y copias el código a tu sitio web." : "Otro ayudante para otra plataforma."}</small>
+            </button>
+          </li>
+        )}
+      </ul>
     </section>
   );
 }
@@ -123,6 +138,7 @@ function Editor({ company, dot, onDone, canOpenAvatars }: { company: Scope; dot?
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
   const [asking, setAsking] = useState(false);
+  const [tab, setTab] = useState<"basico" | "apariencia" | "conducta" | "instalar">("basico");
   const [catalog, setCatalog] = useState<Skill[] | null>(null);
   const [catalogErr, setCatalogErr] = useState("");
   useEffect(() => {
@@ -152,170 +168,201 @@ function Editor({ company, dot, onDone, canOpenAvatars }: { company: Scope; dot?
   const snippet = dot ? embedSnippet(dot, typeof window === "undefined" ? "" : window.location.origin) : "";
   const siteHost = cleanOrigin(site);
 
+  const TABS = [
+    ["basico", "Básico"],
+    ["apariencia", "Apariencia"],
+    ["conducta", "Comportamiento"],
+    ...(dot ? ([["instalar", "Instalación"]] as const) : []),
+  ] as const;
+
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-      <section className="glass panel" aria-label={dot ? `Editar ${dot.name}` : "Nuevo Dot"}>
-        <div className="flex items-center gap-3">
-          <h2 className="min-w-0 flex-1 text-lg font-semibold">{dot ? `Editar ${dot.name}` : "Nuevo Dot"}</h2>
-          <button className="cbtn !h-9 !px-4 !text-sm" onClick={onDone}>
-            Volver
+    <form
+      className="dted"
+      aria-label={dot ? `Editar ${dot.name}` : "Nuevo Dot"}
+      onSubmit={(e) => {
+        e.preventDefault();
+        const skillIds = catalog ? usableSkillIds(d.skillIds, catalog) : d.skillIds;
+        const r = dot ? updateDot(company.id, dot.id, { ...d, skillIds }) : createDot(company.id, { ...d, skillIds });
+        if (!r.ok) return setError(r.message);
+        onDone();
+      }}
+    >
+      <header className="dted__head">
+        <div className="dted__crumbs">
+          <button type="button" className="dted__back" onClick={onDone}>
+            ← Volver a Dots
           </button>
+          <Crumbs items={[{ label: "Inicio", onClick: () => goToPanel({ s: "resumen" }) }, { label: "Dots", onClick: onDone }, { label: dot ? dot.name : "Nuevo Dot" }]} />
         </div>
-        <form
-          className="mt-4 grid gap-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const skillIds = catalog ? usableSkillIds(d.skillIds, catalog) : d.skillIds;
-            const r = dot ? updateDot(company.id, dot.id, { ...d, skillIds }) : createDot(company.id, { ...d, skillIds });
-            if (!r.ok) return setError(r.message);
-            onDone();
-          }}
-        >
-          <Field label="Nombre">{({ id }) => <input id={id} className="input !py-2.5" maxLength={40} value={d.name} onChange={(e) => set("name", e.target.value)} />}</Field>
-          <Field label="Plataforma" hint="Dónde vive, en tus palabras: Tienda online, Intranet…">
-            {({ id, describedBy }) => <input id={id} aria-describedby={describedBy} className="input !py-2.5" maxLength={60} value={d.platform} onChange={(e) => set("platform", e.target.value)} />}
-          </Field>
+        <h2 className="dted__title">{dot ? dot.name : "Nuevo Dot"}</h2>
+        <div role="tablist" aria-label="Secciones del Dot" className="ktabs">
+          {TABS.map(([id, label]) => (
+            <button key={id} type="button" role="tab" aria-selected={tab === id} className="ktab" onClick={() => setTab(id)}>
+              {label}
+            </button>
+          ))}
+        </div>
+      </header>
 
-          <div>
-            <p className="mb-1.5 text-sm font-medium">Sitios permitidos</p>
-            <p className="mb-2 text-[13px] text-muted">Solo funciona en estos sitios. Con *.acme.co también sirve en sus subdominios.</p>
-            <div className="flex flex-wrap gap-2">
-              <input aria-label="Añadir un sitio" className="input !h-10 !w-auto min-w-[200px] flex-1 !py-2" value={origin} onChange={(e) => (setOrigin(e.target.value), setError(""))} onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addOrigin())} placeholder="acme.co" autoCapitalize="none" spellCheck={false} />
-              <button type="button" className="cbtn !h-10 !px-4 !text-sm" onClick={addOrigin}>
-                Añadir
-              </button>
-            </div>
-            {d.origins.length > 0 && (
-              <ul className="mt-2 flex flex-wrap gap-2">
-                {d.origins.map((o) => (
-                  <li key={o} className="flex items-center gap-1 rounded-full border border-line px-3 py-1 text-sm">
-                    {o}
-                    <button type="button" className="px-1 text-muted hover:text-[var(--fg)]" aria-label={`Quitar ${o}`} onClick={() => set("origins", d.origins.filter((x) => x !== o))}>
-                      ×
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-
-          <div>
-            <p className="mb-1.5 text-sm font-medium">Avatar</p>
-            {avatars.length === 0 ? (
-              <p className="text-sm text-muted">
-                Aún no tienes avatares, así que usará el personaje de Musk.{" "}
-                {canOpenAvatars && (
-                  <button type="button" className="underline" onClick={() => goToPanel({ s: "avatares" })}>
-                    Crear un avatar
+      <div className="dted__cols">
+        <div className="dted__main">
+          {tab === "basico" && (
+            <div className="dtsec">
+              <div className="dtgrid2">
+                <Field label="Nombre">{({ id }) => <input id={id} className="input !py-2.5" maxLength={40} value={d.name} onChange={(e) => set("name", e.target.value)} />}</Field>
+                <Field label="Plataforma" hint="Dónde vive, en tus palabras: Tienda online, Intranet…">
+                  {({ id, describedBy }) => <input id={id} aria-describedby={describedBy} className="input !py-2.5" maxLength={60} value={d.platform} onChange={(e) => set("platform", e.target.value)} />}
+                </Field>
+              </div>
+              <Field label="Saludo" hint="Lo primero que ve el visitante al abrir el chat.">
+                {({ id, describedBy }) => <input id={id} aria-describedby={describedBy} className="input !py-2.5" maxLength={200} value={d.greeting} onChange={(e) => set("greeting", e.target.value)} />}
+              </Field>
+              <Field label="Instrucciones" hint="Qué debe y qué no debe hacer en esta plataforma.">
+                {({ id, describedBy }) => <textarea id={id} aria-describedby={describedBy} className="input min-h-28 !py-2.5" maxLength={1000} value={d.instructions} onChange={(e) => set("instructions", e.target.value)} />}
+              </Field>
+              <div>
+                <p className="mb-1 text-sm font-medium">Sitios permitidos</p>
+                <p className="mb-2 text-[13px] text-muted">Solo funciona en estos sitios. Con *.acme.co también sirve en sus subdominios.</p>
+                <div className="flex flex-wrap gap-2">
+                  <input aria-label="Añadir un sitio" className="input !h-10 !w-auto min-w-[200px] flex-1 !py-2" value={origin} onChange={(e) => (setOrigin(e.target.value), setError(""))} onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addOrigin())} placeholder="acme.co" autoCapitalize="none" spellCheck={false} />
+                  <button type="button" className="cbtn !h-10 !px-4 !text-sm" onClick={addOrigin}>
+                    Añadir
                   </button>
+                </div>
+                {d.origins.length > 0 && (
+                  <ul className="mt-2 flex flex-wrap gap-2">
+                    {d.origins.map((o) => (
+                      <li key={o} className="flex items-center gap-1 rounded-full border border-line px-3 py-1 text-sm">
+                        {o}
+                        <button type="button" className="px-1 text-muted hover:text-[var(--fg)]" aria-label={`Quitar ${o}`} onClick={() => set("origins", d.origins.filter((x) => x !== o))}>
+                          ×
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
                 )}
-              </p>
-            ) : (
-              <div role="radiogroup" aria-label="Avatar" className="flex flex-wrap gap-2">
-                {[{ id: "", name: "Musk" }, ...avatars].map((a) => (
-                  <button key={a.id} type="button" role="radio" aria-checked={d.avatarId === a.id} onClick={() => set("avatarId", a.id)} className="flex w-[88px] flex-col items-center gap-1 rounded-2xl border border-line px-2 py-2 text-xs transition hover:bg-[var(--glass-strong)] aria-checked:border-[var(--accent)] aria-checked:shadow-[0_0_0_1px_var(--accent)]">
-                    <AvatarView avatar={avatars.find((x) => x.id === a.id)} size={48} />
-                    <span className="w-full truncate">{a.name}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-
-          <Field label="Saludo">{({ id }) => <input id={id} className="input !py-2.5" maxLength={200} value={d.greeting} onChange={(e) => set("greeting", e.target.value)} />}</Field>
-          <Field label="Instrucciones" hint="Qué debe y qué no debe hacer en esta plataforma.">
-            {({ id, describedBy }) => <textarea id={id} aria-describedby={describedBy} className="input min-h-24 !py-2.5" maxLength={1000} value={d.instructions} onChange={(e) => set("instructions", e.target.value)} />}
-          </Field>
-
-          <SkillPicker catalog={catalog} error={catalogErr} selected={d.skillIds} onToggle={(id) => set("skillIds", toggleSkill(d.skillIds, id))} />
-
-          <div className="flex flex-wrap items-center gap-6">
-            <div>
-              <p className="mb-1.5 text-sm font-medium">Color</p>
-              <div role="radiogroup" aria-label="Color" className="flex gap-2">
-                {DOT_COLORS.map((c) => (
-                  <button key={c} type="button" role="radio" aria-checked={d.color === c} aria-label={c} onClick={() => set("color", c)} className="size-7 rounded-full border border-black/10 aria-checked:ring-2 aria-checked:ring-[var(--accent)] aria-checked:ring-offset-2 aria-checked:ring-offset-[var(--bg)]" style={{ background: c }} />
-                ))}
               </div>
             </div>
-            <div>
-              <p className="mb-1.5 text-sm font-medium">Esquina</p>
-              <div role="radiogroup" aria-label="Esquina" className="flex gap-2">
-                {(["derecha", "izquierda"] as DotPosition[]).map((p) => (
-                  <button key={p} type="button" role="radio" aria-checked={d.position === p} onClick={() => set("position", p)} className="rounded-full border border-line px-3.5 py-1.5 text-sm capitalize aria-checked:border-[var(--accent)] aria-checked:font-medium">
-                    {p}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-          <div className="grid gap-2">
-            <Switch checked={d.emotions} onChange={(v) => set("emotions", v)} label="Que el avatar cambie de cara" hint="El agente avisa cómo se siente con una etiqueta entre corchetes, como [triste], y el avatar cambia a esa cara." />
-            <Switch checked={d.startOpen} onChange={(v) => set("startOpen", v)} label="Empezar abierto" hint="Apagado: el visitante ve una burbuja y la abre con un clic. Encendido: el chat aparece desde que carga la página." />
-            <Switch checked={d.voice} onChange={(v) => set("voice", v)} label="Que hable en voz alta" hint="Usa la voz de ElevenLabs. El avatar se mueve al ritmo del audio. Apagado, solo escribe." />
-            {d.emotions && <TagHelp />}
-          </div>
-
-          {error && (
-            <p role="alert" className="text-sm text-[var(--danger,#e11d48)]">
-              {error}
-            </p>
           )}
-          <div className="flex flex-wrap items-center gap-3">
-            <button type="submit" className="cbtn cbtn--primary glass-pill">
-              {dot ? "Guardar cambios" : "Crear Dot"}
-            </button>
-            {dot &&
-              (asking ? (
-                <span className="flex items-center gap-2">
-                  <button type="button" className="cbtn !h-9 !px-4 !text-sm" onClick={() => (removeDot(company.id, dot.id), onDone())}>
-                    Borrar
-                  </button>
-                  <button type="button" className="cbtn !h-9 !px-4 !text-sm" onClick={() => setAsking(false)}>
-                    Cancelar
-                  </button>
-                </span>
-              ) : (
-                <button type="button" className="cbtn !h-9 !px-4 !text-sm" onClick={() => setAsking(true)}>
-                  Borrar Dot
+
+          {tab === "apariencia" && (
+            <div className="dtsec">
+              <div>
+                <p className="mb-1.5 text-sm font-medium">Avatar</p>
+                {avatars.length === 0 ? (
+                  <p className="text-sm text-muted">
+                    Aún no tienes avatares, así que usará el personaje de Musk.{" "}
+                    {canOpenAvatars && (
+                      <button type="button" className="underline" onClick={() => goToPanel({ s: "avatares" })}>
+                        Crear un avatar
+                      </button>
+                    )}
+                  </p>
+                ) : (
+                  <div role="radiogroup" aria-label="Avatar" className="flex flex-wrap gap-2">
+                    {[{ id: "", name: "Musk" }, ...avatars].map((a) => (
+                      <button key={a.id} type="button" role="radio" aria-checked={d.avatarId === a.id} onClick={() => set("avatarId", a.id)} className="flex w-[92px] flex-col items-center gap-1 rounded-2xl border border-line px-2 py-2.5 text-xs transition hover:bg-[var(--glass-strong)] aria-checked:border-[var(--accent)] aria-checked:shadow-[0_0_0_1px_var(--accent)]">
+                        <AvatarView avatar={avatars.find((x) => x.id === a.id)} size={48} />
+                        <span className="w-full truncate">{a.name}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <div className="flex flex-wrap items-start gap-x-10 gap-y-4">
+                <div>
+                  <p className="mb-1.5 text-sm font-medium">Color</p>
+                  <div role="radiogroup" aria-label="Color" className="flex gap-2">
+                    {DOT_COLORS.map((c) => (
+                      <button key={c} type="button" role="radio" aria-checked={d.color === c} aria-label={c} onClick={() => set("color", c)} className="size-8 rounded-full border border-black/10 aria-checked:ring-2 aria-checked:ring-[var(--accent)] aria-checked:ring-offset-2 aria-checked:ring-offset-[var(--bg)]" style={{ background: c }} />
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <p className="mb-1.5 text-sm font-medium">Esquina</p>
+                  <div role="radiogroup" aria-label="Esquina" className="flex gap-2">
+                    {(["derecha", "izquierda"] as DotPosition[]).map((p) => (
+                      <button key={p} type="button" role="radio" aria-checked={d.position === p} onClick={() => set("position", p)} className="rounded-full border border-line px-3.5 py-1.5 text-sm capitalize aria-checked:border-[var(--accent)] aria-checked:font-medium">
+                        {p}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+              <Switch checked={d.startOpen} onChange={(v) => set("startOpen", v)} label="Empezar abierto" hint="Apagado: el visitante ve una burbuja y la abre con un clic. Encendido: el chat aparece desde que carga la página." />
+            </div>
+          )}
+
+          {tab === "conducta" && (
+            <div className="dtsec">
+              <div className="grid gap-2">
+                <Switch checked={d.emotions} onChange={(v) => set("emotions", v)} label="Que el avatar cambie de cara" hint="El agente avisa cómo se siente con una etiqueta entre corchetes, como [triste], y el avatar cambia a esa cara." />
+                <Switch checked={d.voice} onChange={(v) => set("voice", v)} label="Que hable en voz alta" hint="Usa la voz de ElevenLabs. El avatar se mueve al ritmo del audio. Apagado, solo escribe." />
+                {d.emotions && <TagHelp />}
+              </div>
+              <SkillPicker catalog={catalog} error={catalogErr} selected={d.skillIds} onToggle={(id) => set("skillIds", toggleSkill(d.skillIds, id))} />
+            </div>
+          )}
+
+          {tab === "instalar" && dot && (
+            <div className="dtsec">
+              <div>
+                <h3 className="text-[15px] font-semibold">Pega este código en tu sitio</h3>
+                <p className="mt-1 text-sm text-muted">Antes de cerrar la etiqueta body. El widget aún no se publica: el servidor lo servirá cuando exista.</p>
+                <pre className="mt-3 overflow-x-auto rounded-2xl border border-line p-3 text-[12.5px]">
+                  <code>{snippet}</code>
+                </pre>
+                <button
+                  type="button"
+                  className="cbtn !h-9 !px-4 !text-sm mt-2"
+                  onClick={() => {
+                    void navigator.clipboard?.writeText(snippet).then(() => setCopied(true));
+                  }}
+                >
+                  {copied ? "Copiado" : "Copiar código"}
                 </button>
-              ))}
-          </div>
-        </form>
-      </section>
-
-      <div className="grid content-start gap-5">
-        <Preview key={d.startOpen ? "open" : "closed"} d={d} avatar={avatar} name={d.name} />
-
-        {dot && (
-          <section className="glass panel" aria-label="Instalación">
-            <h2 className="text-lg font-semibold">Instalación</h2>
-            <p className="mt-1 text-sm text-muted">Pega este código antes de cerrar la etiqueta body de tu sitio. El widget aún no se publica: el servidor lo servirá cuando exista.</p>
-            <pre className="mt-3 overflow-x-auto rounded-2xl border border-line p-3 text-[12.5px]">
-              <code>{snippet}</code>
-            </pre>
-            <button
-              className="cbtn !h-9 !px-4 !text-sm mt-2"
-              onClick={() => {
-                void navigator.clipboard?.writeText(snippet).then(() => setCopied(true));
-              }}
-            >
-              {copied ? "Copiado" : "Copiar código"}
-            </button>
-            <div className="mt-5">
+              </div>
               <Field label="¿Funcionaría en este sitio?" hint="Prueba una dirección contra la lista de sitios permitidos.">
                 {({ id, describedBy }) => <input id={id} aria-describedby={describedBy} className="input !py-2" value={site} onChange={(e) => setSite(e.target.value)} placeholder="tienda.acme.co" autoCapitalize="none" spellCheck={false} />}
               </Field>
               {site.trim() && (
-                <p role="status" className="mt-2 text-sm">
+                <p role="status" className="text-sm">
                   {!siteHost ? "Eso no parece una dirección." : originAllowed(dot.origins, siteHost) ? `Sí: ${siteHost} está permitido.` : `No: ${siteHost} no está en la lista, el Dot no cargaría ahí.`}
                 </p>
               )}
             </div>
-          </section>
-        )}
+          )}
+        </div>
+
+        <aside className="dted__side">
+          <Preview key={d.startOpen ? "open" : "closed"} d={d} avatar={avatar} name={d.name} />
+        </aside>
       </div>
-    </div>
+
+      <footer className="dted__foot">
+        <p role={error ? "alert" : "status"} className="dted__msg" data-error={!!error || undefined}>
+          {error || (dot ? "Los cambios se aplican al guardar." : "Se crea cuando le des a «Crear Dot».")}
+        </p>
+        {dot && (
+          <DangerBtn className="!h-10 !px-4 !text-sm" onClick={() => setAsking(true)}>
+            Borrar Dot
+          </DangerBtn>
+        )}
+        <button type="submit" className="cbtn cbtn--primary glass-pill !h-10 !px-6">
+          {dot ? "Guardar cambios" : "Crear Dot"}
+        </button>
+      </footer>
+      {asking && dot && (
+        <ConfirmDialog
+          title={`¿Borrar el Dot «${dot.name}»?`}
+          effects={["El chat deja de aparecer en los sitios donde pegaste su código: tus visitantes ya no lo verán.", "Se borran su saludo, sus instrucciones y sus habilidades asignadas."]}
+          reversible="No se puede deshacer. Si solo quieres quitarlo un tiempo, pausalo desde la lista de Dots: conserva toda su configuración."
+          confirmLabel="Borrar Dot"
+          onCancel={() => setAsking(false)}
+          onConfirm={() => (removeDot(company.id, dot.id), onDone())}
+        />
+      )}
+    </form>
   );
 }
 
@@ -410,12 +457,14 @@ function Preview({ d, avatar, name }: { d: DotDraft; avatar: ReturnType<typeof u
   const status = waiting ? "Escribiendo…" : speaking ? (d.voice ? "Hablando…" : "Respondiendo…") : "En línea";
 
   return (
-    <section className="glass panel" aria-label="Preview">
+    <section className="dtprev" aria-label="Preview">
       <h2 className="text-lg font-semibold">Preview</h2>
       <p className="mt-1 text-sm text-muted">Escríbele como si fueras un cliente. Verás su cara, su movimiento y, si activaste la voz, lo oirás.</p>
       {!open && (
-        <div className={`mt-3 flex ${d.position === "izquierda" ? "justify-start" : "justify-end"}`}>
-          <button type="button" onClick={() => setOpen(true)} aria-label={`Abrir chat con ${name || "tu Dot"}`} className="grid size-16 place-items-center rounded-full shadow-lg transition hover:scale-105" style={{ background: d.color }}>
+        <div className="dtsite" aria-label="Así se ve en tu sitio">
+          <span className="dtsite__bar" aria-hidden><i /><i /><i /></span>
+          <span className="dtsite__lines" aria-hidden><i /><i /><i /></span>
+          <button type="button" onClick={() => setOpen(true)} aria-label={`Abrir chat con ${name || "tu Dot"}`} className="dtsite__bubble" data-side={d.position} style={{ background: d.color }}>
             <AvatarView avatar={avatar} size={44} emotion={emo} live={false} />
           </button>
         </div>

@@ -3,6 +3,7 @@ import { Bricolage_Grotesque, Geist, Geist_Mono } from "next/font/google";
 import { themeScript } from "@/components/ThemeToggle";
 import "./globals.css";
 import "./orb.css";
+import "./surface.css";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",

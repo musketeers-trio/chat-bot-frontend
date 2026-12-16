@@ -304,16 +304,12 @@ function onVisible() {
 const remoteRead = () => remote;
 
 /**
- * Where a company lands after signing in: the chat once it is approved (notices wait in the
- * bell); its panel while it is in review, rejected or suspended, or if the state can't be read.
+ * Where a company lands after signing in: always its panel (the chat is an area inside it,
+ * and notices about approval wait in the bell).
  */
-export async function companyLanding(email: string): Promise<"/" | "/empresa"> {
-  try {
-    const p = REMOTE ? await callConsole<Platform>("GET", "state") : read();
-    return companyByEmail(p, email)?.status === "approved" ? "/" : "/empresa";
-  } catch {
-    return "/empresa";
-  }
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export async function companyLanding(_email: string): Promise<"/empresa"> {
+  return "/empresa";
 }
 
 export function resetPlatform() {
