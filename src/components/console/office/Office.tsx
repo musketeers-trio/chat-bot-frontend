@@ -28,9 +28,10 @@ import "./office.css";
 
 // three.js stays out of the first load: it is only fetched when someone opens this section.
 const AvatarFactory = dynamic(() => import("./AvatarFactory"), { ssr: false });
+const BuildingScene = dynamic(() => import("./BuildingScene"), { ssr: false, loading: () => <div className="office__loading" role="status">Levantando el edificio…</div> });
 const OfficeScene = dynamic(() => import("./OfficeScene"), { ssr: false, loading: () => <div className="office__loading" role="status">Preparando la oficina…</div> });
 
-type Tab = "oficina" | "lista" | "historial";
+type Tab = "oficina" | "edificio" | "lista" | "historial";
 
 export function Office({ companyId, companyName, actor, apps }: { companyId: string; companyName: string; actor: string; /** The company's apps: each one gets its own floor */ apps?: { id: string; name: string }[] }) {
   const { list, config, capacity, full, hire, update, moveTo, remove, order, setFloorEnv, syncApps, addFloor, renameFloor, setZones, addArea, updateArea, removeArea, removeFloor } = useOffice(companyId, actor);
@@ -333,7 +334,7 @@ export function Office({ companyId, companyName, actor, apps }: { companyId: str
 
         <section className="omain" aria-label="Tu oficina">
           <div className="otool">
-            <Tabs<Tab> label="Cómo ver tu oficina" value={tabNow} onChange={setTab} tabs={[gl ? { id: "oficina" as const, label: "Oficina" } : { id: "lista" as const, label: "Lista" }, { id: "historial", label: "Historial" }]} />
+            <Tabs<Tab> label="Cómo ver tu oficina" value={tabNow} onChange={setTab} tabs={[...(gl ? [{ id: "oficina" as const, label: "Piso" }, ...(apps ? [{ id: "edificio" as const, label: "Edificio" }] : [])] : [{ id: "lista" as const, label: "Lista" }]), { id: "historial", label: "Historial" }]} />
             <div className="otool__right">
               {tabNow !== "historial" && (
                 <>
@@ -362,6 +363,10 @@ export function Office({ companyId, companyName, actor, apps }: { companyId: str
             {tabNow === "historial" ? (
               <div className="omain__scroll">
                 <TraceView events={events} onClose={(id) => setOrderStatus(companyId, id, "hecha", actor)} assistants={list.map((a) => ({ id: a.id, name: a.name }))} filterId={filterId} onFilter={setFilterId} />
+              </div>
+            ) : gl && tabNow === "edificio" ? (
+              <div className="obuilding" role="group" aria-label="Tu edificio en 3D: un piso por app. Arrastra para girarlo y toca un piso para entrar.">
+                <BuildingScene cfg={config} list={list} companyName={companyName} focus={view.focus} dark={dark} onPick={(f) => (setMode("solo"), setFocus(f), setTab("oficina"))} />
               </div>
             ) : showScene ? (
               <>
@@ -464,7 +469,7 @@ export function Office({ companyId, companyName, actor, apps }: { companyId: str
             value={tab}
             onChange={setTab}
             tabs={[
-              ...(gl ? [{ id: "oficina" as const, label: "Oficina" }] : []),
+              ...(gl ? [{ id: "oficina" as const, label: "Piso" }, ...(apps ? [{ id: "edificio" as const, label: "Edificio" }] : [])] : []),
               { id: "lista", label: "Lista", badge: list.length || undefined },
               { id: "historial", label: "Historial" },
             ]}
@@ -553,7 +558,11 @@ export function Office({ companyId, companyName, actor, apps }: { companyId: str
       ) : (
         <div className="grid gap-4">
           <div className="min-w-0">
-            {showScene ? (
+            {gl && tabNow === "edificio" ? (
+              <div className="obuilding" role="group" aria-label="Tu edificio en 3D: un piso por app. Arrastra para girarlo y toca un piso para entrar.">
+                <BuildingScene cfg={config} list={list} companyName={companyName} focus={view.focus} dark={dark} onPick={(f) => (setMode("solo"), setFocus(f), setTab("oficina"))} />
+              </div>
+            ) : showScene ? (
               sceneEl
             ) : list.length === 0 ? (
               <section className="glass panel text-center" aria-label="Oficina vacía">
