@@ -1,7 +1,7 @@
 "use client";
 
 import { useFrame } from "@react-three/fiber";
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 import * as THREE from "three";
 import type { Env, ZoneId } from "@/lib/assistants";
 import { B, Ba, Cy, Side, Studs, To, type Cam } from "./bricks";
@@ -565,6 +565,62 @@ function Pool({ t, env, w, d }: { t: Theme; env: Env; w: number; d: number }) {
   );
 }
 
+/** A common area as a room of the building: tiled deck, glass walls on the sides away from the camera (the ones in front drop out of the way, as in the offices), corner posts, a beam frame and an accent band. `w` x `d` is what the room holds. */
+function Room({ w, d, accent, deck, cam, children }: { w: number; d: number; accent: string; deck: string; cam: MutableRefObject<Cam>; children: ReactNode }) {
+  const H = 2.5;
+  const mat = <meshStandardMaterial color="#cfeaff" transparent opacity={0.34} roughness={0.08} depthWrite={false} />;
+  const nx = Math.max(2, Math.round(w / 1.7));
+  const nz = Math.max(2, Math.round(d / 1.7));
+  const wall = (along: "x" | "z", sign: 1 | -1) => {
+    const L = along === "x" ? w : d;
+    const n = along === "x" ? nx : nz;
+    const off = (along === "x" ? d : w) / 2 * sign;
+    const pos = (t: number, y: number): [number, number, number] => (along === "x" ? [t, y, off] : [off, y, t]);
+    const dim = (len: number, h: number, th: number): [number, number, number] => (along === "x" ? [len, h, th] : [th, h, len]);
+    return (
+      <Side key={`${along}${sign}`} at={along === "x" ? [0, sign * 10] : [sign * 10, 0]} cam={cam}>
+        <B p={pos(0, 0.3)} s={dim(L, 0.5, 0.16)} c="#f1f5f9" />
+        <mesh position={pos(0, 0.55 + (H - 0.95) / 2)}>
+          <boxGeometry args={dim(L, H - 0.95, 0.05)} />
+          {mat}
+        </mesh>
+        {Array.from({ length: n + 1 }, (_, i) => (
+          <B key={i} p={pos(-L / 2 + (L / n) * i, 0.55 + (H - 0.95) / 2)} s={dim(0.09, H - 0.95, 0.12)} c="#e2e8f0" cast={false} />
+        ))}
+        <B p={pos(0, H - 0.2)} s={dim(L, 0.4, 0.2)} c={accent} />
+      </Side>
+    );
+  };
+  return (
+    <group>
+      <B p={[0, 0.05, 0]} s={[w, 0.1, d]} c={deck} cast={false} />
+      {/* a low kerb all around so every side reads as a room even when its wall is out of the way */}
+      {[-1, 1].map((sg) => (
+        <group key={sg}>
+          <B p={[0, 0.12, (sg * d) / 2]} s={[w, 0.16, 0.14]} c="#f1f5f9" cast={false} />
+          <B p={[(sg * w) / 2, 0.12, 0]} s={[0.14, 0.16, d]} c="#f1f5f9" cast={false} />
+        </group>
+      ))}
+      {wall("x", -1)}
+      {wall("x", 1)}
+      {wall("z", -1)}
+      {wall("z", 1)}
+      {[
+        [-1, -1],
+        [1, -1],
+        [-1, 1],
+        [1, 1],
+      ].map(([sx, sz]) => (
+        <group key={`${sx}${sz}`}>
+          <B p={[(sx * w) / 2, H / 2, (sz * d) / 2]} s={[0.22, H, 0.22]} c="#e2e8f0" />
+          <B p={[(sx * w) / 2, H - 0.2, (sz * d) / 2]} s={[0.3, 0.4, 0.3]} c={accent} />
+        </group>
+      ))}
+      {children}
+    </group>
+  );
+}
+
 function Cafe({ t, cam, at }: { t: Theme; cam: MutableRefObject<Cam>; at: [number, number] }) {
   return (
     <group>
@@ -942,7 +998,13 @@ export function Plaza({ plaza, env, cam, bare = false, night = false }: { plaza:
           return (
             <group key={it.id} position={[x, 0, z]}>
               {it.id === "agua" ? (
-                <Pool t={t} env={env} w={it.w - 0.4} d={it.d - 0.4} />
+                <Room w={it.w + 1.1} d={it.d + 1.1} accent="#0ea5e9" deck={t.poolRim} cam={cam}>
+                  <Pool t={t} env={env} w={it.w - 0.4} d={it.d - 0.4} />
+                </Room>
+              ) : it.id === "cancha" ? (
+                <Room w={it.w + 1.1} d={it.d + 1.1} accent="#f97316" deck="#d8c3a0" cam={cam}>
+                  <group scale={it.s}>{ZONE_ART[it.id]()}</group>
+                </Room>
               ) : it.id === "cafe" ? (
                 <group scale={it.s}>
                   <Cafe t={t} cam={cam} at={[x, z + 0.01]} />

@@ -127,7 +127,7 @@ const ITEM: Record<PlazaId, { w: number; d: number; s: number }> = {
 };
 export const PLAZA_MIN_W = 30;
 const PLAZA_PAD = 1.6;
-const ITEM_GAP = 2.6;
+const ITEM_GAP = 3.8;
 
 /** Lays the common areas out spread over the grass (staggered, with room between them), in rows no wider than `width`. Positions are relative to the plaza's centre. */
 function planPlaza(commons: ZoneId[], width: number) {

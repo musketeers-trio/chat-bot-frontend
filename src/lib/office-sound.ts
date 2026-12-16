@@ -84,7 +84,7 @@ function voice(c: AudioContext, t0: number, p: { f0: number; f1: number; dur: nu
 
 
 /** The synthesized voice: used when there is no neural voice (or it fails). */
-function playSynth(say: Say = "hey") {
+function playSynth(say: Say = "hey", g: "f" | "m" = "m") {
   try {
     const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AC) return;
@@ -92,7 +92,7 @@ function playSynth(say: Say = "hey") {
     if (ctx.state === "suspended") void ctx.resume();
     if (ctx.state !== "running") return;
     const t0 = ctx.currentTime + 0.02;
-    const pitch = 0.9 + Math.random() * 0.35; // each assistant sounds a bit different
+    const pitch = (g === "f" ? 1.3 : 0.85) + Math.random() * 0.2; // a woman's voice is higher; each assistant sounds a bit different
     if (say === "done") {
       // "listo": a short, falling a -> o
       voice(ctx, t0, { f0: 400 * pitch, f1: 280 * pitch, dur: 0.38, v1: [800, 500], v2: [1300, 900] });
@@ -108,9 +108,15 @@ function playSynth(say: Say = "hey") {
 /* ---------- the real voice (ElevenLabs, through the server) ---------- */
 
 /** Women's and men's voice: a woman's character speaks with the woman's voice, a man's with the man's. Until a character has a gender of its own, it is guessed from the hair. */
-export type Speaker = { voiceId?: string; look?: Pick<Look, "hairStyle"> };
+export type Speaker = { voiceId?: string; name?: string; look?: Pick<Look, "hairStyle"> };
 const FEMININE_HAIR = ["largo", "coletas", "mono"];
-const genderOf = (s?: Speaker): "f" | "m" => (s?.voiceId === "gender:f" ? "f" : s?.voiceId === "gender:m" ? "m" : s?.look && FEMININE_HAIR.includes(s.look.hairStyle) ? "f" : "m");
+/** Spanish names ending in "a" are women's, bar a few men's. Only used when the character has no gender of its own. */
+const MALE_A = ["luca", "borja", "joshua", "bautista", "elias", "matias", "tobias", "josua"];
+const womanName = (n?: string) => {
+  const w = (n ?? "").trim().split(/\s+/)[0]?.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "") ?? "";
+  return w.length > 2 && w.endsWith("a") && !MALE_A.includes(w);
+};
+const genderOf = (s?: Speaker): "f" | "m" => (s?.voiceId === "gender:f" ? "f" : s?.voiceId === "gender:m" ? "m" : womanName(s?.name) || (s?.look && FEMININE_HAIR.includes(s.look.hairStyle)) ? "f" : "m");
 
 const LINES = { hey: ["¡Hey!"], done: ["¡Terminé!"] } as const;
 export type Say = keyof typeof LINES;
@@ -141,11 +147,11 @@ async function voiceFor(s?: Speaker): Promise<string | null> {
   return genderOf(s) === "f" ? v.f : v.m;
 }
 
-function clip(voiceId: string, text: string): Promise<string | null> {
-  const k = `${voiceId}|${text}`;
+function clip(voiceId: string, text: string, gender: "f" | "m"): Promise<string | null> {
+  const k = `${voiceId}|${gender}|${text}`;
   let p = clips.get(k);
   if (!p) {
-    p = fetch("/api/tts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, kind: "poke", tone: "divertido", voiceId }) })
+    p = fetch("/api/tts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, kind: "poke", tone: "divertido", voiceId, gender }) })
       .then(async (r) => (r.ok ? URL.createObjectURL(await r.blob()) : null))
       .catch(() => null);
     p.then((u) => !u && clips.delete(k));
@@ -158,12 +164,12 @@ function clip(voiceId: string, text: string): Promise<string | null> {
 export function warmOfficeVoices(speakers: Speaker[]) {
   if (typeof window === "undefined" || !readOn()) return;
   void (async () => {
-    const ids = new Set<string>();
+    const ids = new Map<string, "f" | "m">();
     for (const s of speakers) {
       const v = await voiceFor(s);
-      if (v) ids.add(v);
+      if (v) ids.set(`${v}|${genderOf(s)}`, genderOf(s));
     }
-    for (const id of ids) [...LINES.hey, ...LINES.done].forEach((l) => void clip(id, l));
+    for (const [k, g] of ids) [...LINES.hey, ...LINES.done].forEach((l) => void clip(k.split("|")[0], l, g));
   })();
 }
 
@@ -173,13 +179,13 @@ export function playChime(speaker?: Speaker, say: Say = "hey") {
   void (async () => {
     try {
       const id = await voiceFor(speaker);
-      const url = id ? await Promise.race([clip(id, LINES[say][0]), new Promise<null>((r) => setTimeout(() => r(null), 2500))]) : null;
-      if (!url) return playSynth(say);
+      const url = id ? await Promise.race([clip(id, LINES[say][0], genderOf(speaker)), new Promise<null>((r) => setTimeout(() => r(null), 2500))]) : null;
+      if (!url) return playSynth(say, genderOf(speaker));
       const a = new Audio(url);
       a.volume = 0.9;
-      await a.play().catch(() => playSynth(say));
+      await a.play().catch(() => playSynth(say, genderOf(speaker)));
     } catch {
-      playSynth(say);
+      playSynth(say, genderOf(speaker));
     }
   })();
 }

@@ -149,13 +149,14 @@ export async function POST(request: Request) {
     typeof body?.voiceId === "string" && VOICE_ID.test(body.voiceId)
       ? body.voiceId
       : null;
+  const gender = body?.gender === "f" || body?.gender === "m" ? body.gender : undefined;
   if (!text) return fail(422, "invalid_text", "text is required.");
 
   let fellBack = false;
   let chosen = voiceId;
   // already know library voices are refused on this plan: go straight to a usable one
   if (provider() === "elevenlabs" && libraryBlocked.value && (!chosen || chosen === DEFAULT_VOICE)) {
-    chosen = await accountFallbackVoice(process.env.ELEVENLABS_API_KEY!);
+    chosen = await accountFallbackVoice(process.env.ELEVENLABS_API_KEY!, gender);
     fellBack = !!chosen;
   }
   let upstream = await synthesize(text, kind, tone, chosen);
@@ -163,7 +164,7 @@ export async function POST(request: Request) {
   // speak with one of the account's own voices instead of failing.
   if (upstream?.status === 402 && provider() === "elevenlabs") {
     libraryBlocked.value = true;
-    const alt = await accountFallbackVoice(process.env.ELEVENLABS_API_KEY!);
+    const alt = await accountFallbackVoice(process.env.ELEVENLABS_API_KEY!, gender);
     if (alt) {
       upstream = await synthesize(text, kind, tone, alt);
       fellBack = true;
