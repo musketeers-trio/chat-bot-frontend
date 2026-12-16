@@ -132,8 +132,8 @@ export function Spark({ points, labels, label }: { points: number[]; labels: str
 export function HBars({ items }: { items: { label: string; pct: number; value: string; tip?: string; warn?: boolean }[] }) {
   return (
     <ul className="hbars">
-      {items.map((it) => (
-        <li key={it.label} data-tip={it.tip} data-tip-pos="top">
+      {items.map((it, i) => (
+        <li key={`${i}-${it.label}`} data-tip={it.tip} data-tip-pos="top">
           <span className="hbars__l">{it.label}</span>
           <span className="hbars__t" aria-hidden>
             <i style={{ width: `${Math.max(2, Math.min(100, it.pct))}%` }} data-warn={it.warn || undefined} />
