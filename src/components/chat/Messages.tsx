@@ -16,17 +16,28 @@ type Props = {
   onSuggestion: (text: string) => void;
   onDecide: (decision: "approve" | "reject") => void;
   busy: boolean;
+  /**
+   * Who answers a sensitive action. "person" (default, the console chat) shows approve/reject;
+   * "company" (the embedded chat) only says the company has to decide: the person never can.
+   */
+  approvalBy?: "person" | "company";
+  /** Scroll the last message into view. The embedded chat scrolls its own container instead. */
+  autoScroll?: boolean;
+  /** Streaming text is a live region. The embedded chat announces finished answers instead. */
+  announce?: boolean;
 };
 
 const time = (t: number) => new Date(t).toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" });
 
-export function Messages({ messages, live, thinking, onSuggestion, onDecide, busy }: Props) {
+export function Messages({ messages, live, thinking, onSuggestion, onDecide, busy, approvalBy = "person", autoScroll = true, announce = true }: Props) {
+  const polite = announce ? "polite" : "off";
   const streaming = live?.text ?? "";
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    if (!autoScroll) return;
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [messages.length, streaming, thinking, live?.tools.length, live?.approval]);
+  }, [autoScroll, messages.length, streaming, thinking, live?.tools.length, live?.approval]);
 
   const last = messages[messages.length - 1];
   const showFollowUps = !busy && last?.role === "assistant" && !!last.suggestions?.length;
@@ -35,7 +46,7 @@ export function Messages({ messages, live, thinking, onSuggestion, onDecide, bus
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-5 px-4 pt-4 pb-6 sm:px-6">
       {messages.map((m) =>
         m.tool ? (
-          <ToolLine key={m.id} state={m.tool.state} skill={m.tool.skill} />
+          <ToolLine key={m.id} state={m.tool.state} skill={m.tool.skill} live={polite} company={approvalBy === "company"} />
         ) : m.role === "user" ? (
           <div key={m.id} className="fade-up flex flex-col items-end gap-1">
             {m.attachments?.length ? <Files list={m.attachments} /> : null}
@@ -67,11 +78,11 @@ export function Messages({ messages, live, thinking, onSuggestion, onDecide, bus
       )}
 
       {live?.tools.map((t) => (
-        <ToolLine key={t.callId} state={t.state} skill={t.skill} />
+        <ToolLine key={t.callId} state={t.state} skill={t.skill} live={polite} company={approvalBy === "company"} />
       ))}
 
       {thinking && !streaming && !live?.approval && (
-        <div className="fade-up flex items-center gap-3" aria-live="polite">
+        <div className="fade-up flex items-center gap-3" aria-live={polite}>
           <BotAvatar size={30} />
           <div className="flex items-center gap-1.5 pt-1.5 text-muted">
             <span className="goo-dots" aria-hidden>
@@ -85,7 +96,7 @@ export function Messages({ messages, live, thinking, onSuggestion, onDecide, bus
       )}
 
       {streaming && (
-        <div className="flex gap-3" aria-live="polite">
+        <div className="flex gap-3" aria-live={polite}>
           <BotAvatar size={30} />
           <div className="min-w-0 pt-[3px] text-[15.5px] leading-[1.65] whitespace-pre-wrap text-fg">
             {streaming}
@@ -94,7 +105,12 @@ export function Messages({ messages, live, thinking, onSuggestion, onDecide, bus
         </div>
       )}
 
-      {live?.approval && <ApprovalCard approval={live.approval} error={live.approvalError} stopping={live.stopping} onDecide={onDecide} />}
+      {live?.approval &&
+        (approvalBy === "company" ? (
+          <WaitingForCompany skill={live.approval.skill} />
+        ) : (
+          <ApprovalCard approval={live.approval} error={live.approvalError} stopping={live.stopping} onDecide={onDecide} />
+        ))}
 
       {showFollowUps && (
         <div className="fade-up flex flex-wrap gap-2 pl-[42px]" style={{ animationDelay: "120ms" }}>
@@ -155,11 +171,23 @@ function Files({ list }: { list: Attachment[] }) {
 }
 
 /** One small line per tool call: what happened, never its arguments. */
-function ToolLine({ state, skill }: { state: "running" | "waiting" | "done" | "error" | "skipped"; skill: string }) {
+function ToolLine({ state, skill, live = "polite", company = false }: { state: "running" | "waiting" | "done" | "error" | "skipped"; skill: string; live?: "polite" | "off"; company?: boolean }) {
   return (
-    <p className="fade-up pl-[42px] text-xs text-subtle" data-state={state} aria-live="polite">
-      {toolLineText({ skill, state })}
+    <p className="fade-up pl-[42px] text-xs text-subtle" data-state={state} aria-live={live}>
+      {company && state === "waiting" ? `Esperando aprobación de la empresa: ${skillLabel(skill)}` : toolLineText({ skill, state })}
     </p>
+  );
+}
+
+/** Embedded chat: a sensitive action is approved by the company, never by the person. No buttons. */
+function WaitingForCompany({ skill }: { skill: string }) {
+  return (
+    <section className="fade-up glass ml-[42px] flex max-w-full flex-col gap-1 rounded-3xl rounded-tl-lg p-4" role="status" aria-label="Esperando aprobación">
+      <p className="text-sm font-medium">Esperando aprobación de la empresa</p>
+      <p className="text-sm text-muted">
+        <strong className="font-medium text-fg">{skillLabel(skill)}</strong> necesita que la empresa lo apruebe. Te avisaremos aquí cuando continúe.
+      </p>
+    </section>
   );
 }
 

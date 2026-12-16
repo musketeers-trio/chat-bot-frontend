@@ -1,0 +1,60 @@
+<!doctype html>
+<!--
+  Manual test page for the embeddable chat. NOT linked from the console; development only.
+  Serve it from an origin that is in the company's allowed origins, for example:
+    npx serve public -l 4000
+    open http://localhost:4000/embed-demo.html?company=<id>&chat=<chat origin>
+  The token comes from a stub: paste an eu_ token minted by your backend
+  (POST /api/v1/end-user-tokens) into the box, or pass ?token=eu_... for a quick local run.
+  Add ?fail=1 to make getToken reject and see the panel's error state.
+  Real hosts get the token from their own backend instead.
+-->
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Musk chat · demo</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; max-width: 640px; margin: 40px auto; padding: 0 16px; }
+      code { background: #eee; padding: 1px 4px; border-radius: 4px; }
+      input { width: 100%; padding: 8px; margin: 4px 0 12px; font: inherit; box-sizing: border-box; }
+    </style>
+  </head>
+  <body>
+    <h1>Página del anfitrión (demo)</h1>
+    <p>Esta página simula el sitio de una empresa. El chat aparece abajo a la derecha.</p>
+    <label>Company id <input id="company" /></label>
+    <label>Token de la persona (<code>eu_…</code>) <input id="token" autocomplete="off" /></label>
+    <button id="go" type="button">Cargar chat</button>
+    <p id="log" role="status"></p>
+    <script>
+      var q = new URLSearchParams(location.search);
+      // Origin of the chat app (the one that serves /embed.js): pass ?chat=<origin>. No host is baked in.
+      var chat = q.get("chat");
+      if (!chat) {
+        document.getElementById("log").textContent = "Falta ?chat=<origen del chat>, por ejemplo ?chat=https://tu-chat.example";
+        throw new Error("missing ?chat=");
+      }
+      document.getElementById("company").value = q.get("company") || "";
+      document.getElementById("token").value = q.get("token") || "";
+      var s = document.createElement("script");
+      s.src = chat.replace(/\/$/, "") + "/embed.js";
+      s.onload = function () {
+        document.getElementById("go").onclick = function () {
+          MuskChat.init({
+            company: document.getElementById("company").value.trim(),
+            // Stub: a real host calls its own backend here.
+            getToken: async function () {
+              if (q.get("fail")) throw new Error("token endpoint unreachable (simulated with ?fail=1)");
+              var t = document.getElementById("token").value.trim();
+              document.getElementById("log").textContent = "getToken llamado " + new Date().toLocaleTimeString();
+              return t;
+            },
+          });
+          document.getElementById("go").disabled = true;
+        };
+      };
+      document.head.appendChild(s);
+    </script>
+  </body>
+</html>

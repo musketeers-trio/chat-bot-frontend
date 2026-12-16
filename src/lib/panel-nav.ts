@@ -33,7 +33,7 @@ export const panelHref = (base: PanelBase, go: Go) =>
   `${base}${go.s && go.s !== "resumen" ? `/${go.s}` : ""}${go.f ? `?f=${encodeURIComponent(go.f)}` : ""}`;
 
 /** Old section names that now live elsewhere. */
-const ALIAS: Record<string, string> = { actividad: "logs" };
+const ALIAS: Record<string, string> = { actividad: "logs", embeber: "sitio" };
 
 function read(base: PanelBase): Go {
   const rest = window.location.pathname.slice(base.length).split("/").filter(Boolean)[0];
