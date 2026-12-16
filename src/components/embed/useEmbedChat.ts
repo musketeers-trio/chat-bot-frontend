@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { EmbedAuthError, EmbedNotFoundError, type EmbedApi } from "@/lib/embed-api";
 import type { Message } from "@/lib/conversations";
 import type { LiveRun } from "@/lib/use-chat";
-import { applyRunEvent, humanError, initialRunView, runText, settleTool, type RunView } from "@/lib/run-events";
+import { applyRunEvent, approvalDecided, humanError, initialRunView, runText, setDeciding, settleTool, type RunView } from "@/lib/run-events";
 import { RunApiError } from "@/lib/run-stream";
 
 export type EmbedStatus = "loading" | "ready" | "not-found" | "auth" | "error";
@@ -27,10 +27,10 @@ export function useEmbedChat(api: EmbedApi, hasToken: boolean) {
   const abortRef = useRef<AbortController | null>(null);
   const started = useRef(false);
 
-  const publish = useCallback(() => {
+  const publish = useCallback((approvalError: string | null = null) => {
     const r = runRef.current;
     if (!r) return;
-    setLive({ convId: convRef.current ?? "", text: runText(r.view), tools: r.view.tools, approval: r.view.approval, approvalError: null, stopping: r.stopping });
+    setLive({ convId: convRef.current ?? "", text: runText(r.view), tools: r.view.tools, approval: r.view.approval, approvalError: r.view.approval ? approvalError : null, stopping: r.stopping });
   }, []);
 
   const fail = useCallback((err: unknown) => {
@@ -129,7 +129,6 @@ export function useEmbedChat(api: EmbedApi, hasToken: boolean) {
       if (history.lastRunId) {
         const run = await api.getRun(history.lastRunId, ctrl.signal);
         if (ACTIVE_RUN.has(run.status)) {
-          if (run.status === "requires_action") await api.getApprovals(run.id, ctrl.signal).catch(() => []); // read-only: only the company decides
           void follow(run.id, ctrl.signal);
         }
       }
@@ -173,6 +172,30 @@ export function useEmbedChat(api: EmbedApi, hasToken: boolean) {
     [api, fail, follow, publish],
   );
 
+  /**
+   * The person answers what the chat asked: approve or reject the call the run is waiting on. The
+   * same event stream goes on after the answer. A request that is no longer pending says so.
+   */
+  const decide = useCallback(
+    async (decision: "approve" | "reject") => {
+      const r = runRef.current;
+      const card = r?.view.approval;
+      if (!r || !r.runId || !card || card.deciding) return;
+      r.view = setDeciding(r.view, true);
+      publish();
+      try {
+        await api.decideApproval(r.runId, { callId: card.callId, decision, inputHash: card.inputHash });
+        r.view = approvalDecided(r.view, card.callId);
+        publish();
+      } catch (err) {
+        if (err instanceof EmbedAuthError || err instanceof EmbedNotFoundError) return fail(err);
+        r.view = setDeciding(r.view, false);
+        publish(err instanceof Error && err.message ? err.message : "No pude enviar tu decisión.");
+      }
+    },
+    [api, fail, publish],
+  );
+
   /** The only way to stop a run. */
   const stop = useCallback(() => {
     const r = runRef.current;
@@ -201,5 +224,5 @@ export function useEmbedChat(api: EmbedApi, hasToken: boolean) {
     void start();
   }, [start]);
 
-  return { status, messages, live, announcement, busy: live !== null, send, stop, startNew, retry };
+  return { status, messages, live, announcement, busy: live !== null, send, decide, stop, startNew, retry };
 }

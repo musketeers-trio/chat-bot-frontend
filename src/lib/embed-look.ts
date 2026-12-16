@@ -23,18 +23,18 @@ export const isEmbedPath = (pathname: string): boolean => pathname === "/embed" 
 export type OrbState = "idle" | "listening" | "thinking" | "speaking";
 
 /** The Orb thinks while a run is in progress, speaks while its answer streams, and is idle otherwise. */
-export function orbStateFor(run: { active: boolean; text: string; waitingForCompany?: boolean } | null): OrbState {
+export function orbStateFor(run: { active: boolean; text: string; waitingForApproval?: boolean } | null): OrbState {
   if (!run?.active) return "idle";
-  if (run.waitingForCompany) return "thinking";
+  if (run.waitingForApproval) return "thinking";
   return run.text ? "speaking" : "thinking";
 }
 
 /** The short line under "Musk" in the panel header. */
-export function statusLine(run: { active: boolean; text: string; waitingForCompany?: boolean } | null, connected: boolean, failed = false): string {
+export function statusLine(run: { active: boolean; text: string; waitingForApproval?: boolean } | null, connected: boolean, failed = false): string {
   if (failed) return "Sin conexión";
   if (!connected) return "Conectando…";
   if (!run?.active) return "En línea";
-  if (run.waitingForCompany) return "Esperando aprobación de la empresa";
+  if (run.waitingForApproval) return "Esperando tu confirmación";
   return run.text ? "Escribiendo…" : "Pensando…";
 }
 
