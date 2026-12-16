@@ -1,5 +1,7 @@
 /** Default ElevenLabs voice: Gaby · Latin American Spanish, conversational. */
 export const DEFAULT_VOICE = "p5EUznrYaWnafKvUkNiR";
+/** Default man's voice (Adam, ElevenLabs premade: works with any plan and speaks Spanish with eleven_multilingual_v2). Needs no voice lookup, so it also works with a key that cannot list voices. */
+export const DEFAULT_VOICE_M = "pNInz6obpgDQGcFmaJgB";
 
 const fallback: { f: string | null; m: string | null; any: string | null } = { f: null, m: null, any: null };
 type Voices = { voices?: { voice_id: string; labels?: Record<string, string> | null }[] };
@@ -23,7 +25,8 @@ export async function accountFallbackVoice(
       cache: "no-store",
     },
   ).catch(() => null);
-  if (!r?.ok) return null;
+  // a key without the voices_read permission cannot list voices: use the known ones
+  if (!r?.ok) return gender === "m" ? DEFAULT_VOICE_M : null;
   const list = ((await r.json()) as Voices).voices ?? [];
   const want = gender === "f" ? "female" : gender === "m" ? "male" : null;
   const hit = want ? list.find((v) => v.labels?.gender?.toLowerCase() === want) : list[0];
