@@ -72,6 +72,7 @@ const CAN_DO = [
   "Conversar con Maker dentro de tu página, con el aspecto de tu marca.",
   "Retomar sus conversaciones anteriores: cada persona ve solo las suyas, nunca las de otra.",
   "Pedirle cosas que Maker puede hacer en tu aplicación (tus habilidades).",
+  "Aprobar o rechazar, en el mismo chat, lo delicado que Maker quiera hacer en su nombre: antes ve la lista de lo que hará.",
   "Cancelar una respuesta que no quiere esperar.",
 ];
 
@@ -79,7 +80,7 @@ const CARE = [
   "La llave de tu empresa (empieza con mk_live_) es como una contraseña: solo debe vivir en tu servidor, nunca en la página ni en el navegador.",
   "Cada persona recibe un pase temporal que dura 15 minutos y se renueva solo mientras usa tu sitio. No se guarda en ninguna parte.",
   "Un pase por persona: nunca compartas el mismo entre varias.",
-  "Si Maker quiere hacer algo delicado, el chat le muestra «esperando aprobación». Esa decisión la toma tu empresa, no tu cliente.",
+  "Cuando Maker quiera hacer algo delicado (por ejemplo un cambio en tu aplicación), el chat le muestra a la persona exactamente qué hará y solo sigue si ella lo aprueba.",
 ];
 
 const STEPS = [

@@ -30,6 +30,12 @@ export type Skill = {
   enabled: boolean;
   version: number;
   updatedAt: number;
+  /** "mcp" when the skill is a tool read from one of the company's MCP servers. */
+  kind: string;
+  /** Asks the person before each call. */
+  confirm: boolean;
+  /** Where an MCP tool comes from; null for the others. */
+  mcp: { serverId: string; tool: string } | null;
 };
 
 type Wire = {
@@ -43,6 +49,9 @@ type Wire = {
   enabled: boolean;
   version: number;
   updated_at: string;
+  kind?: string;
+  confirm?: boolean;
+  mcp?: { server_id: string; tool: string } | null;
 };
 const toSkill = (w: Wire): Skill => ({
   id: w.id,
@@ -55,6 +64,9 @@ const toSkill = (w: Wire): Skill => ({
   enabled: w.enabled,
   version: w.version,
   updatedAt: Date.parse(w.updated_at),
+  kind: w.kind ?? "http",
+  confirm: w.confirm ?? false,
+  mcp: w.mcp ? { serverId: w.mcp.server_id, tool: w.mcp.tool } : null,
 });
 
 export type SkillDraft = {

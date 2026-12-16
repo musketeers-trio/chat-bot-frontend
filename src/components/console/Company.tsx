@@ -35,6 +35,7 @@ import {
 } from "../icons";
 import { CompanyKnowledge } from "./Knowledge";
 import { Integrations } from "./Integrations";
+import { McpNotice } from "./McpNotice";
 import {
   knowledgeOf,
   useKnowledge,
@@ -317,6 +318,7 @@ export function Company() {
           : undefined
       }
     >
+      {live && process.env.NEXT_PUBLIC_API_URL && <McpNotice className="mb-5" onReview={() => open("keys")} />}
       {live ? (
         <Approved
           c={c}

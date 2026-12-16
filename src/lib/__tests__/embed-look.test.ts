@@ -27,7 +27,7 @@ describe("Orb state and status", () => {
     assert.equal(orbStateFor(null), "idle");
     assert.equal(orbStateFor({ active: true, text: "" }), "thinking");
     assert.equal(orbStateFor({ active: true, text: "Ho" }), "speaking");
-    assert.equal(orbStateFor({ active: true, text: "", waitingForCompany: true }), "thinking");
+    assert.equal(orbStateFor({ active: true, text: "", waitingForApproval: true }), "thinking");
     assert.equal(orbStateFor({ active: false, text: "x" }), "idle");
   });
   it("says what Maker is doing", () => {
@@ -35,7 +35,7 @@ describe("Orb state and status", () => {
     assert.equal(statusLine(null, true), "En línea");
     assert.equal(statusLine({ active: true, text: "" }, true), "Pensando…");
     assert.equal(statusLine({ active: true, text: "a" }, true), "Escribiendo…");
-    assert.equal(statusLine({ active: true, text: "", waitingForCompany: true }, true), "Esperando aprobación de la empresa");
+    assert.equal(statusLine({ active: true, text: "", waitingForApproval: true }, true), "Esperando tu confirmación");
   });
 });
 

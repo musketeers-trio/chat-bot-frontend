@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { createEmbedApi, EmbedAuthError, EmbedNotFoundError } from "../embed-api.ts";
+import { createEmbedApi, EmbedAuthError, EmbedNotFoundError, EmbedRequestError } from "../embed-api.ts";
 import { TokenHolder } from "../embed-token.ts";
 
 const T1 = "eu_token1token1token1token1";
@@ -125,5 +125,41 @@ describe("TokenHolder", () => {
     h.set(T1, EXP);
     assert.equal((await waiting)?.token, T1);
     assert.equal(await new TokenHolder().next(10), null);
+  });
+});
+
+describe("deciding an approval (the person answers in the chat)", () => {
+  const decision = { callId: "c1", decision: "approve" as const, inputHash: "h-123" };
+
+  it("posts the decision echoing what was shown, with the person's token", async () => {
+    let seen: { url: string; method?: string; body?: unknown } | undefined;
+    const { api, calls } = setup((url, init) => {
+      seen = { url, method: init.method, body: JSON.parse(String(init.body)) };
+      return json({ approval: { status: "approved" } });
+    });
+    await api.decideApproval("run 9", decision);
+    assert.equal(seen?.url, "http://api.test/api/v1/runs/run%209/approvals");
+    assert.equal(seen?.method, "POST");
+    assert.deepEqual(seen?.body, { call_id: "c1", decision: "approve", input_hash: "h-123" });
+    assert.equal(calls[0].auth, `Bearer ${T1}`);
+  });
+
+  it("can reject, and renews an expired token once like every other call", async () => {
+    let n = 0;
+    const { api, calls } = setup(() => (n++ === 0 ? json(null, 401) : json({ approval: { status: "rejected" } })));
+    await api.decideApproval("r1", { ...decision, decision: "reject" });
+    assert.deepEqual(calls.map((c) => c.auth), [`Bearer ${T1}`, `Bearer ${T2}`]);
+  });
+
+  it("says calmly when the request is no longer pending, and never shows the server's text", async () => {
+    for (const code of ["APPROVAL_ALREADY_DECIDED", "INVALID_STATE_TRANSITION"]) {
+      const { api } = setup(() => Response.json({ error: { code, message: "secret body" } }, { status: 409 }));
+      await assert.rejects(api.decideApproval("r1", decision), (e: Error) => e instanceof EmbedRequestError && /ya no está pendiente/.test(e.message) && !/secret/.test(e.message));
+    }
+  });
+
+  it("turns any other failure into a generic message with the status", async () => {
+    const { api } = setup(() => json(null, 500));
+    await assert.rejects(api.decideApproval("r1", decision), (e: Error) => e instanceof EmbedRequestError && e.status === 500 && !/secret/.test(e.message));
   });
 });

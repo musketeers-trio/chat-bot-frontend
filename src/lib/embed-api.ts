@@ -40,6 +40,8 @@ export type EmbedApiConfig = {
 };
 
 const GENERIC = "No pude completar la solicitud. Inténtalo de nuevo.";
+/** Backend codes for an approval that was already answered or whose run is no longer waiting. */
+const ALREADY_SETTLED = new Set(["APPROVAL_ALREADY_DECIDED", "INVALID_STATE_TRANSITION"]);
 
 export function createEmbedApi(cfg: EmbedApiConfig) {
   const doFetch = cfg.fetch ?? ((...a: Parameters<typeof fetch>) => fetch(...a));
@@ -121,9 +123,20 @@ export function createEmbedApi(cfg: EmbedApiConfig) {
     async cancelRun(runId: string): Promise<void> {
       await data(await request(`/runs/${enc(runId)}/cancel`, { method: "POST", body: "{}" }));
     },
-    /** Pending approvals are read-only for a person: only the company decides. */
+    /** The pending approvals of the person's own run. */
     async getApprovals(runId: string, signal?: AbortSignal): Promise<EmbedApproval[]> {
       return data(await request(`/runs/${enc(runId)}/approvals`, signal ? { signal } : {}), "conversation");
+    },
+    /**
+     * The person answers what the chat asked: the same call and input they were shown (`inputHash`),
+     * so a changed request can never be approved by accident. The server's own text is never shown.
+     */
+    async decideApproval(runId: string, d: { callId: string; decision: "approve" | "reject"; inputHash: string }): Promise<void> {
+      const res = await request(`/runs/${enc(runId)}/approvals`, { method: "POST", body: JSON.stringify({ call_id: d.callId, decision: d.decision, input_hash: d.inputHash }) });
+      if (res.ok) return;
+      const code = ((await res.json().catch(() => null)) as { error?: { code?: unknown } } | null)?.error?.code;
+      if (typeof code === "string" && ALREADY_SETTLED.has(code)) throw new EmbedRequestError("Esta solicitud ya no está pendiente.", res.status);
+      throw new EmbedRequestError(res.status >= 500 ? "El asistente no está disponible ahora mismo." : "No pude enviar tu decisión. Inténtalo de nuevo.", res.status);
     },
 
     /**

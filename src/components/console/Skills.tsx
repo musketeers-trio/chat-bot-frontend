@@ -33,11 +33,12 @@ const presetDraft = (id?: string): SkillDraft => {
 const NEW_FIELD: SkillField = { name: "", type: "string", description: "", required: true };
 
 /** Skills: capabilities of the company's own app that the assistant may call. */
-export function SkillsTab({ startNew = false, editId, onChange, preset }: { startNew?: boolean; editId?: string; onChange?: () => void; preset?: string }) {
+/** `canCreate`: false when the company gives its tools through MCP (they come from its servers). */
+export function SkillsTab({ startNew = false, editId, onChange, preset, canCreate = true }: { startNew?: boolean; editId?: string; onChange?: () => void; preset?: string; canCreate?: boolean }) {
   const [skills, setSkills] = useState<Skill[] | null>(null);
   const [loadError, setLoadError] = useState("");
   const [editing, setEditing] = useState<{ id: string | null; draft: SkillDraft; keepSchema: boolean } | null>(
-    startNew ? { id: null, draft: presetDraft(preset), keepSchema: false } : null,
+    startNew && canCreate ? { id: null, draft: presetDraft(preset), keepSchema: false } : null,
   );
   const [secret, setSecret] = useState<{ secret: string; slug: string; rotated: boolean } | null>(null);
   const [notice, setNotice] = useState("");
@@ -91,9 +92,11 @@ export function SkillsTab({ startNew = false, editId, onChange, preset }: { star
           <p className="skhead__title">
             {skills === null ? "Skills" : skills.length === 1 ? "1 skill" : `${skills.length} skills`}
           </p>
-          <button type="button" className="cbtn cbtn--primary glass-pill skhead__new" onClick={() => setEditing({ id: null, draft: EMPTY, keepSchema: false })}>
-            Nueva skill
-          </button>
+          {canCreate && (
+            <button type="button" className="cbtn cbtn--primary glass-pill skhead__new" onClick={() => setEditing({ id: null, draft: EMPTY, keepSchema: false })}>
+              Nueva skill
+            </button>
+          )}
         </header>
       )}
       {!editing && (
@@ -314,6 +317,8 @@ function SkillCard({ s, onEdit, onChanged, onSecret }: { s: Skill; onEdit: () =>
   const [open, setOpen] = useState(false);
   const [err, setErr] = useState("");
   const fields = schemaToFields(s.schema);
+  // An MCP tool's description, address and fields come from its server and are changed there.
+  const mcp = s.mcp ? { server: s.slug.split("__")[0], tool: s.mcp.tool } : null;
 
   const run = async (action: () => Promise<{ ok: boolean; message?: string }>, done?: string) => {
     setErr("");
@@ -333,6 +338,13 @@ function SkillCard({ s, onEdit, onChanged, onSecret }: { s: Skill; onEdit: () =>
           </span>
           <span className="skrow__text">
             <code className="skrow__name">{s.slug}</code>
+            {(mcp || s.confirm) && (
+              <span className="text-xs text-subtle">
+                {mcp ? `MCP · ${mcp.server}` : ""}
+                {mcp && s.confirm ? " · " : ""}
+                {s.confirm ? "pide confirmación" : ""}
+              </span>
+            )}
             <span className="skrow__desc">{s.description}</span>
           </span>
         </button>
@@ -345,7 +357,7 @@ function SkillCard({ s, onEdit, onChanged, onSecret }: { s: Skill; onEdit: () =>
           <dl className="skrow__meta">
             <div>
               <dt>Servidor</dt>
-              <dd className="secret">{s.url}</dd>
+              <dd className="secret">{mcp ? `Herramienta «${mcp.tool}» de tu servidor MCP` : s.url}</dd>
             </div>
             <div>
               <dt>Datos</dt>
@@ -359,15 +371,19 @@ function SkillCard({ s, onEdit, onChanged, onSecret }: { s: Skill; onEdit: () =>
             </div>
           </dl>
           <div className="skrow__actions">
-            <button type="button" className="cbtn !h-9" onClick={onEdit}>
-              Editar
-            </button>
+            {!mcp && (
+              <button type="button" className="cbtn !h-9" onClick={onEdit}>
+                Editar
+              </button>
+            )}
             <button type="button" className="cbtn !h-9" onClick={() => setTesting((v) => !v)} aria-expanded={testing}>
               Probar
             </button>
-            <button type="button" className="cbtn !h-9" onClick={() => setSure("rotate")}>
-              Cambiar secreto
-            </button>
+            {!mcp && (
+              <button type="button" className="cbtn !h-9" onClick={() => setSure("rotate")}>
+                Cambiar secreto
+              </button>
+            )}
             <DangerBtn className="!h-9" onClick={() => setSure("delete")}>
               Eliminar
             </DangerBtn>

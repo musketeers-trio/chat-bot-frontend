@@ -212,20 +212,23 @@ function ApprovalCard({
     <section className="fade-up glass ml-[42px] flex max-w-full flex-col gap-3 rounded-3xl rounded-tl-lg p-4" role="group" aria-label="Confirmación necesaria">
       <div>
         <p className="text-sm font-medium">Necesito tu confirmación</p>
-        <p className="text-sm text-muted">
-          Quiero ejecutar <strong className="font-medium text-fg">{skillLabel(approval.skill)}</strong> con estos datos. No se hará nada hasta que respondas.
-        </p>
+        <p className="text-sm text-muted">Esto es lo que voy a hacer. No haré nada hasta que lo apruebes.</p>
       </div>
-      {entries.length > 0 && (
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-          {entries.map(([k, v]) => (
-            <div key={k} className="contents">
-              <dt className="text-subtle">{fieldName(k)}</dt>
-              <dd className="min-w-0 break-words">{plain(v)}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
+      <ul className="grid gap-2 text-sm" aria-label="Lo que voy a hacer">
+        <li className="rounded-2xl border border-line px-3 py-2.5">
+          <strong className="font-medium text-fg">{skillLabel(approval.skill)}</strong>
+          {entries.length > 0 && (
+            <dl className="mt-1.5 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+              {entries.map(([k, v]) => (
+                <div key={k} className="contents">
+                  <dt className="text-subtle">{fieldName(k)}</dt>
+                  <dd className="min-w-0 break-words">{plain(v)}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+        </li>
+      </ul>
       {error && (
         <p className="text-sm text-[var(--danger)]" role="alert">
           {error}
