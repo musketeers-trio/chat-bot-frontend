@@ -49,7 +49,7 @@ import {
 import { SkillsTab } from "./Skills";
 import { ProviderLogo } from "./ProviderLogo";
 import { setScopeApp } from "./AppScope";
-import { countSkillRules, groupOf, linkError, NEEDS_APP, patchGroup, skillsOfApp, useGraph, type Engine, type Facts, type NodeKind, type SkillRules, type SlotKind } from "@/lib/appgraph";
+import { countSkillRules, EMPTY_SKILL_RULES, groupOf, linkError, NEEDS_APP, patchGroup, skillsOfApp, useGraph, type Engine, type Facts, type NodeKind, type SkillRules, type SlotKind } from "@/lib/appgraph";
 import { AddSkillPanel, SkillRulesPanel } from "./SkillPanels";
 import { ConfirmDialog, DangerBtn, Field, fmtAgo, fmtDate } from "./ui";
 
@@ -453,18 +453,15 @@ export function Integrations({
     const height = TOP + Math.max(NH, (rows + 1) * ROW - 24);
     const nodes: FlowNode[] = [];
     const edges: FlowEdge[] = [];
-    const gr = countSkillRules(graph[gid]?.skillRules?.["*"]);
-    if (!narrow) {
-      nodes.push({ id: "hub", x: 0, y: Math.round((height + TOP - NH) / 2) - 40, w: NW, h: NH, title: "Maker", sub: `en ${key.label}`, icon: <BotAvatar size={36} />, tone: TONE.musk, dark: true, state: "live" });
-      nodes.push({ id: "r:*", x: 0, y: Math.round((height + TOP - NH) / 2) + NH - 8, w: NW, h: PH, title: "Reglas de todas", sub: gr ? `${gr} ${gr === 1 ? "activa" : "activas"}` : "Para cualquier skill", icon: gr ? <IconRules size={22} /> : <IconPlus size={20} />, tone: TONE.rules, ghost: !gr, onClick: () => setPane({ kind: "skillrules", skillId: "*" }), label: "Reglas para todas las skills de esta app" });
-      edges.push({ from: "r:*", to: "hub", color: TONE.rules, dashed: !gr, onEdit: () => setPane({ kind: "skillrules", skillId: "*" }), editLabel: "Editar las reglas de todas las skills" });
+        if (!narrow) {
+      nodes.push({ id: "hub", x: 0, y: Math.round((height + TOP - NH) / 2), w: NW, h: NH, title: "Maker", sub: `en ${key.label}`, icon: <BotAvatar size={36} />, tone: TONE.musk, dark: true, state: "live" });
     }
     skills.forEach((s, i) => {
       const y = TOP + i * ROW;
       const isOn = on.has(s.id);
       const rc = countSkillRules(graph[gid]?.skillRules?.[s.id]);
       nodes.push({ id: `s:${s.id}`, x: sx, y, w, h: PH, title: s.slug, sub: !isOn ? "No conectada a esta app" : s.enabled ? s.description || "Activa" : "Apagada", icon: <IconSkill />, tone: TONE.skills, ghost: !isOn || !s.enabled, state: isOn ? (s.enabled ? "live" : "warn") : undefined, onClick: () => setPane({ kind: "skills", editId: s.id }), label: `Skill ${s.slug}: editarla` });
-      nodes.push({ id: `r:${s.id}`, x: rx, y, w, h: PH, title: "Reglas", sub: rc ? `${rc} ${rc === 1 ? "activa" : "activas"}` : "Sin reglas", icon: rc ? <IconRules size={22} /> : <IconPlus size={20} />, tone: TONE.rules, ghost: !rc, onClick: () => setPane({ kind: "skillrules", skillId: s.id }), label: `Reglas de la skill ${s.slug}` });
+      nodes.push({ id: `r:${s.id}`, x: rx, y, w, h: PH, title: "Reglas", sub: rc ? `${rc} ${rc === 1 ? "activa" : "activas"}` : "Arrastra una regla aquí", icon: rc ? <IconRules size={22} /> : <IconPlus size={20} />, tone: TONE.rules, ghost: !rc, onClick: () => setPane({ kind: "skillrules", skillId: s.id }), label: `Reglas de la skill ${s.slug}` });
       if (!narrow) edges.push(isOn
         ? { from: "hub", to: `s:${s.id}`, color: TONE.skills, onEdit: () => setPane({ kind: "skills", editId: s.id }), editLabel: "Editar la skill", onRemove: () => disconnectSkill(gid, s.id), removeLabel: "Quitar de esta app" }
         : { from: "hub", to: `s:${s.id}`, color: TONE.skills, dashed: true, onEdit: () => connectSkill(gid, s.id), editLabel: "Conectar a esta app" });
@@ -511,7 +508,17 @@ export function Integrations({
     const d = item.drop;
     if (!d) return null;
     if (insideKey) {
-      if (d.kind === "skill-add" && d.value) connectSkill(insideKey.id, d.value);
+      if (d.kind === "skill-rule" && d.value) {
+        if (!skills.length) return "Primero crea una skill para ponerle reglas.";
+        const s = skills[Math.max(0, Math.min(skills.length - 1, Math.floor((y - TOP) / 142)))];
+        if (d.value === "extra") {
+          setPane({ kind: "skillrules", skillId: s.id });
+          return null;
+        }
+        const cur = graph[insideKey.id]?.skillRules?.[s.id] ?? EMPTY_SKILL_RULES;
+        saveSkillRules(insideKey.id, s.id, { ...cur, [d.value]: true });
+        connectSkill(insideKey.id, s.id);
+      }
       return null;
     }
     if (!groupKeys.length) return NEEDS_APP;
@@ -654,6 +661,7 @@ export function Integrations({
   ];
 
   /** Palette inside "Skills": the company's skills this app does not use yet. */
+  const openFirstRules = () => { if (skills[0]) setPane({ kind: "skillrules", skillId: skills[0].id }); };
   const insideGroups: PanelGroup[] = insideKey
     ? [
         {
@@ -663,6 +671,17 @@ export function Integrations({
           icon: <IconSkill size={19} />,
           items: [
             { id: "skill-new", add: true, title: "Nueva skill", sub: "Algo que tu app sabe hacer", icon: <IconPlus size={18} />, tone: TONE.skills, onPick: () => setPane({ kind: "skills", create: true }) },
+          ],
+        },
+        {
+          id: "sr",
+          title: "Reglas",
+          short: "Reglas",
+          icon: <IconRules size={19} />,
+          items: [
+            { id: "rule-confirm", title: "Pedir confirmación", sub: "Antes de usar la skill", icon: <IconRules size={18} />, tone: TONE.rules, drop: { kind: "skill-rule", value: "confirm" }, onPick: openFirstRules },
+            { id: "rule-readonly", title: "Solo consultar", sub: "No cambia nada en tu app", icon: <IconRules size={18} />, tone: TONE.rules, drop: { kind: "skill-rule", value: "readOnly" }, onPick: openFirstRules },
+            { id: "rule-extra", title: "Regla propia", sub: "Cuándo usarla y cuándo no", icon: <IconRules size={18} />, tone: TONE.rules, drop: { kind: "skill-rule", value: "extra" }, onPick: openFirstRules },
           ],
         },
       ]
@@ -737,7 +756,7 @@ export function Integrations({
             insideKey
               ? idsOf(insideKey.id).length
                 ? "Las conectadas van en sólido. Cada skill tiene sus propias reglas; toca una para verla o editarla."
-                : (skills.length ? "Estas son todas tus skills. Conéctalas a esta app con el lápiz de la línea punteada y ponles reglas." : "Aún no tienes skills. Crea una y luego ponle reglas.")
+                : (skills.length ? "Estas son todas tus skills. Arrastra una regla de la paleta sobre una skill para ponérsela." : "Aún no tienes skills. Crea una y luego ponle reglas.")
               : test.state === "ok"
               ? `Conectado · ${test.info}${test.at ? ` · ${fmtAgo(test.at)}` : ""}`
               : test.state === "fail"
