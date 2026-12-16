@@ -9,8 +9,8 @@ import { onCopilotOpen } from "@/lib/copilot";
 import {
   activeKeys,
   companyByEmail,
-  createCompany,
   keysOf,
+  REMOTE,
   resubmitCompany,
   saveProfile,
   usePlatform,
@@ -39,6 +39,7 @@ import {
   useKnowledge,
   type CompanyKnowledge as CompanyKnowledgeState,
 } from "@/lib/knowledge";
+import { Tracking } from "./Tracking";
 import { ChangePassword } from "./ChangePassword";
 import { MuskFab } from "./MuskFab";
 import { CompanySupport } from "./Support";
@@ -67,6 +68,7 @@ type Section =
   | "reglas"
   | "perfil"
   | "logs"
+  | "seguimiento"
   | "soporte"
   | "conocimiento";
 
@@ -112,55 +114,6 @@ const COMPANY_TOUR = [
   },
 ];
 
-/** First visit without a company (e.g. signed in with Google): ask its name, then it goes to review. */
-function NameCompany({
-  email,
-  suggested,
-}: {
-  email: string;
-  suggested: string;
-}) {
-  const [name, setName] = useState(suggested);
-  return (
-    <section className="hero glass rise" aria-label="Tu empresa">
-      <form
-        className="grid max-w-md gap-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (name.trim().length >= 2) createCompany(email, name);
-        }}
-      >
-        <div>
-          <h2 className="text-2xl font-semibold tracking-tight">
-            ¿Cómo se llama tu empresa?
-          </h2>
-          <p className="mt-1 text-sm text-muted">
-            La revisamos y te avisamos en este panel cuando esté aprobada.
-          </p>
-        </div>
-        <Field label="Nombre de la empresa">
-          {({ id }) => (
-            <input
-              id={id}
-              autoFocus
-              autoComplete="organization"
-              className="input"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-          )}
-        </Field>
-        <button
-          type="submit"
-          className="cbtn cbtn--primary glass-pill justify-self-start !h-11"
-          disabled={name.trim().length < 2}
-        >
-          Solicitar acceso
-        </button>
-      </form>
-    </section>
-  );
-}
 
 export function Company() {
   const p = usePlatform();
@@ -183,6 +136,7 @@ export function Company() {
         s === "reglas" ||
         s === "perfil" ||
         s === "logs" ||
+        s === "seguimiento" ||
         s === "soporte" ||
         s === "conocimiento";
       setSection(ok ? (s as Section) : "resumen");
@@ -197,7 +151,10 @@ export function Company() {
   if (!c) {
     return (
       <Shell title="Mi panel" subtitle={session.company || "Empresa"}>
-        <NameCompany email={session.email} suggested={session.company} />
+        <section className="hero glass rise" aria-label="Tu empresa">
+          <h2 className="text-2xl font-semibold tracking-tight">No encontramos los datos de tu empresa</h2>
+          <p className="mt-1 text-sm text-muted">Recarga la página. Si sigue igual, cierra sesión y vuelve a entrar.</p>
+        </section>
       </Shell>
     );
   }
@@ -223,6 +180,7 @@ export function Company() {
                 reglas: "Reglas y límites",
                 perfil: "Perfil de la empresa",
                 logs: "Logs",
+                seguimiento: "Clientes",
                 soporte: "Soporte",
                 conocimiento: "Conocimiento de marca",
               }[section]
@@ -307,6 +265,16 @@ export function Company() {
                 icon: <IconPulse size={19} />,
                 tip: "Lo que pasó en tu cuenta y cada llamada que hizo tu app",
               },
+              ...(REMOTE
+                ? [
+                    {
+                      id: "seguimiento" as const,
+                      label: "Clientes",
+                      icon: <IconChat size={19} />,
+                      tip: "Qué le pasa a cada cliente: lo que escribe y sus problemas de conexión",
+                    },
+                  ]
+                : []),
               {
                 id: "soporte",
                 label: "Soporte",
@@ -411,7 +379,7 @@ const EXPERIENCES: Experience<Section>[] = [
     id: "seguimiento",
     label: "Seguimiento",
     icon: <IconPulse size={20} />,
-    sections: ["logs", "soporte"],
+    sections: ["logs", ...(REMOTE ? (["seguimiento"] as Section[]) : []), "soporte"],
     tip: "Qué pasó en tu cuenta y ayuda del equipo",
   },
 ];
@@ -793,6 +761,7 @@ function Approved({
       )}
       {section === "perfil" && <ProfileTab c={c} />}
       {section === "logs" && <Logs p={p} role="company" />}
+      {section === "seguimiento" && REMOTE && <Tracking />}
       {section === "soporte" && (
         <CompanySupport key={ticket ?? "all"} initialId={ticket} />
       )}

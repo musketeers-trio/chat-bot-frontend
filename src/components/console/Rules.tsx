@@ -125,8 +125,7 @@ export function RulesTab({ c, app }: { c: Company; app?: { label: string; rules:
   const save = () => {
     if (invalid || !dirty) return;
     if (app) app.onSave(rules);
-    saveRules(c.id, app ? c.rules : rules, { rpm: rpmN, monthlyTokens: tokN });
-    setJustSaved(true);
+    void saveRules(c.id, app ? c.rules : rules, { rpm: rpmN, monthlyTokens: tokN }).then(setJustSaved);
   };
   const discard = () => {
     setRules(base);

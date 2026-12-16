@@ -773,9 +773,11 @@ function KeysPanel({
         onSubmit={(e) => {
           e.preventDefault();
           if (!label.trim()) return;
-          const r = createKey(c.id, label, "company");
-          onSecret({ secret: r.secret, label: r.key.label });
-          setLabel("");
+          void createKey(c.id, label, "company").then((r) => {
+            if (!r) return;
+            onSecret({ secret: r.secret, label: r.key.label });
+            setLabel("");
+          });
         }}
       >
         <input

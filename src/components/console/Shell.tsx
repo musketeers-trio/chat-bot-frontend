@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useSession } from "@/lib/auth";
+import { clearPlatformError, usePlatformError } from "@/lib/platform";
 import { useApplyLook } from "@/lib/settings";
 import { BotAvatar, Character } from "../character/Character";
 import { IconChat, IconChevron, IconHelp, IconMoon, IconSun } from "../icons";
@@ -86,6 +87,7 @@ export function Shell<T extends string>({
 }) {
   useApplyLook();
   const session = useSession();
+  const platformError = usePlatformError();
   const [settings] = useSettings();
   const theme = useTheme();
   const [sound, toggleSoundPref] = useSoundPref("cb.sound", true);
@@ -361,6 +363,14 @@ export function Shell<T extends string>({
 
           {/* each section pours in on its own (key = section) */}
           <main key={active ?? "main"} className="console__main liquid-section">
+            {platformError && (
+              <div role="alert" className="rise flex items-start justify-between gap-3 rounded-2xl border border-[var(--danger,#e5484d)] bg-[var(--glass-solid)] p-3 text-sm">
+                <p>{platformError}</p>
+                <button className="cbtn !h-8" onClick={clearPlatformError}>
+                  Entendido
+                </button>
+              </div>
+            )}
             {children}
           </main>
         </div>

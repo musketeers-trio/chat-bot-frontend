@@ -4,10 +4,10 @@
  * Follows the backend's API standard (chat-bot repo, docs/adr/0009):
  * routes under /api/v1, success `{ data, meta }`, error `{ error, meta }`.
  *
- * While the backend is in progress, NEXT_PUBLIC_API_URL is unset and replies
- * come from a local mock. The endpoint path below is a placeholder to agree
- * with the backend team.
+ * Chat goes through this app's server (/api/chat), which holds the backend key and saves the
+ * conversation in the database under the signed-in person.
  */
+import type { RunEvent } from "./run-events.ts";
 
 export type Meta = { request_id: string | null; [key: string]: unknown };
 export type ApiSuccess<T> = { data: T; meta: Meta };
@@ -28,6 +28,7 @@ export type ChatReply = {
   suggestions: string[];
 };
 
+
 export class ApiError extends Error {
   constructor(
     public code: string,
@@ -37,40 +38,47 @@ export class ApiError extends Error {
   }
 }
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL;
-// TODO(backend): confirm path and payload with the backend team.
-const CHAT_PATH = "/api/v1/chat/messages";
 
 export type Tone = "cercano" | "profesional" | "divertido" | "calmado";
 
-export async function sendMessage(
-  input: { conversationId: string; message: string; history: ChatTurn[]; tone: Tone; userName?: string; files?: ChatFile[] },
-  signal?: AbortSignal,
-): Promise<ChatReply> {
-  if (!API_URL) return mockReply(input.message, input.tone, input.userName ?? "", signal, input.files);
+export type StartedRun = { runId: string; conversationId: string };
 
-  const res = await fetch(`${API_URL}${CHAT_PATH}`, {
+const API_URL = process.env.NEXT_PUBLIC_API_URL;
+
+/** What a turn needs. Without a backend the demo reply also uses the history, tone and name. */
+export type RunInput = { conversationId: string; message: string; history?: ChatTurn[]; tone?: Tone; userName?: string; files?: ChatFile[] };
+
+/**
+ * Starts a turn through this app's server (/api/chat): it keeps the backend key and saves the
+ * conversation under the signed-in person. The model runs in a backend worker, so this answers
+ * with the run id; follow it with `streamRun` (run-stream.ts). Without NEXT_PUBLIC_API_URL it starts a
+ * demo run instead (`isMockRun`, `mockStream`).
+ */
+export async function startRun(input: RunInput, signal?: AbortSignal): Promise<StartedRun> {
+  if (!API_URL) {
+    // No backend (prototype): the demo reply is played back as run events, see `mockStream`.
+    const runId = `${MOCK_PREFIX}${Math.random().toString(36).slice(2, 10)}`;
+    mockRuns.set(runId, input);
+    return { runId, conversationId: input.conversationId };
+  }
+  const res = await fetch("/api/chat", {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify({
-      conversation_id: input.conversationId,
-      message: input.message,
-      history: input.history,
-      tone: input.tone, // desired speaking style, for the assistant's prompt
-      user_name: input.userName || undefined, // how to address the user (TODO: confirm field with backend)
-      attachments: input.files?.length ? input.files : undefined, // TODO(backend): confirm field and limits
-    }),
+    body: JSON.stringify({ message: input.message, backend_conversation_id: input.conversationId }),
     signal,
   });
-  const body = (await res.json().catch(() => null)) as ApiSuccess<ChatReply> | ApiFailure | null;
+  const body = (await res.json().catch(() => null)) as
+    | ApiSuccess<{ run_id: string; backend_conversation_id?: string }>
+    | ApiFailure
+    | null;
   if (!res.ok || !body || "error" in body) {
     const err = body && "error" in body ? body.error : null;
     throw new ApiError(err?.code ?? `http_${res.status}`, err?.message ?? "No pude conectar con el asistente.");
   }
-  return { reply: body.data.reply, suggestions: body.data.suggestions ?? [] };
+  return { runId: body.data.run_id, conversationId: body.data.backend_conversation_id ?? input.conversationId };
 }
 
-/* ---------- Mock (prototype only) ---------- */
+/* ---------- Mock (prototype only: no backend) ---------- */
 
 const MOCKS: { match: RegExp; reply: string; suggestions: string[] }[] = [
   {
@@ -157,10 +165,45 @@ function mockReply(message: string, tone: Tone, userName: string, signal?: Abort
 }
 
 /** Base URL the company's own app must call. Empty until the backend URL is configured. */
+
+const MOCK_PREFIX = "mock_";
+const mockRuns = new Map<string, RunInput>();
+const mockChips = new Map<string, string[]>();
+
+/** A run started without a backend: it has no server to cancel or approve against. */
+export const isMockRun = (runId: string) => runId.startsWith(MOCK_PREFIX);
+
+/** The follow-up chips of a finished demo run (read once). */
+export function takeMockSuggestions(runId: string): string[] {
+  const chips = mockChips.get(runId) ?? [];
+  mockChips.delete(runId);
+  return chips;
+}
+
+/**
+ * Plays a demo reply as the same events the backend sends, so the chat has one code path:
+ * the words arrive one by one, then the run completes.
+ */
+export async function* mockStream(runId: string, signal?: AbortSignal): AsyncGenerator<RunEvent> {
+  const input = mockRuns.get(runId);
+  mockRuns.delete(runId);
+  if (!input) return;
+  const res = await mockReply(input.message, input.tone ?? "cercano", input.userName ?? "", signal, input.files);
+  mockChips.set(runId, res.suggestions);
+  let id = 0;
+  for (const chunk of res.reply.split(/(\s+)/)) {
+    if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+    yield { id: ++id, event: "message.delta", data: { step_index: 0, text: chunk } };
+    if (chunk.trim()) await new Promise((r) => setTimeout(r, 38));
+  }
+  yield { id: ++id, event: "run.completed", data: {} };
+  yield { id: ++id, event: "done", data: { status: "completed" } };
+}
+
 export const apiBaseUrl = () => (API_URL ? `${API_URL}/api/v1` : "https://api.tu-dominio.com/api/v1");
 export const apiIsLive = () => Boolean(API_URL);
 
-// TODO(backend): confirm the health route.
+// Backend route (chat-bot docs/frontend-integration.md §3): GET /health, no auth.
 const HEALTH_PATH = "/api/v1/health";
 
 /** Pings the backend. Without NEXT_PUBLIC_API_URL it is simulated so the flow can be designed. */
