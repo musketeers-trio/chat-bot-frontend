@@ -980,6 +980,13 @@ function Gym() {
   );
 }
 
+const ROOM_LOOK: Record<ZoneId, { accent: string; deck: string }> = {
+  cancha: { accent: "#f97316", deck: "#d8c3a0" },
+  juegos: { accent: "#8b5cf6", deck: "#e4dff2" },
+  jardin: { accent: "#22c55e", deck: "#dcebd2" },
+  gym: { accent: "#ef4444", deck: "#d9dde4" },
+};
+
 const ZONE_ART: Record<ZoneId, () => React.JSX.Element> = { cancha: Court, juegos: Games, jardin: Garden, gym: Gym };
 
 /** The shared plaza: one plate in front of the offices with the pool, the café and the extra areas. Everybody walks here when they have nothing to do. */
@@ -1001,16 +1008,14 @@ export function Plaza({ plaza, env, cam, bare = false, night = false }: { plaza:
                 <Room w={it.w + 1.1} d={it.d + 1.1} accent="#0ea5e9" deck={t.poolRim} cam={cam}>
                   <Pool t={t} env={env} w={it.w - 0.4} d={it.d - 0.4} />
                 </Room>
-              ) : it.id === "cancha" ? (
-                <Room w={it.w + 1.1} d={it.d + 1.1} accent="#f97316" deck="#d8c3a0" cam={cam}>
-                  <group scale={it.s}>{ZONE_ART[it.id]()}</group>
-                </Room>
               ) : it.id === "cafe" ? (
                 <group scale={it.s}>
                   <Cafe t={t} cam={cam} at={[x, z + 0.01]} />
                 </group>
               ) : (
-                <group scale={it.s}>{ZONE_ART[it.id]()}</group>
+                <Room w={it.w + 1.1} d={it.d + 1.1} accent={ROOM_LOOK[it.id].accent} deck={ROOM_LOOK[it.id].deck} cam={cam}>
+                  <group scale={it.s}>{ZONE_ART[it.id]()}</group>
+                </Room>
               )}
             </group>
           );
