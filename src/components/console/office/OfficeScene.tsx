@@ -201,7 +201,7 @@ function Rig({ lay, cam, reduced, cmd, live, px }: { lay: Layout; cam: MutableRe
         c.moved = false;
         sx = e.clientX;
         sy = e.clientY;
-        mode = e.button === 2 || e.button === 1 || e.shiftKey || e.altKey ? "turn" : "pan";
+        mode = e.button === 2 || e.button === 1 || e.shiftKey || e.altKey ? "pan" : "turn";
         window.addEventListener("pointermove", move);
         window.addEventListener("pointerup", up);
         window.addEventListener("pointercancel", up);

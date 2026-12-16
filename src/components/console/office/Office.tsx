@@ -296,7 +296,7 @@ export function Office({ companyId, companyName, actor, apps }: { companyId: str
                     </>
                   ) : (
                     <>
-                      <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> caminar · doble clic para ir · arrastra para mover · Shift o clic derecho para girar · rueda o pellizco para acercar
+                      <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> caminar · doble clic para ir · arrastra para girar 360° · Shift o clic derecho para mover · rueda o pellizco para acercar
                     </>
                   )}
                 </p>
