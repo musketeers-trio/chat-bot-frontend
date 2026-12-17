@@ -288,6 +288,15 @@ export function Integrations({
   // With many apps the canvas shows one at a time (picked in the selector); with a few, all of them stacked
   const [appSel, setFocus] = useState("all");
   const focused = keys.find((k) => k.id === appSel);
+  // al crear una app, su lienzo queda abierto
+  const seenKeys = useRef<string[]>([]);
+  useEffect(() => {
+    const ids = keys.map((k) => k.id);
+    const fresh = ids.filter((id) => !seenKeys.current.includes(id));
+    // solo cuando ya había apps: la primera carga no cambia la vista
+    if (fresh.length && seenKeys.current.length) setFocus(fresh[fresh.length - 1]);
+    seenKeys.current = ids;
+  }, [keys]);
   const groupKeys = focused ? [focused] : keys.length > 3 ? keys.slice(0, 1) : keys;
   const gids = groupKeys.length ? groupKeys.map((k) => k.id) : ["none"];
   // Inside "Skills": the canvas zooms into the skills of one app (and back out)
@@ -300,25 +309,25 @@ export function Integrations({
     const list = timers.current;
     return () => list.forEach((id) => window.clearTimeout(id));
   }, []);
-  const zoomTo = (next: string | null, out: "out" | "back-out", into: "in" | "back-in") => {
+  const zoomTo = (apply: () => void, out: "out" | "back-out", into: "in" | "back-in") => {
     if (anim) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setInside(next);
+      apply();
       setPane(null);
       return;
     }
     setAnim(out);
     timers.current.push(
       window.setTimeout(() => {
-        setInside(next);
+        apply();
         setPane(null);
         setAnim(into);
       }, 230),
       window.setTimeout(() => setAnim(null), 580),
     );
   };
-  const enter = (gid: string) => zoomTo(gid, "out", "in");
-  const leave = () => zoomTo(null, "back-out", "back-in");
+  const enter = (gid: string) => zoomTo(() => setInside(gid), "out", "in");
+  const leave = () => zoomTo(() => setInside(null), "back-out", "back-in");
   const nid = (g: string, k: NodeKind) => `${g}|${k}`;
   const split = (id: string): [string, NodeKind] => {
     const i = id.lastIndexOf("|");
@@ -371,7 +380,11 @@ export function Integrations({
         tone: TONE.app,
         ghost: !key,
         state: key ? (test.state === "ok" ? "live" : test.state === "fail" ? "warn" : undefined) : undefined,
-        onClick: () => setPane({ kind: key ? "keys" : "newapp" }),
+        onClick: () => {
+          // con varias apps, tocar una entra con el mismo zoom a su lienzo (Contexto, Reglas, Maker, Skills)
+          if (key && keys.length > 1 && appSel !== key.id) return zoomTo(() => setFocus(key.id), "out", "in");
+          setPane({ kind: key ? "keys" : "newapp" });
+        },
         label: key ? `App ${key.label}: sus keys` : "Crear tu primera app",
       });
       nodes.push({
