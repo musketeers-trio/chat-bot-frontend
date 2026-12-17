@@ -7155,3 +7155,33 @@ body:has(.console[data-section="chat"]) .cpsay {
   .starts { padding-top: 124px; }
   .starts .starts__musk--first { bottom: calc(100% + 4px); right: auto; left: 50%; transform: translateX(-50%); }
 }
+
+/* ---------- responsive pass: nothing cut inside its card at 360-1100px ---------- */
+/* Oficina tabs on a 360px phone: four tabs fit the card without pushing the last one past its edge */
+@media (max-width: 420px) {
+  .otool [role="tablist"] { gap: 0; }
+  .otool [role="tab"] { flex: 1 1 auto; padding-inline: 7px; font-size: 12.5px; }
+}
+/* Hoy between tablet and laptop (rail beside the content): the four numbers as a 2x2, labels whole */
+@media (min-width: 641px) and (max-width: 999px) {
+  .today .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .today .kpi p { white-space: normal; overflow: visible; text-overflow: clip; }
+}
+/* Empresas table on tablet: the columns keep their width and the table scrolls inside its card */
+@media (max-width: 1099px) {
+  .ctable { overflow-x: auto; }
+  .ctable__head, .crow { min-width: 880px; }
+}
+
+/* Oficina en móvil: la barra de vistas no puede salirse de la tarjeta (360 px) */
+@media (max-width: 640px) {
+  .omain { min-width: 0; max-width: 100%; }
+  .otool { max-width: 100%; box-sizing: border-box; }
+  .otool > * { min-width: 0; max-width: 100%; }
+  .otool [role="tablist"] { width: 100%; max-width: 100%; box-sizing: border-box; }
+}
+
+/* Móvil: las páginas de consola usan el mismo margen lateral que el contenedor (14 px); antes sumaban 42 px y las pestañas de Oficina se salían */
+@media (max-width: 640px) {
+  .wspage { padding-inline: 0; }
+}
