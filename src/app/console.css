@@ -64,10 +64,7 @@
   font-variant-numeric: tabular-nums;
 }
 .stat[data-hot="true"] .stat__n {
-  background: linear-gradient(120deg, var(--accent-2), var(--accent));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: var(--accent);
 }
 
 /* status pill */
@@ -176,7 +173,7 @@
   border-radius: 50%;
   background: #fff;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
-  transition: transform 0.25s cubic-bezier(0.3, 1.3, 0.5, 1);
+  transition: transform 0.25s cubic-bezier(0.23, 1, 0.32, 1);
 }
 .switch[data-on="true"] {
   background: linear-gradient(120deg, var(--accent-2), var(--accent));
@@ -2996,7 +2993,7 @@
       inset 0 -2px 4px rgba(0, 0, 30, 0.18),
       0 12px 26px -12px color-mix(in oklab, var(--accent) 80%, transparent);
     transition:
-      transform 0.5s cubic-bezier(0.34, 1.4, 0.5, 1),
+      transform 0.5s cubic-bezier(0.23, 1, 0.32, 1),
       height 0.3s,
       opacity 0.2s;
   }
@@ -3038,7 +3035,7 @@
 .snav__item,
 .chip2 {
   transition:
-    transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1),
+    transform 0.45s cubic-bezier(0.23, 1, 0.32, 1),
     background-color 0.2s ease,
     box-shadow 0.2s ease,
     filter 0.2s ease,
@@ -3076,7 +3073,7 @@
   transition:
     color 0.2s,
     box-shadow 0.2s,
-    transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+    transform 0.45s cubic-bezier(0.23, 1, 0.32, 1);
 }
 .rail__ask:hover {
   color: var(--fg);
@@ -3291,7 +3288,7 @@
   font-weight: 500;
   background: var(--glass-strong);
   box-shadow: inset 0 0 0 1px var(--glass-border);
-  transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: transform 0.45s cubic-bezier(0.23, 1, 0.32, 1);
 }
 .qrow:active .qrow__act {
   transform: scale(0.95);
@@ -3339,7 +3336,7 @@
   border-radius: 30px;
   outline: none;
   background: color-mix(in oklab, var(--bg) 78%, transparent);
-  animation: sheet-in 0.55s cubic-bezier(0.32, 1.2, 0.5, 1) both;
+  animation: sheet-in 0.55s cubic-bezier(0.23, 1, 0.32, 1) both;
 }
 @keyframes sheet-in {
   from {
@@ -3858,7 +3855,7 @@
   box-shadow: inset 0 0 0 1px var(--glass-border);
   transition:
     box-shadow 0.2s,
-    transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+    transform 0.45s cubic-bezier(0.23, 1, 0.32, 1);
 }
 .srcs > button:hover:not(:disabled) {
   box-shadow:
@@ -3994,7 +3991,7 @@
   background: color-mix(in oklab, var(--accent) 9%, transparent);
   transition:
     background-color 0.2s,
-    transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+    transform 0.45s cubic-bezier(0.23, 1, 0.32, 1);
 }
 .ksrc__add:hover {
   background: color-mix(in oklab, var(--accent) 15%, transparent);
@@ -4208,7 +4205,7 @@
   border-radius: 50%;
   background: #fff;
   box-shadow: 0 2px 6px rgba(10, 20, 48, 0.25);
-  transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: transform 0.45s cubic-bezier(0.23, 1, 0.32, 1);
 }
 .ktoggle[aria-checked="true"] {
   background: var(--liquid);
@@ -4425,7 +4422,7 @@
       inset 1px 1.5px 0 -0.5px var(--glass-edge),
       0 6px 16px -8px rgba(10, 20, 48, 0.45);
     transition:
-      transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1),
+      transform 0.45s cubic-bezier(0.23, 1, 0.32, 1),
       box-shadow 0.2s;
   }
   .rail__top .rail__toggle:hover {
@@ -4652,7 +4649,7 @@
   box-shadow: 0 2px 6px rgba(20, 24, 60, 0.08);
   transition:
     color 0.2s,
-    scale 0.25s cubic-bezier(0.3, 1.6, 0.5, 1);
+    scale 0.25s cubic-bezier(0.23, 1, 0.32, 1);
 }
 .flow__edit:hover {
   color: var(--accent);
@@ -4679,7 +4676,7 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.7),
     0 10px 26px -14px color-mix(in oklab, var(--tone) 55%, transparent);
   transition:
-    translate 0.3s cubic-bezier(0.3, 1.4, 0.5, 1),
+    translate 0.3s cubic-bezier(0.23, 1, 0.32, 1),
     box-shadow 0.3s;
 }
 button.fnode:hover {
@@ -4820,7 +4817,7 @@ button.fnode:focus-visible {
   background: var(--glass-solid);
   border: 1px solid var(--glass-border);
   box-shadow: 0 6px 16px -10px rgba(20, 24, 60, 0.3);
-  transition: scale 0.25s cubic-bezier(0.3, 1.6, 0.5, 1);
+  transition: scale 0.25s cubic-bezier(0.23, 1, 0.32, 1);
 }
 .flow__run:active {
   scale: 0.97;
@@ -5035,7 +5032,7 @@ button.fnode:focus-visible {
   text-align: left;
   background: color-mix(in oklab, var(--glass-solid) 92%, transparent);
   transition:
-    translate 0.3s cubic-bezier(0.3, 1.4, 0.5, 1),
+    translate 0.3s cubic-bezier(0.23, 1, 0.32, 1),
     box-shadow 0.3s;
 }
 .start:hover {
@@ -7112,4 +7109,79 @@ body:has(.console[data-section="chat"]) .cpsay {
   gap: 12px;
   padding: 12px 16px;
   border-radius: 20px;
+}
+
+/* hint for the 3D building view: how to move around, it never takes clicks */
+.bturn {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  z-index: 5;
+  margin: 0;
+  max-width: calc(100% - 24px);
+  padding: 6px 14px;
+  border-radius: 999px;
+  transform: translateX(-50%);
+  background: color-mix(in srgb, var(--surface, #fff) 80%, transparent);
+  backdrop-filter: blur(8px);
+  color: var(--text, #0f172a);
+  font-size: 12px;
+  opacity: 0.8;
+  text-align: center;
+  pointer-events: none;
+}
+@media (max-width: 520px) { .bturn { display: none; } }
+
+/* ---------- polish pass (admin + shared): one arrival per screen, rows and tiles that answer the pointer ---------- */
+@keyframes con-in { from { opacity: 0; transform: translateY(8px); } }
+.today > * { animation: con-in 320ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)) backwards; }
+.today > :nth-child(2) { animation-delay: 40ms; }
+.today > :nth-child(3) { animation-delay: 90ms; }
+.today > :nth-child(4) { animation-delay: 140ms; }
+.crow, .kpi { transition: background-color 150ms ease, transform 160ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)); }
+.crow:active { transform: scale(0.995); }
+@media (hover: hover) and (pointer: fine) {
+  .crow:hover { background: color-mix(in oklab, var(--accent, #2563eb) 4%, transparent); }
+}
+.bulkbar { animation: con-in 220ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)); }
+@media (prefers-reduced-motion: reduce) {
+  .today > *, .bulkbar { animation: none; }
+  .crow, .kpi { transition: none; }
+  .crow:active { transform: none; }
+}
+
+/* phone: Maker stands fully above the first start card instead of over it */
+@media (max-width: 640px) {
+  .starts { padding-top: 124px; }
+  .starts .starts__musk--first { bottom: calc(100% + 4px); right: auto; left: 50%; transform: translateX(-50%); }
+}
+
+/* ---------- responsive pass: nothing cut inside its card at 360-1100px ---------- */
+/* Oficina tabs on a 360px phone: four tabs fit the card without pushing the last one past its edge */
+@media (max-width: 420px) {
+  .otool [role="tablist"] { gap: 0; }
+  .otool [role="tab"] { flex: 1 1 auto; padding-inline: 7px; font-size: 12.5px; }
+}
+/* Hoy between tablet and laptop (rail beside the content): the four numbers as a 2x2, labels whole */
+@media (min-width: 641px) and (max-width: 999px) {
+  .today .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .today .kpi p { white-space: normal; overflow: visible; text-overflow: clip; }
+}
+/* Empresas table on tablet: the columns keep their width and the table scrolls inside its card */
+@media (max-width: 1099px) {
+  .ctable { overflow-x: auto; }
+  .ctable__head, .crow { min-width: 880px; }
+}
+
+/* Oficina en móvil: la barra de vistas no puede salirse de la tarjeta (360 px) */
+@media (max-width: 640px) {
+  .omain { min-width: 0; max-width: 100%; }
+  .otool { max-width: 100%; box-sizing: border-box; }
+  .otool > * { min-width: 0; max-width: 100%; }
+  .otool [role="tablist"] { width: 100%; max-width: 100%; box-sizing: border-box; }
+}
+
+/* Móvil: las páginas de consola usan el mismo margen lateral que el contenedor (14 px); antes sumaban 42 px y las pestañas de Oficina se salían */
+@media (max-width: 640px) {
+  .wspage { padding-inline: 0; }
 }

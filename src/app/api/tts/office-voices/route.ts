@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import { auth } from "@/auth";
-import { DEFAULT_VOICE } from "../voice-default";
+import { DEFAULT_VOICE, DEFAULT_VOICE_M } from "../voice-default";
 
 /**
  * The two voices the office characters use for their little exclamations ("¡Heyyy!"): one woman, one man.
@@ -20,9 +20,10 @@ export async function GET() {
   const female = env(process.env.ELEVENLABS_OFFICE_VOICE_F) ?? DEFAULT_VOICE;
   let male = env(process.env.ELEVENLABS_OFFICE_VOICE_M) ?? man;
   if (!male) {
+    // library lookup needs the voices_read permission; without it (or with no hit) use the premade man's voice, never the synthetic one
     const r = await fetch("https://api.elevenlabs.io/v1/shared-voices?language=es&accent=latin%20american&gender=male&page_size=5", { headers: { "xi-api-key": key }, cache: "no-store" }).catch(() => null);
     const j = r?.ok ? ((await r.json()) as { voices?: { voice_id: string }[] }) : null;
-    male = j?.voices?.find((v) => ID.test(v.voice_id))?.voice_id ?? null;
+    male = j?.voices?.find((v) => ID.test(v.voice_id))?.voice_id ?? DEFAULT_VOICE_M;
     man = male;
   }
   return Response.json({ data: { female, male }, meta });

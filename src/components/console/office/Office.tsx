@@ -560,9 +560,6 @@ export function Office({ companyId, companyName, actor, apps }: { companyId: str
         <div className="grid gap-2.5" role="group" aria-label="Cómo es tu oficina">
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
             <div className="flex flex-wrap items-center gap-2">
-              
-            </div>
-            <div className="flex items-center gap-2">
               <button type="button" className="cbtn" onClick={() => setOrganizing(true)}>
                 {apps ? "Editar oficina" : "Organizar pisos y áreas"}
               </button>

@@ -158,7 +158,7 @@ export function Composer({ busy, onSend, onStop, onVoice, autoFocus }: Props) {
                 submit();
               }
             }}
-            placeholder={pending.length ? "Cuéntame qué hago con esto…" : "Pregúntame lo que quieras…"}
+            placeholder={pending.length ? "Cuéntame qué hago con esto…" : "Pregúntame algo…"}
             aria-label="Escribe tu mensaje"
             className="min-h-[44px] w-full flex-1 resize-none bg-transparent py-[11px] pl-1 text-[15px] leading-relaxed text-fg outline-none placeholder:text-subtle"
           />

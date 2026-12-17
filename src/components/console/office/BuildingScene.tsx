@@ -856,7 +856,7 @@ function Street({ tex }: { tex: ReturnType<typeof useTextures> }) {
 
 type Props = { cfg: OfficeConfig; list: Assistant[]; companyName: string; focus: number; onPick: (floor: number) => void; dark: boolean; night: boolean; logos: string[] };
 
-/** Drag to move around (up and down when zoomed in), right button to turn, wheel to zoom towards the pointer. The view stays on the building. */
+/** Same as the plaza: drag to turn all the way round, right button or Shift+drag to move (up and down when zoomed in), wheel to zoom towards the pointer. The view stays on the building. */
 function Controls({ mid, top, dist }: { mid: number; top: number; dist: number }) {
   const ref = useRef<OrbitControlsImpl>(null);
   const clamp = () => {
@@ -865,7 +865,8 @@ function Controls({ mid, top, dist }: { mid: number; top: number; dist: number }
     const t = c.target;
     const ty = Math.min(top + 1, Math.max(0.5, t.y));
     const tx = Math.min(TW / 2, Math.max(-TW / 2, t.x));
-    const d = new THREE.Vector3(tx - t.x, ty - t.y, 0);
+    const tz = Math.min(TW / 2, Math.max(-TW / 2, t.z));
+    const d = new THREE.Vector3(tx - t.x, ty - t.y, tz - t.z);
     if (d.lengthSq() > 0) {
       t.add(d);
       c.object.position.add(d);
@@ -879,14 +880,12 @@ function Controls({ mid, top, dist }: { mid: number; top: number; dist: number }
       screenSpacePanning
       zoomToCursor
       onChange={clamp}
-      mouseButtons={{ LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE }}
-      touches={{ ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE }}
+      mouseButtons={{ LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN }}
+      touches={{ ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN }}
       minDistance={7}
       maxDistance={dist * 1.8}
       minPolarAngle={0.6}
       maxPolarAngle={1.55}
-      minAzimuthAngle={-1.0}
-      maxAzimuthAngle={1.0}
     />
   );
 }
@@ -901,17 +900,22 @@ export default function BuildingScene({ cfg, list, companyName, focus, onPick, n
   const mid = top / 2 + 1;
   const dist = Math.max(19, (top + 7) / 0.52);
   return (
+    <div style={{ position: "relative", width: "100%", height: "100%" }}>
+    <p className="bturn" aria-hidden="true">Arrastra para girar · Mayús o clic derecho para mover · rueda para acercar</p>
     <Canvas camera={{ position: [dist * 0.22, mid + 0.5, dist], fov: 34 }} gl={{ antialias: true, alpha: true }} style={{ touchAction: "none" }}>
       {night ? (
         <>
           <ambientLight intensity={0.5} color="#7f8cff" />
           <directionalLight position={[-8, 16, 18]} intensity={0.7} color="#aab6ff" />
+          <directionalLight position={[10, 12, -20]} intensity={0.55} color="#8f9cff" />
+          <directionalLight position={[-24, 10, -4]} intensity={0.35} color="#8f9cff" />
           <Stars radius={70} depth={40} count={1500} factor={4} fade speed={0.4} />
         </>
       ) : (
         <>
           <ambientLight intensity={0.55} color="#ffffff" />
           <directionalLight position={[10, 22, 18]} intensity={1.1} color="#fff1d6" />
+          <directionalLight position={[-10, 14, -20]} intensity={0.5} color="#e6efff" />
           <hemisphereLight args={["#bfe3ff", "#c9b99a", 0.35]} />
         </>
       )}
@@ -936,5 +940,6 @@ export default function BuildingScene({ cfg, list, companyName, focus, onPick, n
       ))}
       <Roof y={top} name={companyName} />
     </Canvas>
+    </div>
   );
 }

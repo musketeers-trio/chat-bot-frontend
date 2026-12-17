@@ -1,5 +1,6 @@
 "use client";
 
+import { IconKey } from "../icons";
 import { companyStore, str } from "@/lib/company-store";
 import { groupOf, patchGroup, useGraph, type Facts } from "@/lib/appgraph";
 
@@ -53,9 +54,15 @@ export function AppScope({
   if (!apps.length) {
     return (
       <div className="appscope appscope--empty">
-        <p>
-          Esto se configura <b>por app</b>. Primero crea tu app en Integraciones (con una key). Después, desde su widget de {page}, llegas aquí a configurarlo.
-        </p>
+        <span className="appscope__ico" aria-hidden>
+          <IconKey size={22} />
+        </span>
+        <div className="appscope__txt">
+          <b>Primero, crea tu app</b>
+          <p>
+            Esto se configura <b>por app</b>. Créala en Integraciones con una key; desde su widget de {page} llegas aquí a configurarlo.
+          </p>
+        </div>
         <button type="button" className="cbtn cbtn--primary glass-pill" onClick={onCreate}>
           Ir a Integraciones
         </button>

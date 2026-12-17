@@ -70,7 +70,7 @@ export function Dashboard({ c, p, kn, go }: { c: Company; p: Platform; kn: Compa
             <Character state="idle" mood={live && hasRules ? "happy" : "neutral"} size={52} interactive={false} />
           </span>
           <div className="min-w-0">
-            <h2 className="dash__title">{c.name.includes("@") ? `Hola, ${who}.` : `Hola, equipo ${who}.`}</h2>
+            <h2 className="dash__title">{c.name.includes("@") ? `Hola, ${who}.` : `Hola, equipo de ${who}.`}</h2>
             <p className="dash__msg">{message}</p>
           </div>
         </div>
@@ -203,7 +203,7 @@ export function Dashboard({ c, p, kn, go }: { c: Company; p: Platform; kn: Compa
                   : "Conecta de dónde aprende Maker, así responde con tu propuesta de valor y tu voz, y te sugiere mejoras."}
           </p>
           {!kn.enabled && !kn.requestedAt && (
-            <button type="button" className="cbtn cbtn--primary glass-pill justify-self-start" onClick={() => requestBeta(c.id)}>
+            <button type="button" className="cbtn justify-self-start" onClick={() => requestBeta(c.id)}>
               Pedir acceso a la beta
             </button>
           )}

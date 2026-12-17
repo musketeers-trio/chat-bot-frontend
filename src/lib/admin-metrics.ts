@@ -76,7 +76,7 @@ const hash = (s: string) => Math.imul([...s].reduce((n, ch) => (n * 31 + ch.char
 /** A stable made-up reading per company. Not real: label it as an example wherever it is shown. */
 export function exampleUsage(c: Company): Usage {
   const h = hash(c.id);
-  const usedPct = [8, 22, 41, 63, 78, 86, 97, 112][h % 8];
+  const usedPct = [8, 22, 41, 63, 78, 86, 94, 99][h % 8];
   return {
     usedPct,
     tokens: Math.round((c.limits.monthlyTokens * usedPct) / 100),
@@ -95,7 +95,7 @@ export function atRisk(p: Platform): Risk[] {
   for (const c of p.companies.filter((x) => x.status === "approved")) {
     const u = exampleUsage(c);
     if (u.mcpDown) list.push({ c, u, reason: "Su servidor MCP no responde", next: "Avísale y revisa el token de su servidor" });
-    else if (u.usedPct >= 90) list.push({ c, u, reason: `Gastó el ${Math.min(u.usedPct, 130)}% de su cupo del mes`, next: "Ofrece un cupo mayor antes de que se corte" });
+    else if (u.usedPct >= 90) list.push({ c, u, reason: `Gastó el ${u.usedPct}% de su cupo del mes`, next: "Ofrece un cupo mayor antes de que se corte" });
     else if (u.daysSinceActive >= 10) list.push({ c, u, reason: `Sin actividad hace ${u.daysSinceActive} días`, next: "Escríbele para entender qué pasó" });
     else if (u.assistants === 0) list.push({ c, u, reason: "Aún no contrata a su primer asistente", next: "Guíala: la oficina es lo que más retiene" });
   }
