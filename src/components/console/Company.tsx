@@ -777,6 +777,14 @@ function Approved({
       {section === "perfil" && <ProfileTab c={c} />}
       {section === "logs" && <Logs p={p} role="company" />}
       {section === "seguimiento" && REMOTE && <Tracking />}
+      {section === "seguimiento" && !REMOTE && (
+        <section className="glass panel grid justify-items-start gap-3 text-left" aria-label="Seguimiento de clientes">
+          <h2 className="text-lg font-semibold">Seguimiento de clientes</h2>
+          <p className="max-w-[56ch] text-sm leading-relaxed text-muted">
+            Aquí verás qué escribe cada cliente de tu app y dónde tuvo problemas de conexión. Se activa cuando tu app está conectada a Maker; mientras tanto no hay actividad que mostrar.
+          </p>
+        </section>
+      )}
       {section === "soporte" && (
         <CompanySupport key={ticket ?? "all"} initialId={ticket} />
       )}
