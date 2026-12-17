@@ -1101,9 +1101,6 @@ body:has(.console[data-areas]) .cpsay {
   right: auto;
   left: 14px;
 }
-.dtsite__bubble:hover {
-  transform: scale(1.06);
-}
 
 .avinsp__head {
   display: flex !important;
@@ -1447,12 +1444,10 @@ body:has(.console[data-areas]) .cpsay {
   font-weight: 600;
   /* raised: a lit top edge and a soft drop, so it reads as something you press */
   box-shadow: 0 1px 2px rgb(15 23 42 / 0.12), inset 0 1px 0 rgb(255 255 255 / 0.55) !important;
-}
-.console .cbtn:not(.glass-pill):not(.cbtn--primary):not(.cbtn--danger):not(.cbtn--solid-danger):hover:not(:disabled) {
+}.console .cbtn:not(.glass-pill):not(.cbtn--primary):not(.cbtn--danger):not(.cbtn--solid-danger):hover:not(:disabled) {
   border-color: color-mix(in oklab, var(--fg) 28%, transparent) !important;
   background: color-mix(in oklab, var(--fg) 14%, var(--bg)) !important;
   box-shadow: 0 3px 8px -2px rgb(15 23 42 / 0.2), inset 0 1px 0 rgb(255 255 255 / 0.55) !important;
-  transform: translateY(-1px);
 }
 .console .cbtn:not(.glass-pill):not(.cbtn--primary):not(.cbtn--danger):not(.cbtn--solid-danger):active:not(:disabled) {
   transform: translateY(0);
@@ -1461,11 +1456,9 @@ body:has(.console[data-areas]) .cpsay {
 .console .cbtn--primary:not(:disabled),
 .console .cbtn.glass-pill:not(:disabled) {
   box-shadow: 0 1px 2px rgb(15 23 42 / 0.25), inset 0 1px 0 rgb(255 255 255 / 0.22);
-}
-.console .cbtn--primary:hover:not(:disabled),
+}.console .cbtn--primary:hover:not(:disabled),
 .console .cbtn.glass-pill:hover:not(:disabled) {
   box-shadow: 0 6px 14px -4px color-mix(in oklab, var(--accent) 55%, transparent), inset 0 1px 0 rgb(255 255 255 / 0.22);
-  transform: translateY(-1px);
 }
 .console .cbtn--primary:active:not(:disabled),
 .console .cbtn.glass-pill:active:not(:disabled) {
@@ -1926,8 +1919,9 @@ body:has(.console[data-areas]) .cpsay {
 .fport[data-side="top"] { left: 50%; top: -8px; translate: -50% 0; }
 .fport[data-side="bottom"] { left: 50%; top: auto; bottom: -8px; translate: -50% 0; }
 .fport[data-side="right"] { left: auto; right: -8px; }
-.fport::after { content: ""; position: absolute; inset: -8px; }
-.fport:hover { background: var(--tone, var(--accent)); scale: 1.2; }
+.fport::after { content: ""; position: absolute; inset: -8px; }.fport:hover {
+  background: var(--tone, var(--accent));
+}
 .flow__edit--x:hover { color: #e5484d; }
 .flow__notice {
   position: absolute; left: 50%; bottom: 64px; translate: -50% 0; z-index: 6;
@@ -2005,8 +1999,9 @@ body:has(.console[data-areas]) .cpsay {
 .aplist__title { font-size: 20px; font-weight: 650; }
 .aplist__sub { margin-top: 2px; font-size: 14px; color: var(--muted); }
 .aplist__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
-.apcard { position: relative; border: 1px solid var(--line); border-radius: 20px; background: var(--glass-solid); transition: translate .2s, box-shadow .2s; }
-.apcard:hover { translate: 0 -2px; box-shadow: 0 14px 30px -18px rgb(20 24 60 / .35); }
+.apcard { position: relative; border: 1px solid var(--line); border-radius: 20px; background: var(--glass-solid); transition: translate .2s, box-shadow .2s; }.apcard:hover {
+  box-shadow: 0 14px 30px -18px rgb(20 24 60 / .35);
+}
 .apcard__open { display: grid; gap: 6px; width: 100%; text-align: left; padding: 18px 18px 16px; border-radius: 20px; }
 .apcard__name { font-size: 16px; font-weight: 650; padding-right: 84px; overflow-wrap: anywhere; }
 .apcard__sum { font-size: 13.5px; color: var(--muted); line-height: 1.4; }
@@ -2133,7 +2128,7 @@ body:has(.console[data-areas]) .cpsay {
 /* motion: the screen arrives once, in order; every pressable answers the pointer */
 @keyframes dash-in { from { opacity: 0; transform: translateY(8px); } }
 @keyframes bar-grow { from { transform: scaleX(0); } }
-.dash > * { animation: dash-in 320ms var(--ease-out) backwards; }
+.dash > * { animation: dash-in 280ms var(--ease-out) backwards; }
 .dash > :nth-child(2) { animation-delay: 40ms; }
 .dash > :nth-child(3) { animation-delay: 90ms; }
 .dash > :nth-child(4) { animation-delay: 140ms; }
@@ -2143,9 +2138,11 @@ body:has(.console[data-areas]) .cpsay {
   transition: transform 160ms var(--ease-out), box-shadow 200ms var(--ease-out), border-color 150ms ease, background-color 150ms ease;
 }
 .dash__stat:active, .dash__steps button:active, .dash__srcs button:active { transform: scale(0.98); }
-@media (hover: hover) and (pointer: fine) {
-  .dash__stat:hover, .dash__steps button:hover, .dash__srcs button:hover { transform: translateY(-2px); box-shadow: 0 8px 20px -10px rgb(15 23 42 / 0.28); }
-  .dash__stat:hover .dash__go { transform: translateX(2px); color: var(--accent); }
+@media (hover: hover) and (pointer: fine) {.dash__stat:hover, .dash__steps button:hover, .dash__srcs button:hover {
+  box-shadow: 0 8px 20px -10px rgb(15 23 42 / 0.28);
+}.dash__stat:hover .dash__go {
+  color: var(--accent);
+}
 }
 .dash__go { transition: transform 160ms var(--ease-out), color 150ms ease; }
 .dash__stat:focus-visible, .dash__steps button:focus-visible, .dash__srcs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -2185,3 +2182,33 @@ body:has(.console[data-areas]) .cpsay {
   .fpanel .ftab { padding: 0 9px; }
   .fpanel .ftab svg { display: none; }
 }
+
+/* hover que mueve la pieza solo con puntero fino (en táctil no queda pegado tras un toque) y sin movimiento reducido */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .dtsite__bubble:hover {
+    transform: scale(1.06);
+  }
+  .console .cbtn:not(.glass-pill):not(.cbtn--primary):not(.cbtn--danger):not(.cbtn--solid-danger):hover:not(:disabled) {
+    transform: translateY(-1px);
+  }
+  .console .cbtn--primary:hover:not(:disabled),
+.console .cbtn.glass-pill:hover:not(:disabled) {
+    transform: translateY(-1px);
+  }
+  .fport:hover {
+    scale: 1.2;
+  }
+  .apcard:hover {
+    translate: 0 -2px;
+  }
+  .dash__stat:hover, .dash__steps button:hover, .dash__srcs button:hover {
+    transform: translateY(-2px);
+  }
+  .dash__stat:hover .dash__go {
+    transform: translateX(2px);
+  }
+}
+
+/* Puesta en marcha: los cuatro pasos miden lo mismo aunque una descripción ocupe dos líneas */
+.dash__steps > li { display: flex; }
+.dash__steps > li > button { flex: 1 1 auto; }

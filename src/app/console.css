@@ -361,9 +361,6 @@
 .cpsay__x:hover {
   color: var(--fg);
 }
-.cpfab:hover {
-  transform: translateY(-2px) scale(1.04);
-}
 .cpfab__dot {
   position: absolute;
   top: -2px;
@@ -801,10 +798,8 @@
 }
 .console .cbtn--primary.glass-pill::before {
   background: linear-gradient(180deg, color-mix(in oklab, var(--ink-fg) 16%, transparent), transparent);
-}
-.console .cbtn--primary:hover:not(:disabled) {
+}.console .cbtn--primary:hover:not(:disabled) {
   filter: none;
-  transform: translateY(-1px);
   box-shadow:
     inset 0 1px 0 color-mix(in oklab, var(--ink-fg) 28%, transparent),
     0 16px 28px -12px color-mix(in oklab, var(--ink) 80%, transparent);
@@ -1147,10 +1142,8 @@
 }
 .chatbtn b {
   font-weight: 650;
-}
-.chatbtn:hover {
+}.chatbtn:hover {
   filter: brightness(1.06);
-  transform: translateY(-1px);
 }
 .chatbtn:active {
   transform: scale(0.97);
@@ -4424,11 +4417,9 @@
     transition:
       transform 0.45s cubic-bezier(0.23, 1, 0.32, 1),
       box-shadow 0.2s;
-  }
-  .rail__top .rail__toggle:hover {
-    transform: scale(1.08);
-    color: var(--accent);
-  }
+  }.rail__top .rail__toggle:hover {
+  color: var(--accent);
+}
   .console[data-rail="true"] .rail__top {
     flex-direction: row;
     justify-content: center;
@@ -4650,10 +4641,8 @@
   transition:
     color 0.2s,
     scale 0.25s cubic-bezier(0.23, 1, 0.32, 1);
-}
-.flow__edit:hover {
+}.flow__edit:hover {
   color: var(--accent);
-  scale: 1.15;
 }
 
 /* nodes: tinted rounded squares, a big icon, a title and what it does */
@@ -4678,9 +4667,7 @@
   transition:
     translate 0.3s cubic-bezier(0.23, 1, 0.32, 1),
     box-shadow 0.3s;
-}
-button.fnode:hover {
-  translate: 0 -3px;
+}button.fnode:hover {
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.7),
     0 16px 30px -14px color-mix(in oklab, var(--tone) 70%, transparent);
@@ -5034,9 +5021,6 @@ button.fnode:focus-visible {
   transition:
     translate 0.3s cubic-bezier(0.23, 1, 0.32, 1),
     box-shadow 0.3s;
-}
-.start:hover {
-  translate: 0 -3px;
 }
 .start__icon {
   width: 46px;
@@ -7134,7 +7118,7 @@ body:has(.console[data-section="chat"]) .cpsay {
 
 /* ---------- polish pass (admin + shared): one arrival per screen, rows and tiles that answer the pointer ---------- */
 @keyframes con-in { from { opacity: 0; transform: translateY(8px); } }
-.today > * { animation: con-in 320ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)) backwards; }
+.today > * { animation: con-in 280ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)) backwards; }
 .today > :nth-child(2) { animation-delay: 40ms; }
 .today > :nth-child(3) { animation-delay: 90ms; }
 .today > :nth-child(4) { animation-delay: 140ms; }
@@ -7184,4 +7168,29 @@ body:has(.console[data-section="chat"]) .cpsay {
 /* Móvil: las páginas de consola usan el mismo margen lateral que el contenedor (14 px); antes sumaban 42 px y las pestañas de Oficina se salían */
 @media (max-width: 640px) {
   .wspage { padding-inline: 0; }
+}
+
+/* hover que mueve la pieza solo con puntero fino (en táctil no queda pegado tras un toque) y sin movimiento reducido */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .cpfab:hover {
+    transform: translateY(-2px) scale(1.04);
+  }
+  .console .cbtn--primary:hover:not(:disabled) {
+    transform: translateY(-1px);
+  }
+  .chatbtn:hover {
+    transform: translateY(-1px);
+  }
+  .rail__top .rail__toggle:hover {
+    transform: scale(1.08);
+  }
+  .flow__edit:hover {
+    scale: 1.15;
+  }
+  button.fnode:hover {
+    translate: 0 -3px;
+  }
+  .start:hover {
+    translate: 0 -3px;
+  }
 }
