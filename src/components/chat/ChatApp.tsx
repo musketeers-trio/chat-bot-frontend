@@ -259,7 +259,7 @@ export function ChatApp({ embedded = false }: { embedded?: boolean }) {
                 <span className="reveal block" style={{ animationDelay: "620ms" }}>
                   ¿En qué te{" "}
                   <RotatingWords
-                    className="text-gradient"
+                    className="text-accent"
                     words={["ayudo hoy?", "inspiro hoy?", "echo una mano?", "acompaño hoy?"]}
                   />
                 </span>
@@ -268,14 +268,14 @@ export function ChatApp({ embedded = false }: { embedded?: boolean }) {
                 {settings.subtitle}
               </p>
 
-              <div className="mx-auto mt-7 flex w-full max-w-[940px] flex-wrap justify-center gap-2" data-tour="starters">
+              <div className="no-scrollbar mx-auto mt-7 flex w-full max-w-[940px] flex-nowrap justify-start gap-2 overflow-x-auto px-4 pb-1 sm:flex-wrap sm:justify-center sm:overflow-visible sm:px-0" data-tour="starters">
                 {settings.starters.filter(Boolean).map((q, i) => {
                   const Icon = STARTER_ICONS[i % STARTER_ICONS.length];
                   return (
                     <button
                       key={q + i}
                       onClick={() => sendText(q)}
-                      className="glass glass-hover rise group flex items-center gap-2 rounded-full py-1.5 pr-4 pl-1.5 text-left hover:-translate-y-0.5"
+                      className="glass shrink-0 glass-hover rise group flex items-center gap-2 rounded-full py-1.5 pr-4 pl-1.5 text-left pointer-fine:hover:-translate-y-0.5"
                       style={{ animationDelay: `${900 + i * 90}ms` }}
                     >
                       <span className="grid size-7 shrink-0 place-items-center rounded-full bg-[color-mix(in_oklab,var(--accent)_14%,transparent)] text-[var(--accent)] transition group-hover:scale-110">

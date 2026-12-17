@@ -183,7 +183,7 @@ body {
   .glass-hover {
     transition:
       background-color 0.25s ease,
-      transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1),
+      transform 0.45s cubic-bezier(0.23, 1, 0.32, 1),
       box-shadow 0.25s ease;
   }
   .glass-hover:active {
@@ -208,7 +208,7 @@ body {
     background: var(--accent);
     box-shadow: none;
     transition:
-      transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1),
+      transform 0.45s cubic-bezier(0.23, 1, 0.32, 1),
       background-color 0.2s ease;
   }
   .glass-pill:active:not(:disabled) {
@@ -270,11 +270,9 @@ body {
   }
 }
 
+/* texto de acento sólido (sin degradado) */
 .text-gradient {
-  background: linear-gradient(90deg, var(--accent-2), var(--accent) 55%, var(--accent-deep));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: var(--accent);
 }
 
 /* ---------- Character (see orb.css) ---------- */
@@ -379,7 +377,7 @@ body {
 
 /* ---------- Intro (first paint) ---------- */
 .intro-pop {
-  animation: intro-pop 0.9s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+  animation: intro-pop 0.9s cubic-bezier(0.23, 1, 0.32, 1) both;
 }
 @keyframes intro-pop {
   from {
@@ -784,7 +782,7 @@ select.input {
   gap: 9px;
   padding: 8px 13px 8px 11px;
   text-align: left;
-  animation: tip-in 0.22s cubic-bezier(0.2, 1.2, 0.4, 1);
+  animation: tip-in 0.22s cubic-bezier(0.23, 1, 0.32, 1);
 }
 .tip-pop[data-pos="top"] .tip-pop__in {
   --tip-from: 5px;
@@ -1183,7 +1181,7 @@ html[data-theme="light"][data-season="navidad"] {
     inset 0 1px 0 rgba(255, 255, 255, 0.55),
     inset 0 -2px 4px rgba(0, 0, 30, 0.18),
     0 8px 18px -8px color-mix(in oklab, var(--accent) 80%, transparent);
-  transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s;
+  transition: transform 0.45s cubic-bezier(0.23, 1, 0.32, 1), box-shadow 0.2s;
 }
 .acct__btn:hover {
   transform: translateY(-1px);
@@ -1556,7 +1554,7 @@ html[data-theme="light"][data-season="navidad"] {
   transition:
     color 0.2s,
     background-color 0.2s,
-    transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+    transform 0.45s cubic-bezier(0.23, 1, 0.32, 1);
 }
 .composer__clip:hover {
   color: var(--accent);
@@ -1584,7 +1582,7 @@ html[data-theme="light"][data-season="navidad"] {
   border-radius: 16px;
   background: var(--glass-strong);
   box-shadow: inset 0 0 0 1px var(--glass-border);
-  animation: attach-in 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+  animation: attach-in 0.45s cubic-bezier(0.23, 1, 0.32, 1) backwards;
 }
 .attach__item[data-kind="image"] {
   width: 56px;
@@ -1759,7 +1757,7 @@ html[data-theme="light"][data-season="navidad"] {
   overflow: hidden;
   border-radius: 28px;
   background: color-mix(in oklab, var(--bg) 82%, transparent);
-  animation: smodal-in 0.4s cubic-bezier(0.34, 1.4, 0.5, 1) both;
+  animation: smodal-in 0.4s cubic-bezier(0.23, 1, 0.32, 1) both;
 }
 @keyframes smodal-in {
   from {
@@ -1900,3 +1898,7 @@ html[data-theme="light"][data-season="navidad"] {
     animation: none;
   }
 }
+
+/* scroll horizontal sin barra visible (chips de sugerencias en móvil) */
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
