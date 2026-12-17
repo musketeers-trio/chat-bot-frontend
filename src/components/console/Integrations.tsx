@@ -299,6 +299,8 @@ export function Integrations({
   }, [keys]);
   // el lienzo muestra una sola app: la elegida, o la primera si aún no se eligió
   const groupKeys = focused ? [focused] : keys.slice(0, 1);
+  // "Todas": una tarjeta por app, sin sus piezas; tocar una entra a su lienzo con zoom
+  const showingAll = appSel === "all" && keys.length > 1;
   const gids = groupKeys.length ? groupKeys.map((k) => k.id) : ["none"];
   // Inside "Skills": the canvas zooms into the skills of one app (and back out)
   const [inside, setInside] = useState<string | null>(null);
@@ -538,6 +540,33 @@ export function Integrations({
     const maxY = Math.max(height, ...nodes.map((n) => n.y + (n.h ?? PH) + 24));
     const maxX = Math.max(GW, ...nodes.map((n) => n.x + (n.w ?? NW) + 24));
     return { width: narrow ? 348 : maxX, height: maxY, fitHeight: Math.min(maxY, TOP + 6 * ROW - 24), nodes, edges };
+  };
+
+  /** "Todas": every app as a small card (no pieces), so they fit on the screen. */
+  const appsLayout = (narrow: boolean): FlowLayout => {
+    const AW = 168;
+    const AH = 112;
+    const GAP = 28;
+    const COLS = narrow ? 1 : Math.min(4, Math.max(2, Math.ceil(Math.sqrt(keys.length))));
+    const nodes: FlowNode[] = keys.map((k, i) => {
+      const n = idsOf(k.id).length;
+      return {
+        id: `a:${k.id}`,
+        x: narrow ? 96 : 24 + (i % COLS) * (AW + GAP),
+        y: TOP + Math.floor(i / COLS) * (AH + GAP),
+        w: AW,
+        h: AH,
+        title: k.label,
+        sub: `${n} ${n === 1 ? "skill" : "skills"}`,
+        icon: <IconCode />,
+        tone: TONE.app,
+        onClick: () => zoomTo(() => setFocus(k.id), "out", "in"),
+        label: `Abrir la app ${k.label}`,
+      };
+    });
+    const rows = Math.ceil(keys.length / COLS);
+    const height = TOP + rows * (AH + GAP);
+    return { width: narrow ? 348 : 24 + COLS * (AW + GAP), height, fitHeight: height, nodes, edges: [] };
   };
 
   /** Dragging a handle from a piece onto where it connects: rules and context onto an app, the AI and skills onto its Maker. */
@@ -805,8 +834,8 @@ export function Integrations({
 
       <div className="flowwrap">
         <FlowCanvas
-          key={insideKey ? `canvas-in:${insideKey.id}` : "canvas-main"}
-          label={insideKey ? `Skills de ${insideKey.label}` : "Cómo se conecta tu asistente"}
+          key={insideKey ? `canvas-in:${insideKey.id}` : showingAll ? "canvas-all" : "canvas-main"}
+          label={insideKey ? `Skills de ${insideKey.label}` : showingAll ? "Tus apps" : "Cómo se conecta tu asistente"}
           anim={anim}
           origin={org}
           onOrigin={(x, y) => setOrg({ x, y })}
@@ -825,7 +854,8 @@ export function Integrations({
             ) : keys.length > 1 ? (
         <div className="appfocus">
           <label htmlFor="appfocus-sel">App en el lienzo</label>
-          <select id="appfocus-sel" className="input" value={focused ? appSel : keys[0].id} onChange={(e) => setFocus(e.target.value)}>
+          <select id="appfocus-sel" className="input" value={showingAll ? "all" : focused ? appSel : keys[0].id} onChange={(e) => setFocus(e.target.value)}>
+            <option value="all">Todas ({keys.length})</option>
             {keys.map((k) => (
               <option key={k.id} value={k.id}>
                 {k.label}
@@ -835,12 +865,12 @@ export function Integrations({
         </div>
             ) : undefined
           }
-          layout={insideKey ? skillsLayout : layout}
-          movable
-          onMove={insideKey ? moveInside : moveNode}
-          onConnect={insideKey ? undefined : connect}
-          canConnect={insideKey ? undefined : canConnectTo}
-          onDropAt={dropAt}
+          layout={insideKey ? skillsLayout : showingAll ? appsLayout : layout}
+          movable={!showingAll}
+          onMove={insideKey ? moveInside : showingAll ? undefined : moveNode}
+          onConnect={insideKey || showingAll ? undefined : connect}
+          canConnect={insideKey || showingAll ? undefined : canConnectTo}
+          onDropAt={showingAll ? undefined : dropAt}
           run={
             insideKey
               ? undefined
@@ -851,7 +881,9 @@ export function Integrations({
                 }
           }
           status={
-            insideKey
+            showingAll
+              ? "Toca una app para abrir su lienzo."
+              : insideKey
               ? idsOf(insideKey.id).length
                 ? "Las conectadas van en sólido. Cada skill tiene sus propias reglas; toca una para verla o editarla."
                 : (skills.length ? "Estas son todas tus skills. Arrastra una regla de la paleta sobre una skill para ponérsela." : "Aún no tienes skills. Crea una y luego ponle reglas.")
