@@ -6837,7 +6837,7 @@ button.fnode:focus-visible {
   background: color-mix(in oklab, var(--tone) 12%, white);
   box-shadow: none;
 }
-:root[data-header="none"] .console[data-areas] .flow__wires path:not(.flow__juice) {
+:root[data-header="none"] .console[data-areas] .flow__wires path:not(.flow__juice):not(.flow__draw):not(.flow__live) {
   stroke-dasharray: 5 6;
 }
 
@@ -7193,4 +7193,30 @@ body:has(.console[data-section="chat"]) .cpsay {
   .start:hover {
     translate: 0 -3px;
   }
+}
+
+/* Conexiones: una flecha que se conecta se dibuja de origen a destino, y mientras
+   esté viva su línea avanza en el sentido del flujo (de la pieza al asistente).
+   Se respeta reducir movimiento: se queda estática. */
+.flow__draw {
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: 0;
+  animation: flow-draw 720ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+@keyframes flow-draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+.flow__live {
+  stroke-dasharray: 2 9;
+  animation: flow-live 1.4s linear infinite;
+  pointer-events: none;
+}
+@keyframes flow-live {
+  to { stroke-dashoffset: -11; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flow__draw,
+  .flow__live { animation: none; }
+  .flow__live { display: none; }
 }

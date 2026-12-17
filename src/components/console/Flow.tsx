@@ -464,9 +464,14 @@ export function FlowCanvas({
                 if (!a || !b) return null;
                 const r = route(a, b);
                 const col = e.color ?? "var(--muted)";
+                const solid = !e.dashed;
                 return (
                   <g key={i}>
+                    {/* the key changes when the wire becomes solid, so a newly connected wire draws itself in */}
                     <path
+                      key={`${e.from}>${e.to}:${solid ? "on" : "off"}`}
+                      className={solid ? "flow__draw" : undefined}
+                      pathLength={solid ? 1 : undefined}
                       d={r.d}
                       fill="none"
                       stroke={col}
@@ -475,6 +480,9 @@ export function FlowCanvas({
                       strokeDasharray={e.dashed ? "4 5" : undefined}
                       markerEnd={`url(#${uid}-a${i})`}
                     />
+                    {solid && (
+                      <path className="flow__live" d={r.d} fill="none" stroke={col} strokeWidth="1.6" strokeOpacity={0.7} strokeLinecap="round" />
+                    )}
                     {e.active && (
                       <path
                         className="flow__juice"
