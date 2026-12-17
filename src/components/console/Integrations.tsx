@@ -297,7 +297,8 @@ export function Integrations({
     if (fresh.length && seenKeys.current.length) setFocus(fresh[fresh.length - 1]);
     seenKeys.current = ids;
   }, [keys]);
-  const groupKeys = focused ? [focused] : keys.length > 3 ? keys.slice(0, 1) : keys;
+  // el lienzo muestra una sola app: la elegida, o la primera si aún no se eligió
+  const groupKeys = focused ? [focused] : keys.slice(0, 1);
   const gids = groupKeys.length ? groupKeys.map((k) => k.id) : ["none"];
   // Inside "Skills": the canvas zooms into the skills of one app (and back out)
   const [inside, setInside] = useState<string | null>(null);
@@ -824,8 +825,7 @@ export function Integrations({
             ) : keys.length > 1 ? (
         <div className="appfocus">
           <label htmlFor="appfocus-sel">App en el lienzo</label>
-          <select id="appfocus-sel" className="input" value={focused ? appSel : keys.length > 3 ? keys[0].id : "all"} onChange={(e) => setFocus(e.target.value)}>
-            {keys.length <= 3 && <option value="all">Todas ({keys.length})</option>}
+          <select id="appfocus-sel" className="input" value={focused ? appSel : keys[0].id} onChange={(e) => setFocus(e.target.value)}>
             {keys.map((k) => (
               <option key={k.id} value={k.id}>
                 {k.label}
