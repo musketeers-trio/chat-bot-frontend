@@ -1052,7 +1052,7 @@ function Companies({ p, filter, onSecret }: { p: Platform; filter: Filter; onSec
 
   return (
     <section aria-label="Empresas" className="grid gap-4">
-      <div className="flex min-h-9 flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2" style={{ marginBottom: -6 }}>
         <p className="text-sm text-subtle" role="status" aria-live="polite">
           {done}
         </p>

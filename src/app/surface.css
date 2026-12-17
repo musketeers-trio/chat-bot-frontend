@@ -2040,8 +2040,8 @@ body:has(.console[data-areas]) .cpsay {
 /* Moving between sections must feel instant: no blur-in on the panel or its content */
 .console.liquid-enter, .console .console__main.liquid-section { animation: none; }
 @media (min-width: 1280px) {
-  .console[data-bare="true"] .wspage[data-scope] > .aplist,
-  .console[data-bare="true"] .wspage[data-scope] > .appscope--empty { margin: 24px 28px; }
+  .console[data-bare="true"] .wspage[data-scope] > .aplist { margin: 24px 28px; }
+  .console[data-bare="true"] .wspage[data-scope] > .appscope--empty { margin: 56px auto 0; }
 }
 
 /* Integraciones: pick which app the canvas shows (scales to many apps) */
@@ -2092,4 +2092,72 @@ body:has(.console[data-areas]) .cpsay {
       color-mix(in oklab, var(--accent) 10%, transparent) !important;
     box-shadow: inset 0 1px 0 rgb(255 255 255 / .16), 0 10px 30px -14px rgb(0 0 0 / .6) !important;
   }
+}
+
+/* ---------- polish pass: hierarchy, balance, motion (Operate: 120-320ms, ease-out, one entrance per screen) ---------- */
+:root { --ease-out: cubic-bezier(0.23, 1, 0.32, 1); }
+
+/* a step's hint may take two lines instead of being cut */
+.dash__steptxt small {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+}
+.dash__steptxt b { overflow-wrap: anywhere; }
+/* the four brand sources sit as a 2x2, not 3 + 1 orphan */
+.dash__srcs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* limits card: the note rests on the bottom edge so both columns end together */
+.dash__cols > .dash__card:first-child { align-content: space-between; }
+
+/* empty states: one centred message with one action, never a stray card in a wide blank canvas */
+.dtgrid:has(> li:only-child) { grid-template-columns: minmax(0, 1fr); }
+.dtgrid:has(> li:only-child) .dtnew { min-height: 340px; gap: 8px; }
+.dtgrid:has(> li:only-child) .dtnew small { max-width: 320px; font-size: 14px; }
+.dtgrid:has(> li:only-child) .dtnew b { font-size: 17px; }
+.appscope--empty {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px 18px;
+  max-width: 720px;
+  margin: 56px auto 0;
+  padding: 24px 28px;
+  border-radius: 22px;
+}
+.appscope__ico { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 14px; color: var(--accent); background: color-mix(in oklab, var(--accent) 12%, transparent); }
+.appscope__txt { display: grid; gap: 4px; min-width: 0; }
+.appscope__txt > b { font-size: 16px; font-weight: 650; }
+.appscope__txt p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--muted); }
+@media (max-width: 640px) { .appscope--empty { grid-template-columns: 1fr; margin-top: 24px; padding: 20px; } }
+
+/* motion: the screen arrives once, in order; every pressable answers the pointer */
+@keyframes dash-in { from { opacity: 0; transform: translateY(8px); } }
+@keyframes bar-grow { from { transform: scaleX(0); } }
+.dash > * { animation: dash-in 320ms var(--ease-out) backwards; }
+.dash > :nth-child(2) { animation-delay: 40ms; }
+.dash > :nth-child(3) { animation-delay: 90ms; }
+.dash > :nth-child(4) { animation-delay: 140ms; }
+.dash > :nth-child(5) { animation-delay: 180ms; }
+.dash__track i, .dash__bar i[data-on] { transform-origin: left center; animation: bar-grow 600ms var(--ease-out) 200ms backwards; }
+.dash__stat, .dash__steps button, .dash__srcs button {
+  transition: transform 160ms var(--ease-out), box-shadow 200ms var(--ease-out), border-color 150ms ease, background-color 150ms ease;
+}
+.dash__stat:active, .dash__steps button:active, .dash__srcs button:active { transform: scale(0.98); }
+@media (hover: hover) and (pointer: fine) {
+  .dash__stat:hover, .dash__steps button:hover, .dash__srcs button:hover { transform: translateY(-2px); box-shadow: 0 8px 20px -10px rgb(15 23 42 / 0.28); }
+  .dash__stat:hover .dash__go { transform: translateX(2px); color: var(--accent); }
+}
+.dash__go { transition: transform 160ms var(--ease-out), color 150ms ease; }
+.dash__stat:focus-visible, .dash__steps button:focus-visible, .dash__srcs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .dash > *, .dash__track i, .dash__bar i[data-on] { animation: none; }
+  .dash__stat, .dash__steps button, .dash__srcs button { transition: none; }
+  .dash__stat:hover, .dash__steps button:hover, .dash__srcs button:hover, .dash__stat:active, .dash__steps button:active, .dash__srcs button:active { transform: none; }
+}
+
+/* list headers on a phone: the description takes the full line, count and action sit below it */
+@media (max-width: 640px) {
+  .dthead > .min-w-0 { flex: 1 1 100%; }
+  .dthead { gap: 10px 12px; }
+  .dthead__count { margin-left: auto; }
 }
