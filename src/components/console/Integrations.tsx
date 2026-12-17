@@ -293,9 +293,6 @@ export function Integrations({
   // Inside "Skills": the canvas zooms into the skills of one app (and back out)
   const [inside, setInside] = useState<string | null>(null);
   const insideKey = inside ? keys.find((k) => k.id === inside) : undefined;
-  // Tocar una app (con dos o más) entra con el mismo zoom a una vista con todas las apps, pequeñas
-  const [appsOpen, setAppsOpen] = useState(false);
-  const appsShown = appsOpen && keys.length > 1 && !insideKey;
   const [anim, setAnim] = useState<"out" | "in" | "back-out" | "back-in" | null>(null);
   const [org, setOrg] = useState({ x: 50, y: 50 });
   const timers = useRef<number[]>([]);
@@ -303,26 +300,25 @@ export function Integrations({
     const list = timers.current;
     return () => list.forEach((id) => window.clearTimeout(id));
   }, []);
-  const zoomTo = (apply: () => void, out: "out" | "back-out", into: "in" | "back-in") => {
+  const zoomTo = (next: string | null, out: "out" | "back-out", into: "in" | "back-in") => {
     if (anim) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      apply();
+      setInside(next);
       setPane(null);
       return;
     }
     setAnim(out);
     timers.current.push(
       window.setTimeout(() => {
-        apply();
+        setInside(next);
         setPane(null);
         setAnim(into);
       }, 230),
       window.setTimeout(() => setAnim(null), 580),
     );
   };
-  const enter = (gid: string) => zoomTo(() => setInside(gid), "out", "in");
-  const enterApps = () => zoomTo(() => setAppsOpen(true), "out", "in");
-  const leave = () => zoomTo(() => (insideKey ? setInside(null) : setAppsOpen(false)), "back-out", "back-in");
+  const enter = (gid: string) => zoomTo(gid, "out", "in");
+  const leave = () => zoomTo(null, "back-out", "back-in");
   const nid = (g: string, k: NodeKind) => `${g}|${k}`;
   const split = (id: string): [string, NodeKind] => {
     const i = id.lastIndexOf("|");
@@ -375,13 +371,7 @@ export function Integrations({
         tone: TONE.app,
         ghost: !key,
         state: key ? (test.state === "ok" ? "live" : test.state === "fail" ? "warn" : undefined) : undefined,
-        onClick: () => {
-          if (key && keys.length > 1) {
-            setFocus(key.id);
-            return enterApps();
-          }
-          setPane({ kind: key ? "keys" : "newapp" });
-        },
+        onClick: () => setPane({ kind: key ? "keys" : "newapp" }),
         label: key ? `App ${key.label}: sus keys` : "Crear tu primera app",
       });
       nodes.push({
@@ -534,36 +524,6 @@ export function Integrations({
     const maxY = Math.max(height, ...nodes.map((n) => n.y + (n.h ?? PH) + 24));
     const maxX = Math.max(GW, ...nodes.map((n) => n.x + (n.w ?? NW) + 24));
     return { width: narrow ? 348 : maxX, height: maxY, fitHeight: Math.min(maxY, TOP + 6 * ROW - 24), nodes, edges };
-  };
-
-  /** Every app of the company as a small card, after the depth zoom from one of them. */
-  const appsLayout = (narrow: boolean): FlowLayout => {
-    const AW = 168;
-    const AH = 112;
-    const GAP = 28;
-    const COLS = narrow ? 1 : Math.min(4, Math.max(2, Math.ceil(Math.sqrt(keys.length))));
-    const nodes: FlowNode[] = keys.map((k, i) => {
-      const n = idsOf(k.id).length;
-      return {
-        id: `a:${k.id}`,
-        x: narrow ? 96 : 24 + (i % COLS) * (AW + GAP),
-        y: TOP + Math.floor(i / COLS) * (AH + GAP),
-        w: AW,
-        h: AH,
-        title: k.label,
-        sub: `${n} ${n === 1 ? "skill" : "skills"}`,
-        icon: <IconCode />,
-        tone: TONE.app,
-        onClick: () => {
-          setFocus(k.id);
-          setPane({ kind: "keys" });
-        },
-        label: `App ${k.label}: sus keys`,
-      };
-    });
-    const rows = Math.ceil(keys.length / COLS);
-    const height = TOP + rows * (AH + GAP);
-    return { width: narrow ? 348 : 24 + COLS * (AW + GAP), height, fitHeight: height, nodes, edges: [] };
   };
 
   /** Dragging a handle from a piece onto where it connects: rules and context onto an app, the AI and skills onto its Maker. */
@@ -831,8 +791,8 @@ export function Integrations({
 
       <div className="flowwrap">
         <FlowCanvas
-          key={insideKey ? `canvas-in:${insideKey.id}` : appsShown ? "canvas-apps" : "canvas-main"}
-          label={insideKey ? `Skills de ${insideKey.label}` : appsShown ? "Tus apps" : "Cómo se conecta tu asistente"}
+          key={insideKey ? `canvas-in:${insideKey.id}` : "canvas-main"}
+          label={insideKey ? `Skills de ${insideKey.label}` : "Cómo se conecta tu asistente"}
           anim={anim}
           origin={org}
           onOrigin={(x, y) => setOrg({ x, y })}
@@ -848,17 +808,6 @@ export function Integrations({
                 <span aria-hidden>/</span>
                 <strong>Skills</strong>
               </div>
-            ) : appsShown ? (
-              <div className="zoomnav">
-                <button type="button" className="skback" onClick={leave}>
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                    <path d="m15 6-6 6 6 6" />
-                  </svg>
-                  Conexión
-                </button>
-                <span aria-hidden>/</span>
-                <strong>Apps</strong>
-              </div>
             ) : keys.length > 1 ? (
         <div className="appfocus">
           <label htmlFor="appfocus-sel">App en el lienzo</label>
@@ -873,14 +822,14 @@ export function Integrations({
         </div>
             ) : undefined
           }
-          layout={insideKey ? skillsLayout : appsShown ? appsLayout : layout}
-          movable={!appsShown}
-          onMove={insideKey ? moveInside : appsShown ? undefined : moveNode}
-          onConnect={insideKey || appsShown ? undefined : connect}
-          canConnect={insideKey || appsShown ? undefined : canConnectTo}
-          onDropAt={appsShown ? undefined : dropAt}
+          layout={insideKey ? skillsLayout : layout}
+          movable
+          onMove={insideKey ? moveInside : moveNode}
+          onConnect={insideKey ? undefined : connect}
+          canConnect={insideKey ? undefined : canConnectTo}
+          onDropAt={dropAt}
           run={
-            insideKey || appsShown
+            insideKey
               ? undefined
               : {
                   label: testing ? "Probando…" : "Probar conexión",
@@ -889,9 +838,7 @@ export function Integrations({
                 }
           }
           status={
-            appsShown
-              ? "Toca una app para ver sus keys. Vuelve a Conexión para ver el canvas completo."
-              : insideKey
+            insideKey
               ? idsOf(insideKey.id).length
                 ? "Las conectadas van en sólido. Cada skill tiene sus propias reglas; toca una para verla o editarla."
                 : (skills.length ? "Estas son todas tus skills. Arrastra una regla de la paleta sobre una skill para ponérsela." : "Aún no tienes skills. Crea una y luego ponle reglas.")
