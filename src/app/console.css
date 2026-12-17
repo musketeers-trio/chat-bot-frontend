@@ -7149,3 +7149,9 @@ body:has(.console[data-section="chat"]) .cpsay {
   .crow, .kpi { transition: none; }
   .crow:active { transform: none; }
 }
+
+/* phone: Maker stands fully above the first start card instead of over it */
+@media (max-width: 640px) {
+  .starts { padding-top: 124px; }
+  .starts .starts__musk--first { bottom: calc(100% + 4px); right: auto; left: 50%; transform: translateX(-50%); }
+}

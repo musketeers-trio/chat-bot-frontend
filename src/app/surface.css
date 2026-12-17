@@ -2161,3 +2161,27 @@ body:has(.console[data-areas]) .cpsay {
   .dthead { gap: 10px 12px; }
   .dthead__count { margin-left: auto; }
 }
+
+/* phone: the tab pill scrolls sideways instead of pushing its last tab (IA) out of the card */
+@media (max-width: 640px) {
+  .fpanel .ftabs {
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+    scroll-snap-type: x proximity;
+    -webkit-overflow-scrolling: touch;
+  }
+  .fpanel .ftabs::-webkit-scrollbar { display: none; }
+  .fpanel .ftab {
+    flex: 0 0 auto;
+    scroll-snap-align: center;
+    padding: 0 12px;
+  }
+}
+
+/* the narrow panel (about 290px on desktop): labels stay, the icons step aside so all five tabs fit whole */
+.fpanel { container-type: inline-size; }
+@container (max-width: 380px) {
+  .fpanel .ftab { padding: 0 9px; }
+  .fpanel .ftab svg { display: none; }
+}
